@@ -1,13 +1,166 @@
+//! Bytes on disk: frames with a checksum, and the records inside them.
+
 pub const MAX_PAYLOAD: usize = 1 << 20;
 pub const MAX_KEY: usize = 1024;
+
+const HEADER: usize = 8;
+const PUT: u8 = 1;
+const DELETE: u8 = 2;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CodecError { Incomplete, Corrupt, TooLarge }
+pub enum CodecError {
+    /// The buffer ends before the frame does.
+    Incomplete,
+    Corrupt,
+    TooLarge,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Op { Put { key: Vec<u8>, value: Vec<u8> }, Delete { key: Vec<u8> } }
+pub enum Op {
+    Put { key: Vec<u8>, value: Vec<u8> },
+    Delete { key: Vec<u8> },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record { pub seq: u64, pub ops: Vec<Op> }
-pub fn crc32(_: &[u8]) -> u32 { todo!() }
-pub fn encode_frame(_: &[u8]) -> Result<Vec<u8>, CodecError> { todo!() }
-pub fn decode_frame(_: &[u8]) -> Result<(&[u8], usize), CodecError> { todo!() }
-pub fn encode_record(_: &Record) -> Result<Vec<u8>, CodecError> { todo!() }
-pub fn decode_record(_: &[u8]) -> Result<Record, CodecError> { todo!() }
+pub struct Record {
+    pub seq: u64,
+    pub ops: Vec<Op>,
+}
+
+const CRC_TABLE: [u32; 256] = {
+    let mut table = [0; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut crc = i as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            crc = if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            bit += 1;
+        }
+        table[i] = crc;
+        i += 1;
+    }
+    table
+};
+
+/// CRC-32/ISO-HDLC, as in zip and PNG.
+pub fn crc32(data: &[u8]) -> u32 {
+    !crc_update(!0, data)
+}
+
+fn crc_update(crc: u32, data: &[u8]) -> u32 {
+    data.iter().fold(crc, |crc, byte| CRC_TABLE[((crc ^ *byte as u32) & 0xFF) as usize] ^ (crc >> 8))
+}
+
+/// The length is covered too, so a damaged one can't pass for a shorter valid frame (C4).
+fn frame_crc(len: [u8; 4], payload: &[u8]) -> u32 {
+    !crc_update(crc_update(!0, &len), payload)
+}
+
+pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, CodecError> {
+    if payload.len() > MAX_PAYLOAD {
+        return Err(CodecError::TooLarge);
+    }
+    let len = (payload.len() as u32).to_le_bytes();
+    let mut out = Vec::with_capacity(HEADER + payload.len());
+    out.extend(len);
+    out.extend(frame_crc(len, payload).to_le_bytes());
+    out.extend(payload);
+    Ok(out)
+}
+
+/// The payload of the first frame in `buf`, and the number of bytes the frame takes.
+pub fn decode_frame(buf: &[u8]) -> Result<(&[u8], usize), CodecError> {
+    let mut rest = buf;
+    let len_bytes: [u8; 4] = take_array(&mut rest).ok_or(CodecError::Incomplete)?;
+    let len = u32::from_le_bytes(len_bytes) as usize;
+    // Before asking for more bytes: no buffer could ever complete this frame (C4).
+    if len > MAX_PAYLOAD {
+        return Err(CodecError::Corrupt);
+    }
+    let crc = take_array(&mut rest).map(u32::from_le_bytes).ok_or(CodecError::Incomplete)?;
+    let payload = take(&mut rest, len).ok_or(CodecError::Incomplete)?;
+    if frame_crc(len_bytes, payload) != crc {
+        return Err(CodecError::Corrupt);
+    }
+    Ok((payload, HEADER + len))
+}
+
+/// The payload for a frame, without the frame.
+pub fn encode_record(rec: &Record) -> Result<Vec<u8>, CodecError> {
+    let mut out = rec.seq.to_le_bytes().to_vec();
+    out.extend((rec.ops.len() as u32).to_le_bytes());
+    for op in &rec.ops {
+        let (tag, key) = match op {
+            Op::Put { key, .. } => (PUT, key),
+            Op::Delete { key } => (DELETE, key),
+        };
+        if !valid_key(key) {
+            return Err(CodecError::TooLarge);
+        }
+        out.push(tag);
+        out.extend((key.len() as u16).to_le_bytes());
+        out.extend(key);
+        if let Op::Put { value, .. } = op {
+            // Before the copy and the cast, so that a huge value costs nothing (C6).
+            if value.len() > MAX_PAYLOAD {
+                return Err(CodecError::TooLarge);
+            }
+            out.extend((value.len() as u32).to_le_bytes());
+            out.extend(value);
+        }
+        if out.len() > MAX_PAYLOAD {
+            return Err(CodecError::TooLarge);
+        }
+    }
+    Ok(out)
+}
+
+pub fn decode_record(payload: &[u8]) -> Result<Record, CodecError> {
+    // `encode_record` never makes a longer one, so it isn't a valid form (C5).
+    if payload.len() > MAX_PAYLOAD {
+        return Err(CodecError::Corrupt);
+    }
+    parse_record(payload).ok_or(CodecError::Corrupt)
+}
+
+fn parse_record(mut rest: &[u8]) -> Option<Record> {
+    let seq = u64::from_le_bytes(take_array(&mut rest)?);
+    let count = u32::from_le_bytes(take_array(&mut rest)?);
+    // No `with_capacity(count)`: the count is only a claim until the bytes are there (C2).
+    let mut ops = Vec::new();
+    for _ in 0..count {
+        let [tag] = take_array(&mut rest)?;
+        let key_len = u16::from_le_bytes(take_array(&mut rest)?);
+        let key = take(&mut rest, key_len as usize)?;
+        if !valid_key(key) {
+            return None;
+        }
+        let key = key.to_vec();
+        ops.push(match tag {
+            PUT => {
+                let value_len = u32::from_le_bytes(take_array(&mut rest)?);
+                Op::Put { key, value: take(&mut rest, value_len as usize)?.to_vec() }
+            }
+            DELETE => Op::Delete { key },
+            _ => return None,
+        });
+    }
+    rest.is_empty().then_some(Record { seq, ops })
+}
+
+fn valid_key(key: &[u8]) -> bool {
+    (1..=MAX_KEY).contains(&key.len())
+}
+
+fn take<'a>(rest: &mut &'a [u8], n: usize) -> Option<&'a [u8]> {
+    let (head, tail) = rest.split_at_checked(n)?;
+    *rest = tail;
+    Some(head)
+}
+
+fn take_array<const N: usize>(rest: &mut &[u8]) -> Option<[u8; N]> {
+    let (head, tail) = rest.split_first_chunk()?;
+    *rest = tail;
+    Some(*head)
+}
