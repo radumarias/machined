@@ -59,6 +59,9 @@ fn the_same_answers() {
             let to = rng.percent(70).then_some(&to[..]);
             assert_eq!(mine.get(&key).map(<[u8]>::to_vec), theirs.get(&key), "get {key:?}, {at}");
             assert_eq!(mine.scan(&key, to), theirs.scan(&key, to), "scan {key:?}..{to:?}, {at}");
+            let prefix = &key[..rng.below(key.len() + 1)];
+            let want = theirs.scan(b"", None).iter().filter(|(k, _)| k.starts_with(prefix)).count();
+            assert_eq!(mine.count(prefix), want, "count {prefix:?}, {at}");
         }
     }
 }

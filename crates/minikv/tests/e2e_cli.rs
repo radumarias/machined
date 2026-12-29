@@ -45,6 +45,24 @@ fn commands_work_across_runs() {
 }
 
 #[test]
+fn count_prints_how_many_keys_there_are() {
+    let d = Dir::new("count");
+    assert_eq!(d.ok(&["count"]), "0\n");
+    for key in ["milk", "milkshake", "eggs"] {
+        d.ok(&["put", key, "1"]);
+    }
+    assert_eq!(d.ok(&["count"]), "3\n");
+    assert_eq!(d.ok(&["count", "milk"]), "2\n");
+    assert_eq!(d.ok(&["count", "bread"]), "0\n");
+    assert_eq!(d.ok(&["count", ""]), "3\n");
+    assert_eq!(d.ok(&["put", "milk", "2"]), "ok 4\n", "count is no write");
+    assert_eq!(d.ok(&["count"]), "3\n");
+    let two = d.run(&["count", "milk", "eggs"]);
+    assert_eq!((two.status.code(), two.stdout.len()), (Some(2), 0));
+    assert!(String::from_utf8(two.stderr).unwrap().contains("count [PREFIX]"));
+}
+
+#[test]
 fn a_damaged_log_is_an_error_not_an_empty_store() {
     let d = Dir::new("damage");
     d.ok(&["put", "a", "1"]);

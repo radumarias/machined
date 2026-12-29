@@ -4,6 +4,8 @@ A small key-value store in Rust. It keeps its data after a crash, notices damage
 
     cargo run -p minikv -- mydir put milk 2
     cargo run -p minikv -- mydir get milk
+    cargo run -p minikv -- mydir count        # how many keys there are
+    cargo run -p minikv -- mydir count mil    # how many of them start with mil
 
 - `crates/minikv`: the program. The files of a store are `wal`, `wal.synced` and `snapshot`.
 - `crates/testkit`: disks and networks that fail on purpose, for the tests.

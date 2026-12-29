@@ -217,6 +217,14 @@ impl<D: Disk> Store<D> {
             .collect()
     }
 
+    /// How many keys start with `prefix`. Every key starts with the empty one.
+    pub fn count(&self, prefix: &[u8]) -> usize {
+        self.map
+            .range::<[u8], _>((Bound::Included(prefix), Bound::Unbounded))
+            .take_while(|(key, _)| key.starts_with(prefix))
+            .count()
+    }
+
     /// The number of the last write, 0 when there is none.
     pub fn last_seq(&self) -> u64 {
         self.last_seq

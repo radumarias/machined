@@ -24,6 +24,35 @@ fn put_get_delete_scan() {
 }
 
 #[test]
+fn count_takes_the_keys_that_start_with_the_prefix() {
+    let disk = SimDisk::new();
+    let mut s = open(&disk);
+    assert_eq!((s.count(b""), s.count(b"milk")), (0, 0));
+    for key in [&b"mil"[..], b"milk", b"milkshake", b"mill", b"eggs", b"Milk", b"oat milk"] {
+        s.put(key, b"milk").unwrap();
+    }
+    s.put(b"milk", b"again").unwrap();
+    assert_eq!((s.count(b""), s.count(b"milk"), s.count(b"mil")), (7, 2, 4));
+    assert_eq!((s.count(b"milkshakes"), s.count(b"z")), (0, 0));
+    s.delete(b"milk").unwrap();
+    s.delete(b"missing").unwrap();
+    assert_eq!((s.count(b""), s.count(b"milk")), (6, 1));
+    s.compact().unwrap();
+    drop(s);
+    assert_eq!((open(&disk).count(b""), open(&disk).count(b"milk")), (6, 1));
+}
+
+/// No byte string of the same length comes after this prefix, so there is no key to stop at.
+#[test]
+fn count_works_for_a_prefix_of_the_highest_bytes() {
+    let mut s = open(&SimDisk::new());
+    for key in [&[0xFE, 0xFF][..], &[0xFF], &[0xFF, 0], &[0xFF, 0xFF], &[0xFF, 0xFF, 1]] {
+        s.put(key, b"").unwrap();
+    }
+    assert_eq!((s.count(&[0xFF]), s.count(&[0xFF, 0xFF]), s.count(&[0xFE])), (4, 2, 1));
+}
+
+#[test]
 fn every_write_gets_the_next_number() {
     let disk = SimDisk::new();
     let mut s = open(&disk);
