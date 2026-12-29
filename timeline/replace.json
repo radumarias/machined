@@ -1,8 +1,8 @@
 {
  "rule": "N7 v1",
- "at": "2026-12-29T11:31:49Z",
- "older": "66a254bf454b85dbcee4ef5e5d1276943ff3b89c",
- "newer": "d260533babffaabdc810701ed7c7954d223dc25a",
+ "at": "2026-12-29T12:26:19Z",
+ "older": "0b0a67b7c40b4b00942caef76b709a3b67436a33",
+ "newer": "24acd705f827fabdebbbc4e70481b6f6c900e898",
  "simulated": {
   "lives": 20000,
   "failed": 0,
@@ -18,65 +18,65 @@
    "case": "from the older to the newer",
    "new_send_on_the_older_nodes": "off",
    "runs": 5,
-   "writes": 38253,
+   "writes": 28966,
    "lost": 0,
-   "slowest_write_ms": 274
+   "slowest_write_ms": 323
   },
   {
    "case": "from the older to the newer",
    "new_send_on_the_older_nodes": "on",
    "runs": 5,
-   "writes": 38488,
+   "writes": 39708,
    "lost": 0,
-   "slowest_write_ms": 246
+   "slowest_write_ms": 280
   },
   {
    "case": "from the newer to the older",
    "new_send_on_the_older_nodes": "off",
    "runs": 5,
-   "writes": 37144,
+   "writes": 34236,
    "lost": 0,
-   "slowest_write_ms": 308
+   "slowest_write_ms": 300
   },
   {
    "case": "from the newer to the older",
    "new_send_on_the_older_nodes": "on",
    "runs": 5,
-   "writes": 34729,
+   "writes": 35835,
    "lost": 0,
-   "slowest_write_ms": 278
+   "slowest_write_ms": 313
   },
   {
    "case": "one older node, two newer ones, the leader is killed five times",
    "new_send_on_the_older_nodes": "off",
    "runs": 5,
-   "writes": 37964,
+   "writes": 35057,
    "lost": 0,
-   "slowest_write_ms": 310
+   "slowest_write_ms": 530
   },
   {
    "case": "one older node, two newer ones, the leader is killed five times",
    "new_send_on_the_older_nodes": "on",
    "runs": 5,
-   "writes": 42747,
+   "writes": 39535,
    "lost": 0,
-   "slowest_write_ms": 333
+   "slowest_write_ms": 299
   },
   {
    "case": "two older nodes, one newer one, the leader is killed five times",
    "new_send_on_the_older_nodes": "off",
    "runs": 5,
-   "writes": 44769,
+   "writes": 42378,
    "lost": 0,
-   "slowest_write_ms": 308
+   "slowest_write_ms": 320
   },
   {
    "case": "two older nodes, one newer one, the leader is killed five times",
    "new_send_on_the_older_nodes": "on",
    "runs": 5,
-   "writes": 50769,
+   "writes": 42341,
    "lost": 0,
-   "slowest_write_ms": 389
+   "slowest_write_ms": 311
   }
  ]
 }
