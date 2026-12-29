@@ -2,7 +2,7 @@
 
 Made by `scripts/timeline.py write` from the recorded data. Times are UTC on December 29, 2026.
 
-How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. **The person is played by an AI in this sample.** None of the 31 findings was planted. Bugs that were planted or staged are named so in phases 9 and 16, and their results are [on a page of their own](docs/RESULTS.md).
+How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. **The person is played by an AI in this sample.** None of the 34 findings was planted. Bugs that were planted or staged are named so in phases 9 and 16, and their results are [on a page of their own](docs/RESULTS.md).
 
 | | Phase | Who does it | Caught | The person |
 |---:|---|---|---:|---|
@@ -22,8 +22,9 @@ How the project grew, phase by phase: what each step caught, what it missed, how
 | 06:55 | [The whole path, once](#phase-14) | 🟧 person | 5 | yes |
 | 08:05 | [Test the gaps](#phase-15) | 🟪 independent agent | 3 | yes |
 | 08:20 | [A release that goes wrong](#phase-16) | 🟦 coding agent |  | yes |
+| 09:57 | [Each feature twice](#phase-17) | 🟧 person | 3 | yes |
 
-**31 real findings:** 10 in the code, 7 in a test, 7 in the contract, 4 in a check, 2 in a test tool, 1 in a tool.
+**34 real findings:** 10 in the code, 9 in the contract, 8 in a test, 4 in a check, 2 in a test tool, 1 in a tool.
 
 Of the 10 bugs in the code, who found them first: review 4, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1, hidden tests 1.
 
@@ -208,6 +209,18 @@ Of the 10 bugs in the code, who found them first: review 4, the node's author 1,
 
 **The person:** Decides beforehand what "well" means. The switch itself needs nobody.
 
+## <a id="phase-17"></a>17. Each feature twice
+
+09:57, 🟧 person. Three features, each built by an AI with its own tests and with the whole method. This phase is still running, so its results are missing here.
+
+* <a id="f32"></a>**F32 Two older tests depended on the speed of the machine.** One counted connections before the stopped node stood still, and said 73 where 72 is allowed. The other wanted 100 switches in the time of 200 writes. *Found by the plain builds of the comparison, because the tests failed in their way.* Missed by: review, CI, for three hours. Wrong was a test. Both wait for what they need now. The limits are the same. [#31](https://github.com/radumarias/machined/pull/31)
+* <a id="f33"></a>**F33 Three new contracts used the same rule numbers.** Keys that end, repair and count were proposed at the same time. S10 to S13 and E2, E3 each meant two different things. *Found by the check before coding.* Missed by: the agents that wrote the proposals, because none sees the others. Wrong was the contract. Renumbered before anybody wrote a test.
+* <a id="f34"></a>**F34 Going back a version could have thrown writes away.** A program that has repair but knows no times would have given up a key with a time, and every write after it. *Found by the check before coding.* Missed by: the agents that wrote the proposals. Wrong was the contract. The order was decided: times first, then repair.
+
+**Better after it:** Before any code of the method builds, the check for clashes found 17 points in three proposals.
+
+**The person:** Three briefs, and about forty short answers to guesses and clashes.
+
 ## The pull requests
 
 | | What | Failed attempts | Risk | Criticality | Who looked | CI |
@@ -223,5 +236,6 @@ Of the 10 bugs in the code, who found them first: review 4, the node's author 1,
 | [#15](https://github.com/radumarias/machined/pull/15) | Let a node come back when clients hold every place | 2 | medium | high | the person (AI), because it is risky and critical | [✗](https://github.com/radumarias/machined/actions/runs/52472303562) [✗](https://github.com/radumarias/machined/actions/runs/52475086178) [✓](https://github.com/radumarias/machined/actions/runs/52479452009) |
 | [#16](https://github.com/radumarias/machined/pull/16) | Switch new behavior on and off while a node runs | 2 (the hidden tests, then the linter after a merge) | medium | high | the person (AI), because it is risky and critical | [✗](https://github.com/radumarias/machined/actions/runs/52472304694) [–](https://github.com/radumarias/machined/actions/runs/52474966985) [✗](https://github.com/radumarias/machined/actions/runs/52475167047) [✓](https://github.com/radumarias/machined/actions/runs/52479456221) |
 | [#19](https://github.com/radumarias/machined/pull/19) | Test what got past every tool | 0 | low | low | no person, because both ratings are low | [✗](https://github.com/radumarias/machined/actions/runs/52480794969) [–](https://github.com/radumarias/machined/actions/runs/52485810024) [✗](https://github.com/radumarias/machined/actions/runs/52486219538) [✓](https://github.com/radumarias/machined/actions/runs/52487950548) [✗](https://github.com/radumarias/machined/actions/runs/52489407283) [✓](https://github.com/radumarias/machined/actions/runs/52495010191) |
+| [#28](https://github.com/radumarias/machined/pull/28) | Count what is in a store | 0 | low | low | no person, because both ratings are low, and the contract was accepted before the code | [–](https://github.com/radumarias/machined/actions/runs/52499303329) [–](https://github.com/radumarias/machined/actions/runs/52499887345) [✗](https://github.com/radumarias/machined/actions/runs/52499932908) [✓](https://github.com/radumarias/machined/actions/runs/52500705987) |
 
 Pull requests 1 to 3 were merged before CI existed. Each sign is one run, all of them are here. ✓ is green, – was stopped by a newer push, ✗ is red. Many are red only because the review was still missing: a change can't be merged before it.

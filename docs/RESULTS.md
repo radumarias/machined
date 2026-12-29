@@ -26,7 +26,7 @@ One agent made 20 small changes to the finished code, at commit `8954b17`. 16 br
 
 **All tools together: 13 of 16.** No tool alone found more than 7. What got past all of them: b05 (decode_record no longer rejects a payload above MAX_PAYLOAD, so it accepts records that encode_record refuses); b11 (The time limit for a line became a limit for each read, so a client that sends a byte now and then keeps its place forever); b18 (The size of an entry's header leaves out the tag byte, so data one byte too large passes the check and then doesn't fit in a frame).
 
-**The blind review found 16 of 16, and cleared the harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews were the first to find F5, F8, F12, F16, F18, F21, F22, F26, F27, F28 and F30, and missed F7, F9, F11, F13, F17, F26 and F31.
+**The blind review found 16 of 16, and cleared the harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews were the first to find F5, F8, F12, F16, F18, F21, F22, F26, F27, F28 and F30, and missed F7, F9, F11, F13, F17, F26, F31 and F32.
 
 **Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.
 
@@ -72,14 +72,14 @@ cargo-mutants 27.1 changes the code in small ways and runs the tests. The number
 
 | Check | Good runs | Middle time |
 |---|---:|---:|
-| deep | 23 | 287 s |
-| quick | 30 | 77 s |
-| compare | 25 | 63 s |
-| hidden | 17 | 7 s |
-| review | 5 | 4 s |
+| deep | 27 | 279 s |
+| quick | 37 | 77 s |
+| compare | 31 | 63 s |
+| hidden | 22 | 9 s |
+| review | 6 | 4 s |
 | test | 3 | 91 s |
 
-40 runs so far, 295 minutes as GitHub counts them, about $1.77 at list price.
+49 runs so far, 369 minutes as GitHub counts them, about $2.21 at list price.
 
 ### Agents
 

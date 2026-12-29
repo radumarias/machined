@@ -554,6 +554,55 @@
    "pr": 19,
    "decision": null,
    "fix": null
+  },
+  {
+   "staged": false,
+   "rules": [],
+   "decision": null,
+   "fix": null,
+   "pr": 31,
+   "id": "F32",
+   "mistake_in": "test",
+   "title": "Two older tests depended on the speed of the machine",
+   "case": "One counted connections before the stopped node stood still, and said 73 where 72 is allowed. The other wanted 100 switches in the time of 200 writes",
+   "found_by": "the plain builds of the comparison, because the tests failed in their way",
+   "missed_by": [
+    "review",
+    "CI, for three hours"
+   ],
+   "outcome": "Both wait for what they need now. The limits are the same"
+  },
+  {
+   "staged": false,
+   "rules": [],
+   "decision": null,
+   "fix": null,
+   "pr": null,
+   "id": "F33",
+   "mistake_in": "contract",
+   "title": "Three new contracts used the same rule numbers",
+   "case": "Keys that end, repair and count were proposed at the same time. S10 to S13 and E2, E3 each meant two different things",
+   "found_by": "the check before coding",
+   "missed_by": [
+    "the agents that wrote the proposals, because none sees the others"
+   ],
+   "outcome": "Renumbered before anybody wrote a test"
+  },
+  {
+   "staged": false,
+   "rules": [],
+   "decision": null,
+   "fix": null,
+   "pr": null,
+   "id": "F34",
+   "mistake_in": "contract",
+   "title": "Going back a version could have thrown writes away",
+   "case": "A program that has repair but knows no times would have given up a key with a time, and every write after it",
+   "found_by": "the check before coding",
+   "missed_by": [
+    "the agents that wrote the proposals"
+   ],
+   "outcome": "The order was decided: times first, then repair"
   }
  ],
  "pull_requests": [
@@ -701,6 +750,19 @@
    "because": "both ratings are low",
    "state": "merged",
    "branch": "test-the-gaps"
+  },
+  {
+   "n": 28,
+   "issue": 20,
+   "title": "Count what is in a store",
+   "part": "cli",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "low",
+   "path": "no person",
+   "because": "both ratings are low, and the contract was accepted before the code",
+   "state": "merged",
+   "branch": "count"
   }
  ],
  "agent_runs": [
@@ -1178,6 +1240,21 @@
    "better": "With a flag, one node was behind for about a second, and the undo took a tenth of a second.",
    "missed": "A flag can't undo a new form of the files on the disk. That needs a release that can read it first.",
    "person": "Decides beforehand what \"well\" means. The switch itself needs nobody."
+  },
+  {
+   "id": 17,
+   "at": "09:57",
+   "title": "Each feature twice",
+   "who": "person",
+   "what": "Three features, each built by an AI with its own tests and with the whole method. This phase is still running, so its results are missing here.",
+   "findings": [
+    "F32",
+    "F33",
+    "F34"
+   ],
+   "better": "Before any code of the method builds, the check for clashes found 17 points in three proposals.",
+   "missed": "",
+   "person": "Three briefs, and about forty short answers to guesses and clashes."
   }
  ]
 }
