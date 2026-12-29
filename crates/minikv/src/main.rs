@@ -117,7 +117,7 @@ fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
 }
 
 /// Unlike the other commands it creates no folder, so that a mistyped name is no empty store.
-// rule: S20 v1, S21 v1
+// rule: S20 v2, S21 v2
 fn repair(dir: &Path) -> Result<ExitCode, Error> {
     if !has_store(dir) {
         return Err(Error::Invalid("there is no store in this folder to repair"));

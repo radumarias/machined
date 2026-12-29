@@ -76,7 +76,7 @@ fn damage(made: &Made, rng: &mut Rng) -> usize {
     }
 }
 
-// rule: S16 v1, S17 v1, S18 v1, S19 v1, S20 v1
+// rule: S16 v1, S17 v1, S18 v2, S19 v1, S20 v2
 #[test]
 fn s16_after_any_damage_every_write_before_it_is_there() {
     for seed in 0..3000 {
@@ -137,7 +137,7 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
 }
 
 /// Files that no store ever wrote, some with whole frames in them.
-// rule: S16 v1, S21 v1
+// rule: S16 v1, S21 v2
 #[test]
 fn s16_any_files_can_be_repaired() {
     for seed in 0..3000 {

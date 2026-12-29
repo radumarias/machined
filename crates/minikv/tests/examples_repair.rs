@@ -90,7 +90,7 @@ fn check_set_aside(before: &[(String, Vec<u8>)], disk: &SimDisk, n: u64) {
     }
 }
 
-// rule: S16 v1, S17 v1, S20 v1
+// rule: S16 v1, S17 v1, S20 v2
 #[test]
 fn s16_everything_before_the_damaged_write_is_kept() {
     let disk = the_brief();
@@ -115,7 +115,7 @@ fn s16_damage_after_and_inside_a_compaction() {
     check_set_aside(&damaged, &disk, 1);
 }
 
-// rule: S16 v1, S20 v1
+// rule: S16 v1, S20 v2
 #[test]
 fn s16_a_log_that_is_cut_or_missing() {
     let disk = store_with(10, &[]);
@@ -135,7 +135,7 @@ fn s16_a_log_that_is_cut_or_missing() {
 }
 
 /// Without the note nothing says how much was synced, but every write in the log can still be read.
-// rule: S16 v1, S20 v1
+// rule: S16 v1, S20 v2
 #[test]
 fn s20_a_damaged_note_loses_nothing_and_says_that_it_cant_tell() {
     for compactions in [&[][..], &[4], &[10]] {
@@ -185,7 +185,7 @@ fn s16_in_the_middle_of_a_compaction_one_good_file_is_enough() {
 }
 
 /// Damage after the last sync looks like a torn write, and `open` cuts it off without a word.
-// rule: S17 v1, S18 v1, S20 v1
+// rule: S17 v1, S18 v2, S20 v2
 #[test]
 fn s18_what_open_would_cut_off_is_set_aside_first() {
     let disk = SimDisk::new();
@@ -202,7 +202,7 @@ fn s18_what_open_would_cut_off_is_set_aside_first() {
     check_set_aside(&before, &disk, 1);
 }
 
-// rule: S18 v1, S20 v1
+// rule: S18 v2, S20 v2
 #[test]
 fn s18_a_good_store_stays_as_it_is() {
     for compactions in [&[][..], &[4], &[10]] {
@@ -219,7 +219,7 @@ fn s18_a_good_store_stays_as_it_is() {
 }
 
 /// What a stopped program left half done is no damage.
-// rule: S18 v1
+// rule: S18 v2
 #[test]
 fn s18_unsynced_writes_and_a_stopped_compaction_are_tidied_as_open_does() {
     let disk = store_with(3, &[]);
@@ -268,7 +268,7 @@ fn s17_each_repair_gets_the_next_number_and_copies_no_copy() {
     assert_eq!(disk.file("snapshot.damaged-1").unwrap(), b"earlier");
 }
 
-// rule: S21 v1
+// rule: S21 v2
 #[test]
 fn s21_without_a_store_there_is_nothing_to_repair() {
     for name in [None, Some("raft"), Some("store.tmp"), Some("wal.damaged-1"), Some("lock")] {
@@ -310,7 +310,7 @@ fn is_whole_somewhere(disk: &SimDisk, name: &str, bytes: &[u8]) -> bool {
 }
 
 /// Stops at every disk call in turn. Then the machine is off, or only the program, or a call failed.
-// rule: S16 v1, S17 v1, S19 v1, S21 v1
+// rule: S16 v1, S17 v1, S19 v1, S21 v2
 #[test]
 fn s19_a_repair_can_be_stopped_at_any_call_and_run_again() {
     for (which, (damaged, kept)) in damaged_stores().into_iter().enumerate() {
@@ -392,7 +392,7 @@ fn s19_a_write_after_a_repair_that_failed_is_durable() {
 }
 
 /// Whoever sees only the error has to learn that there are new files, and what to do.
-// rule: S20 v1
+// rule: S20 v2
 #[test]
 fn s20_an_error_after_files_were_set_aside_says_so() {
     let (mut before, mut after) = (0, 0);
@@ -419,7 +419,7 @@ fn s20_an_error_after_files_were_set_aside_says_so() {
     assert!(before > 0 && after > 0);
 }
 
-// rule: S18 v1
+// rule: S18 v2
 #[test]
 fn s18_a_good_store_whose_names_cant_be_made_durable_is_an_error() {
     let disk = store_with(10, &[]);

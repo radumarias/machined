@@ -59,7 +59,7 @@ fn the_brief(name: &str) -> Dir {
     d
 }
 
-// rule: S16 v1, S17 v1, S18 v1, S20 v1
+// rule: S16 v1, S17 v1, S18 v2, S20 v2
 #[test]
 fn s16_the_example_from_the_brief() {
     let d = the_brief("brief");
@@ -81,7 +81,7 @@ fn s16_the_example_from_the_brief() {
     assert_eq!(d.ok(&["put", "k7", "new"]), "ok 7\n");
 }
 
-// rule: S20 v1
+// rule: S20 v2
 #[test]
 fn s20_the_line_fits_one_write_and_an_unreadable_note() {
     let d = Dir::new("lines");
@@ -94,7 +94,7 @@ fn s20_the_line_fits_one_write_and_an_unreadable_note() {
     assert_eq!(d.run(&["repair"]), (0, "ok 1\n".into(), line.into()));
 }
 
-// rule: S16 v1, S18 v1
+// rule: S16 v1, S18 v2
 #[test]
 fn s18_a_good_store_and_one_with_a_damaged_compaction() {
     let d = Dir::new("compacted");
@@ -116,7 +116,7 @@ fn s18_a_good_store_and_one_with_a_damaged_compaction() {
     assert_eq!(d.read("snapshot.damaged-1"), snapshot);
 }
 
-// rule: S21 v1
+// rule: S21 v2
 #[test]
 fn s21_a_mistyped_folder_is_an_error_and_not_a_new_store() {
     let refused = |d: &Dir| {

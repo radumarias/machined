@@ -71,7 +71,7 @@ pub struct SetAside {
     pub given_up: Option<u64>,
 }
 
-// rule: S20 v1
+// rule: S20 v2
 impl fmt::Display for SetAside {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "files were set aside with the number {}, and ", self.number)?;
@@ -85,7 +85,7 @@ impl fmt::Display for SetAside {
 
 impl SetAside {
     /// Whoever sees only the error has to learn that there are new files, and what to do.
-    // rule: S20 v1
+    // rule: S20 v2
     fn explain(&self, error: Error) -> Error {
         match error {
             Error::Io(e) => io::Error::new(e.kind(), format!("{e}; {self}; run repair again")).into(),
@@ -157,7 +157,7 @@ impl<D: Disk> Store<D> {
     }
 
     /// Opens a store that may be damaged, with every write up to the first one that can't be read.
-    // rule: S16 v1, S17 v1, S18 v1, S19 v1, S21 v1
+    // rule: S16 v1, S17 v1, S18 v2, S19 v1, S21 v2
     pub fn repair(mut disk: D) -> Result<(Self, Option<SetAside>), Error> {
         if !has_store(&disk)? {
             return Err(Error::Invalid("there is no store here to repair"));
@@ -349,7 +349,7 @@ fn read_files(disk: &impl Disk) -> Result<(Found, Repair), Error> {
     Ok((Found { map, last_seq, synced, log_start }, repair))
 }
 
-// rule: S21 v1
+// rule: S21 v2
 fn has_store(disk: &impl Disk) -> io::Result<bool> {
     for name in [WAL, SYNCED, SNAPSHOT] {
         if disk.read(name)?.is_some() {
@@ -368,7 +368,7 @@ fn if_whole<T>(result: Result<T, Error>) -> Result<Option<T>, Error> {
 }
 
 /// Whether `open` takes the store and cuts nothing off the log.
-// rule: S18 v1
+// rule: S18 v2
 fn is_fine(disk: &impl Disk) -> Result<bool, Error> {
     Ok(match if_whole(read_files(disk))? {
         Some((_, repair)) => !matches!(repair, Repair::RewriteLog { cut: true, .. }),
@@ -377,7 +377,7 @@ fn is_fine(disk: &impl Disk) -> Result<bool, Error> {
 }
 
 /// Makes files that `open` takes out of files that it may refuse.
-// rule: S19 v1, S20 v1
+// rule: S19 v1, S20 v2
 fn mend(disk: &mut impl Disk) -> Result<SetAside, Error> {
     let synced = if_whole(read_note(disk))?.flatten().map_or(0, |(synced, _)| synced);
     let readable = find_readable(disk)?;
