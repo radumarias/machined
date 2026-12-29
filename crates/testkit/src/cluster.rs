@@ -1,6 +1,7 @@
 //! One seeded life of a cluster: elections, writes, lost, late and repeated messages,
-//! cut links, power cuts in the middle of a step. The rules R1 to R4 are checked after
-//! every event, and the cluster must still work once the trouble stops.
+//! cut links, power cuts in the middle of a step, and `send_new_only` switched at any moment.
+//! The rules R1 to R4 and R8 are checked after every event, and the cluster must still work
+//! once the trouble stops.
 
 use crate::tla::Trace;
 use crate::{Rng, SimDisk};
@@ -26,6 +27,9 @@ struct Member {
     node: Option<Node<SimDisk>>,
     promises: Promises,
     was_leader_in: u64,
+    new_only: bool,
+    /// The last entry sent to each node, in the term that comes first.
+    sent: (u64, BTreeMap<NodeId, u64>),
 }
 
 pub struct Cluster {
@@ -62,7 +66,7 @@ impl Cluster {
             let disk = SimDisk::new();
             let peers = (0..size).filter(|p| *p != id).collect();
             let node = Node::open(id, peers, disk.clone()).map_err(|e| format!("a new node does not open: {e:?}"))?;
-            c.members.push(Member { disk, node: Some(node), promises: Promises::default(), was_leader_in: 0 });
+            c.members.push(Member { disk, node: Some(node), promises: Promises::default(), was_leader_in: 0, new_only: false, sent: Default::default() });
         }
         Ok(c)
     }
@@ -98,6 +102,7 @@ impl Cluster {
                     ensure!(env.from == id, "node {id} sent a message as node {}", env.from);
                     ensure!((env.to as usize) < self.members.len() && env.to != id, "node {id} sent a message to node {}", env.to);
                     self.note_promise(id, env)?;
+                    self.note_sent(id, env, event, input)?;
                 }
                 self.network.extend(out);
                 self.check(id)
@@ -140,6 +145,36 @@ impl Cluster {
             };
         }
         Ok(())
+    }
+
+    /// Every entry here is small, so what follows a refusal always carries all that is missing.
+    // rule: R8 v1
+    fn note_sent(&mut self, id: NodeId, env: &Envelope, event: &str, input: Option<&Envelope>) -> Result<(), String> {
+        let Msg::Append { term, prev_index, entries, .. } = &env.msg else { return Ok(()) };
+        let m = &mut self.members[id as usize];
+        if m.sent.0 != *term {
+            m.sent = (*term, BTreeMap::new());
+        }
+        let last = m.sent.1.entry(env.to).or_default();
+        let again = !entries.is_empty() && prev_index < last;
+        let refused = input.is_some_and(|i| i.from == env.to && matches!(i.msg, Msg::AppendReply { ok: false, .. }));
+        ensure!(
+            !again || !m.new_only || refused || event == "heartbeat",
+            "R8: node {id} sent entry {} to node {} again, on {event}",
+            prev_index + 1,
+            env.to
+        );
+        *last = (*last).max(prev_index + entries.len() as u64);
+        Ok(())
+    }
+
+    /// Switches a node that is up. The model knows nothing of it, so the trace doesn't either.
+    pub fn send_new_only(&mut self, id: NodeId, on: bool) {
+        let m = &mut self.members[id as usize];
+        if let Some(node) = &mut m.node {
+            node.send_new_only(on);
+            m.new_only = on;
+        }
     }
 
     pub fn campaign(&mut self, id: NodeId) -> Result<(), String> {
@@ -200,6 +235,7 @@ impl Cluster {
             trace.push("crash", id, None, &node, &[]);
         }
         m.node = Some(node);
+        m.new_only = false;
         self.check(id)
     }
 
@@ -295,7 +331,12 @@ pub fn run(seed: u64, steps: usize, clean: bool, trace: bool) -> Result<(Stats, 
     c.trace = trace.then(Trace::default);
     let mut stats = Stats::default();
     let any = |rng: &mut Rng| rng.below(size as usize) as u8;
+    // Of its own, so that a seed draws the same trouble as before there was a switch.
+    let mut switches = Rng::new(seed ^ 0xF1A6_0008);
     for step in 0..steps {
+        if switches.percent(10) {
+            c.send_new_only(any(&mut switches), switches.percent(60));
+        }
         let result = match rng.below(100) {
             0..=59 if !c.network.is_empty() => {
                 // Mostly in order, sometimes late, sometimes twice, sometimes never.

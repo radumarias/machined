@@ -85,7 +85,7 @@ fn n3_a_leader_that_garbage_made_deaf_goes_on_leading() {
 /// `retry` after a second, and never drops one. When the majority is back, all of it has to be
 /// copied, one batch per round trip, before a new write can commit. The client's writes hear
 /// `retry` until then, and the time grows with the length of the outage.
-// rule: N3 v1, N5 v1
+// rule: N3 v1, N5 v2
 #[test]
 fn n3_writes_queued_while_the_majority_was_away_block_the_new_ones() {
     const CLIENTS: usize = 600;
