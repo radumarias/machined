@@ -52,9 +52,8 @@ fn check(threads: usize, preemptions: Option<usize>, fail_at: Option<usize>) {
             let (group, synced) = (group.clone(), synced[t].clone());
             move || {
                 let result = group.commit(vec![t as u8]);
-                if result.is_ok() {
-                    assert_eq!(synced.load(Ordering::SeqCst), 1, "G1: Ok before the item was synced");
-                }
+                let safe = synced.load(Ordering::SeqCst) == 1;
+                assert_eq!(result.is_ok(), safe, "G1, G4: Ok exactly when the item is synced");
                 result
             }
         };
@@ -66,6 +65,8 @@ fn check(threads: usize, preemptions: Option<usize>, fail_at: Option<usize>) {
                 assert!(results.iter().all(Result::is_ok));
                 assert!(appended[..threads].iter().all(|a| a.load(Ordering::SeqCst) == 1), "G2: not exactly once");
             }
+            // Two threads make at most four calls, so a late failure may not happen at all.
+            Some(_) if results.iter().all(Result::is_ok) => {}
             Some(_) => assert!(group.commit(vec![0]) == Err(GroupError), "G4: Ok after a failure"),
         }
     });
@@ -83,7 +84,7 @@ fn three_threads() {
 
 #[test]
 fn two_threads_and_a_failing_sink() {
-    for fail_at in 1..=2 {
+    for fail_at in 1..=4 {
         check(2, None, Some(fail_at));
     }
 }
