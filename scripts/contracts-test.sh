@@ -91,5 +91,18 @@ start one-side; echo "one more line" >>"$work/history/human/contracts/disk.md"; 
 start other-side; echo "one more line" >>"$work/history/human/contracts/codec.md"; commit "another page" "human (AI-simulated)"
 git -C "$work/history" merge -q -m "GitHub's test merge, which has no role" one-side
 fine "a merge of two pages, each changed by the person" scripts/check-boundary.sh origin/main
+past "a merge of three branches" "more than two" env -C "$work/history" bash -c '
+  git checkout -q -B three origin/main; tree=$(git rev-parse origin/main~1^{tree})
+  git update-ref HEAD "$(git commit-tree "$tree" -p origin/main -p one-side -p other-side~1 -m "three" -m "Role: author (AI)")"
+  scripts/check-boundary.sh origin/main'
+
+# The invariants of the model are the person's too, but they share their file with the author's part.
+model=$work/history/tla/RaftLite.tla
+start invariant; sed -i '/>>> HUMAN PART/a \\\* one more invariant' "$model"; commit "a new invariant" "human (AI-simulated)"
+start model; sed -i '1i one more line' "$model"; commit "the author's part of the model" "author (AI)"
+git -C "$work/history" merge -q -m "merge both parts" -m "Role: author (AI)" invariant
+fine "a merge that keeps the new invariant" scripts/check-boundary.sh origin/main
+git -C "$work/history" checkout -q HEAD~1 -- tla; git -C "$work/history" commit -q --amend -m "keep my model" -m "Role: author (AI)"
+past "a merge that drops a new invariant" "the invariants" scripts/check-boundary.sh origin/main
 (cd "$work/clean" && scripts/contracts.py check >/dev/null) || { echo "the check is red without any cheating"; bad=1; }
 exit $bad

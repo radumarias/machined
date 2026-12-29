@@ -9,23 +9,30 @@ cd "$(dirname "$0")/.."
 range=${1:+$1..}HEAD
 bad=0
 block() { git show "$1:tla/RaftLite.tla" 2>/dev/null | sed -n '/>>> HUMAN PART/,/<<< END OF THE HUMAN PART/p'; }
-# For a merge: what differs from the one that git makes by itself. So a merge that drops a change of the person counts,
-# and so does a conflict in the human parts, whoever's side was taken. The person's side solves those.
-# Git can compare only merges of two. For bigger ones it is every file that differs from all sides.
-# Merges count since main only: some from before this check did what it forbids, and history isn't rewritten here.
 since=${1:-origin/main}
 git rev-parse -q --verify "$since^{commit}" >/dev/null || { echo "can't read $since, so nobody knows which commits are new"; exit 1; }
-changed() {
-  local how=--cc
-  [[ $(git rev-list --parents -1 "$1" | wc -w) == 3 ]] && how=--remerge-diff
-  git show $how --format= --name-only "$1" -- "$2"
+# What a commit is compared with. For a merge it is the one that git makes by itself. So a merge that drops a change
+# of the person counts, and so does a conflict in the human parts, whoever's side was taken. The person's side solves those.
+before() {
+  local parents; read -ra parents < <(git show -s --format=%P "$1")
+  case ${#parents[@]} in
+    0) git hash-object -t tree /dev/null ;;
+    1) echo "${parents[0]}" ;;
+    2) git merge-tree --write-tree "${parents[@]}" 2>/dev/null | head -1 ;;
+  esac
 }
+# Merges count since main only: some from before this check did what it forbids, and history isn't rewritten here.
 for commit in $(git rev-list --no-merges "$range"; git rev-list --merges "$since..HEAD"); do
   role=$(git log -1 --format='%(trailers:key=Role,valueonly)' "$commit" | head -1)
   [[ $role == human || $role == "human ("* ]] && continue
-  touched=$(changed "$commit" human)
+  old=$(before "$commit" || true)
+  if [[ -z $old ]]; then
+    echo "$(git log -1 --format='%h %s' "$commit") joins more than two branches, or git can't repeat it. Merge them one after the other"
+    bad=1; continue
+  fi
+  touched=$(git diff --no-renames --name-only "$old" "$commit" -- human)
   [[ $role == "hidden tester"* ]] && touched=$(grep -v '^human/acceptance/' <<<"$touched" || true)
-  if changed "$commit" tla/RaftLite.tla | grep -q . && [[ "$(block "$commit")" != "$(block "$commit^")" ]]; then
+  if [[ "$(block "$commit")" != "$(block "$old")" ]]; then
     touched+=$'\n'"tla/RaftLite.tla (the invariants)"
   fi
   if [[ -n ${touched//$'\n'/} ]]; then
