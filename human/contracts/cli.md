@@ -3,7 +3,7 @@
 
 # Command line
 
-Page version 4. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
+Page version 5. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -54,6 +54,7 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
 * If `repair` set files aside, it prints one line on stderr. On a store that is fine it prints none ([S20](store.md#s20)). The line is one of these, with the real numbers, and with `write was` for a single one:
   * `minikv: files were set aside with the number 1, and at least 4 writes were given up`
   * `minikv: files were set aside with the number 1, and minikv can't tell whether writes are missing`
+  * `minikv: files were set aside with the number 1, and minikv can't tell whether writes are missing; it may only have been a power cut`
   They go to stderr. Stdout still has `ok <number>`, and the exit code is 0.
 * If `repair` fails after it set files aside, it prints one line on stderr and nothing on stdout, and exits with 3. After the error, the line says the same and what to do, for example `minikv: I/O error: no space left; files were set aside with the number 1, and at least 4 writes were given up; run repair again`.
 * On a store that is fine, `repair` only reports the last write it can read. This `ok` doesn't make that write any safer than it was. When `repair` did set files aside, its `ok` promises as much as the `ok` of `put`.

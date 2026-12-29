@@ -3,7 +3,7 @@
 
 # Store
 
-Page version 5. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
+Page version 6. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -39,6 +39,7 @@ classDiagram
   class SetAside {
     the number at the end of the names of the files that were set aside
     how many writes at least were given up, or nothing if it cant tell whether writes are missing
+    whether it may only have been a power cut nothing but the note in wal.synced was broken
   }
   class Error {
     <<one of>>
@@ -63,6 +64,7 @@ classDiagram
 |---|---|
 | `number` | the number at the end of the names of the files that were set aside |
 | `given_up` | how many writes at least were given up, or nothing if it can't tell whether writes are missing |
+| `perhaps_power_cut` | whether it may only have been a power cut: nothing but the note in `wal.synced` was broken |
 
 **Error:** Why a call was refused.
 
@@ -133,9 +135,9 @@ About `repair`:
 * The files that it sets aside are named `<old name>.damaged-<n>`, for example `wal.damaged-1`. `n` is the smallest number from 1 that no file set aside earlier has, and all files of one repair get the same.
 * Only the files of the store are set aside. Not `lock`, not `raft`, not `raft.synced`, and no files that an earlier `repair` set aside.
 * Nothing in `minikv` uses the content of a file that was set aside, and nothing changes or removes it. The one exception: `repair` reads it to compare it with the store ([S17](#s17)), and never brings anything from it back.
-* A power cut while the note is written can leave its last entry half there. Nothing is lost then, but nobody can tell it from damage. So `repair` sets the files aside, and its sentence says that it may only have been a power cut.
+* A power cut while the note is written can leave its last entry half there. Nothing is lost then, but nobody can tell it from damage. So `repair` sets the files aside, and if nothing but the note was broken, its sentence says that it may only have been a power cut.
 * The files set aside can still hold keys that were deleted or have ended. If they hold something secret, delete them yourself when you no longer need them. `minikv` never does.
-* It needs free space for a second copy of the store. It uses the same layout as before, so a program without `repair` can read a repaired store if it could read it before the damage.
+* It needs free space for a second copy of the store, and for the new files until they replace the old ones. It uses the same layout as before, so a program without `repair` can read a repaired store if it could read it before the damage.
 * If another command opened the store first, it may already have cut off the end, and `repair` can't bring that back.
 * On a store that is fine, `repair` only reports the last write it can read. This answer doesn't make that write any safer than it was. When `repair` did set files aside, its answer promises as much as a `sync`.
 * It is not behind a flag. Flags belong to a running node, and nothing changes until somebody calls it.
