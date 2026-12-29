@@ -1540,6 +1540,22 @@ fn s26_c9_a_whole_store_with_something_else_in_it() {
     }
 }
 
+/// Added after the review: the person decided that this is damage.
+// rule: S26 v1
+#[test]
+fn s26_stray_bytes_behind_the_empty_log() {
+    for shop in shops() {
+        let (_, s) = shop.open();
+        assert!(copy_of(&s).0.files()["wal"].is_empty());
+        // The log of another store holds a whole write, so those bytes have a right checksum.
+        let whole = shops()[0].open().0.files()["wal"].clone();
+        for stray in [vec![0], vec![7; 5], b"stray bytes".repeat(20), whole] {
+            let (_, result) = onto_a_liar(&s, vec![(vec![], Lie::Other(stray.clone()))]);
+            assert!(matches!(result, Err(Error::Corrupt(_))), "{}, {} bytes: {result:?}", shop.what, stray.len());
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Fine or not
 // ---------------------------------------------------------------------------------------------
@@ -1565,7 +1581,7 @@ fn states() -> Vec<(String, Files)> {
             all.push((format!("{}, compaction stopped at {at}", shop.what), disk.restart().files()));
         }
     }
-    // Without any of its files there is no store, and nothing is said about that.
+    // Without any of its files there is no store. That has a test of its own.
     all.retain(|(_, files)| ["wal", "wal.synced", "snapshot"].iter().any(|n| files.contains_key(*n)));
     all
 }
@@ -1580,7 +1596,7 @@ fn agrees_with_repair(what: &str, files: &Files, fine: &Cell<u32>) {
     fine.set(fine.get() + u32::from(said));
 }
 
-// rule: S25 v1
+// rule: S25 v2
 #[test]
 fn s25_fine_is_what_repair_would_leave_alone() {
     let fine = Cell::new(0);
@@ -1605,7 +1621,7 @@ fn s25_fine_is_what_repair_would_leave_alone() {
     assert!(fine.get() > 0);
 }
 
-// rule: S25 v1
+// rule: S25 v2
 #[test]
 fn s25_the_example_and_a_file_that_cannot_be_read() {
     let (disk, _) = shops()[0].open();
@@ -1622,5 +1638,25 @@ fn s25_the_example_and_a_file_that_cannot_be_read() {
         sick.inner().lies = vec![(bytes, Lie::Unreadable)];
         let said = Store::is_fine(&sick);
         assert!(matches!(said, Err(Error::Io(_))), "{name}: {said:?}");
+    }
+}
+
+/// Added after the review: the person decided that nothing is fine where there is no store.
+// rule: S25 v2, E11 v1
+#[test]
+fn s25_without_a_store_nothing_is_fine() {
+    // S21 says which files make a store.
+    for name in ["", "lock", "notes.txt", "raft", "store.tmp", "wal.damaged-1"] {
+        let files: Files = if name.is_empty() { Files::new() } else { Files::from([(name.into(), b"x".to_vec())]) };
+        let disk = Sim::with(&files);
+        assert!(!Store::is_fine(&disk).unwrap(), "with only {name:?}");
+        assert_eq!(disk.files(), files);
+    }
+    // And `backup` says what is wrong, and sends nobody to `repair`.
+    let p = Place::new("no-store");
+    std::fs::create_dir(p.path("empty")).unwrap();
+    for dir in ["missing", "empty"] {
+        let said = p.refuses(dir, "usb/monday");
+        assert!(said.contains("store") && !said.contains("repair"), "{dir}: {said}");
     }
 }
