@@ -3,7 +3,7 @@
 
 # Codec
 
-Page version 1. Part of the [contracts](CONTRACTS.md). In the code: `minikv::codec`.
+Page version 2. Part of the [contracts](CONTRACTS.md). In the code: `minikv::codec`.
 
 ## 1. Goal
 
@@ -24,6 +24,7 @@ classDiagram
     <<one of>>
     Put
     Delete
+    PutUntil
   }
   class CodecError {
     <<one of>>
@@ -46,6 +47,7 @@ classDiagram
 |---|---|
 | `Put` | This key gets this value. |
 | `Delete` | This key goes away. |
+| `PutUntil` | This key gets this value until a moment, `ends`. The moment is written as the milliseconds since the start of 1970, UTC. |
 
 **CodecError:** Why bytes could not be read, or a value could not be turned into bytes.
 
@@ -87,6 +89,7 @@ frame   = len:u32  crc:u32  payload[len]        crc = crc32(len bytes ++ payload
 record  = seq:u64  count:u32  op*count
 op      = 1:u8  klen:u16  key  vlen:u32  value  (put)
         | 2:u8  klen:u16  key                   (delete)
+        | 3:u8  klen:u16  key  vlen:u32  value  ends:u64  (put until)
 ```
 
 The checksum is CRC-32/ISO-HDLC, as in zip and PNG.

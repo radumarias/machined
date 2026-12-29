@@ -133,5 +133,14 @@
   "at": "2026-12-29T07:05:00Z",
   "quote": "",
   "about": "The brief, the corrections and the acceptance of flags."
+ },
+ {
+  "id": "sim-change-21",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0021-expiry.md",
+  "at": "2026-12-29T10:12:00Z",
+  "quote": "",
+  "about": "The brief, the answers, the corrections and the acceptance of keys that end by themselves."
  }
 ]
