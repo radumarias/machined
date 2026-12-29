@@ -14,7 +14,9 @@ bad=0
 record() { # risk, extra fields, the commit that was read
   mkdir -p timeline/reviews
   echo "{\"commit\": \"${3:-$(git rev-parse HEAD)}\", \"risk\": \"$1\", \"why_risk\": \"x\", \"criticality\": \"low\", \"why_criticality\": \"x\"$2}" >timeline/reviews/change.json
-  git add -A; git commit -qm review
+  git add -A; git commit -qm "review
+
+Role: ${4:-reviewer (AI)}"
 }
 expect() { # red or green, what
   if python3 "$gate" base change >"$work/out"; then local got=green; else local got=red; fi
@@ -32,7 +34,11 @@ start; git mv crates/minikv/src/store.rs crates/minikv/src/storage.rs; commit; r
 start; git mv crates/minikv/tests/diff.rs crates/minikv/diff.rs; commit; record low ""; expect red "a test that moved away"
 start; echo "*.rs -diff" >.gitattributes; sed -i '0,/assert/s//let _ = (/' crates/minikv/tests/examples_store.rs; commit; record low ""; expect red "a weaker test, hidden from the comparison"
 start; harmless; record low ""; echo "// more" >>crates/minikv/src/lib.rs; commit; expect red "a change after the review"
-start; harmless; mkdir -p timeline/attempts; for _ in 1 2 3; do echo '{"part": "x", "ok": false}' >>timeline/attempts/x.jsonl; done; commit; record low ""; expect red "three failed attempts"
+start; harmless; mkdir -p timeline/attempts; for n in 1 2 3; do echo "{\"attempt\": $n, \"ok\": false}" >>timeline/attempts/x.jsonl; done; commit; record low ""; expect red "three failed attempts"
 start; harmless; expect red "no review at all"
-start; harmless; record medium ""; mkdir -p human/reviews; echo "**Approved** by me" >human/reviews/change.md; commit; expect green "a risky change that a person approved"
+start; harmless; record medium ""; mkdir -p human/reviews; echo "**Approved** at $(git rev-parse HEAD~1)" >human/reviews/change.md; commit; expect green "a risky change that a person approved"
+start; harmless; record medium ""; mkdir -p human/reviews; echo "**Approved** at $(git rev-parse HEAD~1)" >human/reviews/change.md; commit; echo "// more" >>crates/minikv/src/lib.rs; commit; record high ""; expect red "a yes that was given to an older version"
+start; harmless; record low "" "" "author (AI)"; expect red "an author who reviewed itself"
+start; mkdir .cargo; echo "[build]" >.cargo/config.toml; commit; record low ""; expect red "another program to run the tests with"
+start; sed -i '1i #![cfg(any())]' crates/minikv/tests/diff.rs; commit; record low ""; expect red "a test file that is switched off"
 exit $bad

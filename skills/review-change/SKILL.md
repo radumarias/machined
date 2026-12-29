@@ -19,7 +19,8 @@ You owe the author nothing. The rules are in `human/REVIEW-RULES.md`. Read them 
 
 4. **Bugs go back to the author.** Write the record anyway. After the fix you look again, and the record names the new commit.
 5. **Low and no person needed:** when every check is green, merge it, close the issue, delete the branch.
-6. **A person is needed:** put what they have to decide on top, in two or three sentences that need no code: what changes for users, what could go wrong, what you would do. Their answer goes into `human/reviews/<branch>.md` with `Role: human`.
+6. **A person is needed:** put what they have to decide on top, in two or three sentences that need no code: what changes for users, what could go wrong, what you would do. Their answer goes into `human/reviews/<branch>.md` with `Role: human`. A yes is a line
+   that starts with `**Approved** at <the commit you read>`. It counts for that commit only.
 
 `scripts/review-gate.py` checks all of this in CI, and stays red until the right people have looked.
 

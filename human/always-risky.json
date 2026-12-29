@@ -56,6 +56,26 @@
   {
    "glob": "compare/*",
    "why": "a check could be switched off"
+  },
+  {
+   "glob": "crates/minikv/src/group.rs",
+   "why": "what is reported as saved"
+  },
+  {
+   "glob": "crates/minikv/src/flags.rs",
+   "why": "how a release is undone"
+  },
+  {
+   "glob": "crates/reference/*",
+   "why": "what the store is compared with"
+  },
+  {
+   "glob": "*.cargo/*",
+   "why": "tests could run with another program"
+  },
+  {
+   "glob": "*build.rs",
+   "why": "it runs while the project is built"
   }
  ]
 }

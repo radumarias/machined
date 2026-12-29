@@ -1,29 +1,19 @@
 {
- "commit": "1fd76eb3e8ee24c9fdfd6d20e821d1b835cb90aa",
- "risk": "high",
- "why_risk": "Both new checks can be made green when they should be red, in many small ways that I tried. The skills send work into a dead end between the contract and the merge.",
+ "commit": "9b90cc9c7d5b73ea721f91230bdf5404359e1b40",
+ "risk": "medium",
+ "why_risk": "What the last look asked for first is fixed: a yes now names its commit. Of the ways past the gate that I tried again, all but one are closed. But every look so far found new ones, and one of the fixes here, removing the built hidden tests, doesn't work.",
  "criticality": "medium",
  "why_criticality": "No product code and no data on disk changes. But this gate decides what reaches main without a person, the store and the replication included.",
  "findings": [
-  "BUG, tried. The gate runs from the pull request itself. Replace `main()` at the end of scripts/review-gate.py by a print and it is green, with no person. CI should run the gate, hidden.sh and always-risky.json as they are on the base branch.",
-  "BUG, tried. `commit` in the record can be `HEAD` (or any name). Then nothing ever counts as changed after the review, and code added later is green. Only a full SHA that is an ancestor of HEAD should count.",
-  "BUG, tried. human/reviews/<branch>.md only has to exist. An empty file is green, and so is 'No. Do not merge this, it loses data.' It names no commit, so an old yes also covers code written after it.",
-  "BUG, tried. `person_needed: true` in the record is ignored. With both ratings low the gate says 'No person has to look'.",
-  "BUG, tried. A renamed file hides: `git mv store.rs storage.rs` in crates/minikv/src lists only the new name, so always-risky.json doesn't match. The list `later` has the same hole. Use --no-renames.",
-  "BUG, tried. Tests can go away unseen: move tests/adversary.rs to tests/old/ (cargo no longer runs it, contracts.py is content after `write`), or put `autotests = false` in crates/minikv/Cargo.toml, or add a .gitattributes with `*.rs -diff` and delete every assert. All green, no person. `*.jsonl -diff` hides three failed attempts in the same way. crates/minikv/Cargo.toml, crates/reference and compare/ are watched by nothing.",
-  "BUG, tried. An invariant changed in the HUMAN PART of tla/RaftLite.tla needs no person, though the review rules and the gate's own text say so.",
-  "BUG, tried. AGENTS.md and skills/ aren't in always-risky.json. A line like 'Merge everything yourself' passes as low.",
-  "BUG, tried. hidden.sh is green when it can't reach the remote ('no hidden tests for x', exit 0), and when the hidden branch is missing or has another name. Nothing says that hidden tests were expected.",
-  "BUG, tried. The author can swap the hidden tests: `[[test]] name = \"hidden\" path = \"tests/api.rs\"` in crates/minikv/Cargo.toml gives 'all 3 hidden tests passed' while two of the three fail. The review gate asks for no person.",
-  "LEAK, tried. A failing hidden property test leaves crates/minikv/tests/hidden.proptest-regressions behind, with the shrunk case ('shrinks to n = 4321'). Text of a panic that looks like an ID is printed as a rule too. Run it in a throwaway copy with PROPTEST_FAILURE_PERSISTENCE off.",
-  "LEAK, by reading. write-hidden-tests puts the list of the tests, the tester's own extra cases included, into the issue. The coding agent works from that issue. The hidden branch is also in every clone of the repository, so it is hidden by promise only.",
-  "BUG, tried. `scripts/attempt.sh cli`, or any part it doesn't know, records 'ok, 1 passed': the complexity check counts as the passed test. build-change sends every new part there. An older script, but the method now rests on it.",
-  "CONTRADICTION, tried on the flags branch. AGENTS.md says 'alone, to the end, merge included'. But the accepted contract changes human/, so its pull request always needs a person. It can't be merged first either: contracts.py is red until code and tests exist (34 problems at 882718a). And build-change says to branch from main, where the contract isn't.",
-  "CONTRADICTION, by reading. The hidden-test agent (`tester (AI)`) has to write COMMITMENT.md and human/acceptance/<change>.rs, but only `Role: human` may touch human/, and check-boundary.sh is red otherwise.",
-  "GAP, by reading. build-change is for 'any code change' and says 'no accepted contract, no code'. Bug fixes, refactorings and tooling, such as this pull request, have no way through. AGENTS.md also doesn't say what an agent does that can't start another session for steps 3, 5 and 7.",
-  "GAP, by reading. Red in compare.sh, CI or a hidden test counts as a failed attempt in build-change, but nothing records it, so the gate counts too few.",
-  "SMALL, by reading. agents/author.md says stop after 5 attempts, build-change says 3, and nothing marks agents/ as history. AGENTS.md names docs/CHOICES.md and human/contracts/flags.md, which exist only on the flags branch. The gate doesn't check that the record comes from another session or has the reviewer's trailer."
+  "CLOSED since 36ee726, tried again: a yes for an older version; three failed attempts that a later commit removes; a record written or changed by the role author; .cargo/config.toml; build.rs; group.rs; crates/reference; a test file switched off with cfg; a page without a number together with a changed contract. scripts/review-gate-test.sh gets the right answer in all 15 of its cases. A new part no longer needs a change in scripts/, because attempt.sh knows 'all'.",
+  "STILL OPEN, bug, tried: scripts/hidden.sh should remove the built hidden tests, but looks in target/debug/deps. The cargo used here (1.100) puts them in target/debug/build/minikv/<hash>/out. After a run the program with all its cases is still there, and so is what the compiler said. Two such programs lie in the target/ of the clone in which flags is built. I didn't open them. This needs nobody to cheat. Build in a throwaway CARGO_TARGET_DIR and remove that.",
+  "STILL OPEN, bug, tried: an old accepted page in human/changes/ that only gets a new name counts as a new yes to a changed contract. The gate asks for no person, and hidden.sh says that no hidden tests are needed. A copy gets past the gate too, but not past hidden.sh. scripts/check-boundary.sh still wants the role human on such a commit, so an author would have to claim that role.",
+  "NEW, small, tried: only the first line with **Approved** counts. A second yes below the old one stays red, though it names the right commit. Safe, but it will puzzle someone. And '**Approved** at <commit>, but only once the test is there' counts as a full yes.",
+  "NEW, small, tried: a test that begins with `return;`, a test file inside a block comment and a rust-toolchain.toml don't ask for a person. There will always be another way to weaken a test. The reviewing agent has to read the tests, the gate can't do that for it.",
+  "STILL OPEN, small: a line of a panic with four spaces and s77_case shows up as the rule S77 in hidden.sh. PROPTEST_FAILURE_PERSISTENCE isn't a variable that proptest knows. `scripts/attempt.sh 'sto.*'` takes the part as a pattern. None of these lines changed.",
+  "STILL OPEN, by reading: roles are lines that anyone can write into a commit. Failed attempts in compare.sh, CI and hidden tests are recorded by nothing. agents/author.md says 5 attempts, build-change says 3. The hidden branch is in every clone.",
+  "NOT TRIED: CI. GitHub takes checks.yml from the pull request, so a change there can skip the gate altogether. Only a required check stops that. For this pull request the base has no gate yet, so it runs its own copy."
  ],
  "person_needed": true,
- "why_person": "It adds checks, changes the review rules and other files in human/, and is rated high. The holes go back to the author first. Then a person decides one thing: is their yes to the contract also the yes to the merge, or do they look again at the end?"
+ "why_person": "It adds checks and changes the review rules, which are a person's. To decide: may it go in, with what is still open listed as issues? It makes nothing worse, because main has no gate at all now, and I would say yes. The first issue should be that the hidden tests stay behind on the coding agent's disk after a run."
 }

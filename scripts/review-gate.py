@@ -22,7 +22,7 @@ ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_outp
 NOT_PRODUCT = ("timeline/", "human/reviews/")
 # A test loses something when one of these goes away, or when one of those comes in.
 CHECKING = re.compile(r"assert|ensure!|#\[test\]|panic!|prop_assert|\.expect\(|matches!")
-SKIPPING = re.compile(r"#\[ignore|\bif false\b|should_panic")
+SKIPPING = re.compile(r"#!?\[(ignore|cfg|should_panic)|\bif false\b")
 
 
 # Part of an accepted contract, if the change brings a page in human/changes/ that says so.
@@ -39,9 +39,9 @@ def from_base(base, file):
 
 
 def failed_attempts(base):
-    """Lines this change added to the records of attempts that say `"ok": false`."""
-    added = git("diff", f"{base}...HEAD", "--", "timeline/attempts")
-    return sum(l.startswith("+{") and '"ok": false' in l for l in added.splitlines())
+    """Every failed attempt that any commit of this change recorded, also when a later one removed it."""
+    added = git("log", "--format=", "-p", f"{base}..HEAD", "--", "timeline/attempts")
+    return len({l for l in added.splitlines() if l.startswith("+{") and '"ok": false' in l})
 
 
 def weaker_tests(base):
@@ -58,7 +58,7 @@ def weaker_tests(base):
 def reasons(base, record):
     changed = git("diff", "--no-renames", "--name-only", f"{base}...HEAD").split()
     new = git("diff", "--no-renames", "--name-only", "--diff-filter=A", f"{base}...HEAD").split()
-    accepted = any(f.startswith("human/changes/") and "\n## Accepted" in (ROOT / f).read_text() for f in new)
+    accepted = any(re.match(r"human/changes/\d{4}-", f) and "\n## Accepted" in (ROOT / f).read_text() for f in new)
     if record.get("person_needed"):
         yield f"the reviewing agent asks for one: {record.get('why_person', '')}"
     for what in ("risk", "criticality"):
@@ -89,6 +89,9 @@ def main():
             sys.exit(f"The review gives no {what} with a reason")
     if not re.fullmatch(r"[0-9a-f]{40}", record.get("commit", "")) or record["commit"] not in git("rev-list", "HEAD").split():
         sys.exit("The review has to name the full ID of the commit that was read, and it has to be part of this branch")
+    role = git("log", "-1", "--format=%(trailers:key=Role,valueonly)", "--", str(path)).strip()
+    if not role.startswith("reviewer"):
+        sys.exit(f"The review was written by the role '{role or 'none'}', and not by a reviewer")
     later = [f for f in git("diff", "--no-renames", "--name-only", record["commit"], "HEAD").split() if not f.startswith(NOT_PRODUCT)]
     if later:
         sys.exit(f"Changed after the review of {record['commit'][:7]}: {', '.join(later[:6])}. It has to be looked at again.")
@@ -102,8 +105,11 @@ def main():
     answer = ROOT / f"human/reviews/{name}.md"
     if not answer.exists():
         sys.exit(f"No person has looked yet: there is no human/reviews/{name}.md")
-    if not re.search(r"^\*\*Approved\*\*", answer.read_text(), re.M):
-        sys.exit(f"A person looked and didn't approve it. A yes is a line that starts with **Approved** in human/reviews/{name}.md")
+    yes = re.search(r"^\*\*Approved\*\* at `?([0-9a-f]{7,40})", answer.read_text(), re.M)
+    if not yes:
+        sys.exit(f"A person looked and didn't approve it. A yes is a line that starts with **Approved** at <commit> in human/reviews/{name}.md")
+    if not record["commit"].startswith(yes[1]):
+        sys.exit(f"The person approved {yes[1]}, but the review is about {record['commit'][:7]} now. Ask again")
     print(f"and one approved it: human/reviews/{name}.md")
 
 
