@@ -150,13 +150,14 @@ impl Dir {
     }
 }
 
-// rule: S10 v1, S11 v1, S12 v1, E1 v1, E6 v1
+// rule: S10 v1, S11 v1, S12 v1, E1 v1, E2 v1, E6 v1
 #[test]
 fn s10_a_login_ends_by_itself() {
     let d = Dir::new("ttl");
     assert_eq!(d.ok(&["put", "session", "anna", "ttl", "3"]), "ok 1\n");
     assert_eq!(d.ok(&["get", "session"]), "anna\n");
     assert_eq!(d.ok(&["scan"]), "session\tanna\n");
+    assert_eq!(d.ok(&["count"]), "1\n");
     assert_eq!(d.ok(&["put", "tea", "hot", "ttl", "0003"]), "ok 2\n");
     assert_eq!(d.ok(&["put", "milk", "1"]), "ok 3\n");
     assert_eq!(d.ok(&["put", "milk", "2", "ttl", "3"]), "ok 4\n");
@@ -168,6 +169,7 @@ fn s10_a_login_ends_by_itself() {
         d.is_gone(key);
     }
     assert_eq!(d.ok(&["scan"]), "note\tsee ttl 3\n");
+    assert_eq!((d.ok(&["count"]), d.ok(&["count", "se"])), ("1\n".into(), "0\n".into()));
     assert_eq!(d.ok(&["put", "bread", "1"]), "ok 6\n");
 }
 
