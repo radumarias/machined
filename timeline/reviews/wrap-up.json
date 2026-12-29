@@ -1,0 +1,28 @@
+{
+ "commit": "131db70bc0125eb5223b488e7d7c265be429d535",
+ "risk": "low",
+ "why_risk": "Small changes, each with a test, and tried here with the real program: no command of ours can be taken for an HTTP request, and nodes keep talking to each other. Nothing changes on disk or in the messages between nodes. One new refusal: a store whose file `lock` is a link doesn't open any more, and says why.",
+ "criticality": "medium",
+ "why_criticality": "node.rs is open to the network, main.rs holds the lock that keeps two programs out of one store, and scripts/, skills/ and .github/ are checks. human/always-risky.json asks for at least medium.",
+ "findings": [
+  "NO MUST FIX.",
+  "HTTP, tried against three real nodes, each time with `put evil 1` behind the first line. Closed after `error`, and nothing written: GET split over six packets, the whole request in one packet, lines that end without a carriage return, the HTTP/2 preface, CONNECT, and a POST with an address of 2 MB. The body is never carried out before the check, because the connection ends before the next line is read.",
+  "HTTP, tried, still carried out: a first line that starts with a space or an empty line, two spaces behind the method, a space inside the path, small letters, `M-SEARCH`, `GET /` without a version, and bytes like the start of TLS. From knowledge and not tried in a browser: a browser doesn't send the first ones, and it asks with OPTIONS before an unusual method. Not a hole for a web page, but the check stops browsers and not programs.",
+  "SMALL, from reading, not sure: a page opened over https:// from a hostile server that then points its name at a node could have a TLS session ticket chosen by that server in its first bytes. Such a line isn't HTTP, so a line behind it counts. Exotic, and the contract asks for a trusted network.",
+  "No real client is hurt: a client that starts with `PUT a 1`, a wrong line, or a line that is too long goes on as before, and `put /a HTTP/1.1` is a write. A peer's first line is looked at before the check. A first line of a peer that is too long is now closed without a word, with one short line on stderr; before, it got `error`.",
+  "Stderr, by reading and with the tests: warnings go through the one thread that writes, and no connection waits. SMALL: `Stderr.write` doesn't know about a warning that is stuck, so the first flag switched then waits 50 ms once, though its comment says 'not at all while an older line is stuck'. Lines can only get lost when 1,024 are stuck.",
+  "Lock, tried: a link, a link to itself, a pipe, a folder: exit code 3 at once, with a clear message and no hanging. A missing lock is made, a link to the whole store folder still works, a second program is refused while a node runs.",
+  "`wal` as a link, tried: what CHOICES.md says is true. A log of ours behind it is continued, a letter is refused and stays as it was, an empty file is left alone and the link is replaced.",
+  "Odd names, tried with the real scripts: a line break, quotes, accents, a name that isn't UTF-8, and files renamed out of scripts/ and human/. No case got a false green. The name that isn't UTF-8 ends review-gate.py with a traceback, which is red but not clear. A line break in a name of human/acceptance/ would be a false red at most.",
+  "checks.yml: the name of the base branch no longer stands inside a command, and no other `run` line has such an expression.",
+  "experiments/run.py: all 20 patches and the clean copy fit commit 8954b17, tried one after the other in one folder. The study itself wasn't run again.",
+  "SMALL, the skill: the list of accepted texts is asked for only in step 6, when a person is needed. With an accepted page in human/changes/ and low ratings no person looks, and then nobody lists them. The person said in human/reviews/guard-the-gaps.md: 'the reviewer lists every accepted text changed under that name'. It belongs in step 3, in every record. The new first step is right, but should say what to do when there is no brief, as here: compare with the issue.",
+  "SMALL, phase 19: 'each write is sent once now, in place of 10 to 257 times' counts the entries to both other nodes together. The numbers in change 18 are 9.94 and 257 against 2. So 'once to each other node' goes with 5 to 128 times, or 10 to 257 with 2.",
+  "SMALL, F46: it was red in the CI of pull request 44 (commit 9524d5d, 12:46) and corrected in 45. The text names 45 only.",
+  "Otherwise F43 to F47 and phase 19 agree with the records of 41, 44, 45 and 50: three looks, six cheats with a merge, six clashes, 40 runs with 298,056 writes, four approvals. 'Six against two' is in experiments/both-ways/README.md. 'Eight short answers' and the token counts weren't counted again.",
+  "Run here: the new tests and those for N4, F7 and three for N5, contracts-test.sh, review-gate-test.sh, contracts.py check, check-boundary.sh, timeline.py check, all green. Not run: the whole test suite, compare, deep, hidden. CI wasn't looked at: wait until it is green.",
+  "Files in human/ that differ from main: only human/README.md, changed in 131db70 under the role human (AI-simulated). It gets three lines that say what is in changes/, reviews/ and sources/. No contract, rule, decision or hidden test changed."
+ ],
+ "person_needed": true,
+ "why_person": "A web page that somebody opens on the same network can no longer write into the store through the browser, and a store whose lock file is a link to another file is refused in place of emptying that file. What could go wrong: somebody who made such a link on purpose has to remove it first. I would say yes. To decide: may a store still keep its log behind a link to another place, as it can today? I would leave that as it is."
+}
