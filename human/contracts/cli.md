@@ -3,7 +3,7 @@
 
 # Command line
 
-Page version 6. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
+Page version 7. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -75,7 +75,10 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
 * While `backup` runs, other commands on `<dir>` and a node that starts there are refused with exit code 3, and nothing is written. It is the same with `scan`, but `backup` takes as long as the other disk needs.
 * Like every command, `backup` needs to write to `<dir>`, at least the file `lock`. A folder that can't be written to can't be copied, and gives exit code 3.
 * `backup` refuses a store whose end can't be read, even if the other commands take it and cut that end off without a word ([S18](store.md#s18)). After a power cut that can be a harmless store. `repair` settles it. But if another command was first, the end is already gone, and `backup` can't tell.
-* `backup` works on a folder that belongs to a node while the node is stopped. It copies the store in it as it is, which may be behind the other nodes, and not the node's own files. **After a power cut, start the node once and stop it again before you copy its folder.** Otherwise writes that this node answered with `ok` can be missing in the copy, because they are only in its file `raft` until then. The copy is a plain store: it takes `put`, `del` and `load`, and no node starts on it ([N5](node.md#n5)).
+* `backup` works on a folder that belongs to a node while the node is stopped. It copies the store in it, and not the node's own files. A node writes to its log first, and its store gets the write a moment later. So after a power cut, or if you stop a node while somebody writes, the store can be behind the log, and `backup` refuses ([E13](#e13)). To catch up, the node needs more than half of all nodes running. What is only in the log may include a write that was never answered with `ok`. `backup` can't tell and refuses then too.
+* **A node that was switched off, cut off or slower while the others went on can't know what it missed.** `backup` can't know it either and gives no warning: its `ok` is about this node only. So before you copy a node, let it run together with the others until it has caught up, and stop it while nobody writes.
+* The copy of a node's store is a plain store: it takes `put`, `del` and `load`, and no node starts on it ([N5](node.md#n5)).
+* `backup` adds `.unfinished` to the name while it works, and most disks take names of up to 255 bytes. So a name of more than 240 bytes can be too long for it. Then it exits with 3 and makes nothing. Take a shorter one.
 * The copy also has an empty file `lock`, as every store has after its first command.
 * `backup` is no line for `load`, and it is not behind a flag, because the commands on a folder [have none](flags.md#6-out-of-scope). The commands that existed before it behave as before.
 
@@ -92,14 +95,21 @@ Wrong usage exits with 2, a store error with 3 and a message on stderr.
   If `backup` is stopped, its working folder stays behind. Every command except `repair` refuses it with exit code 3 as long as a part of the copy is missing. Only if it was stopped before the first file of the copy, they take it for a folder without a store.
   *Depends on:* [S23 v1](store.md#s23)
 * <a id="e10"></a>**E10 v1 Nothing is overwritten.** If there is anything with the name FOLDER when `backup` starts, whether a file, a link or a folder, and also an empty one, `backup` names it on stderr, exits with 3 and makes nothing. An unfinished folder from an earlier `backup` is never in the way: the next `backup` to FOLDER works, and leaves the old one exactly as it was. `backup` changes and removes nothing that it didn't make in the same run, with one exception: if somebody makes an empty folder with the name FOLDER while it runs, the copy may take its place. If anything else gets that name meanwhile, `backup` fails and leaves it as it is.
-* <a id="e11"></a>**E11 v1 When there is no copy.** In these cases `backup` says why on stderr, exits with 3 and makes nothing, neither at FOLDER nor next to it, nor `<dir>`:
+* <a id="e11"></a>**E11 v2 When there is no copy.** In these cases `backup` says why on stderr, exits with 3 and makes nothing, neither at FOLDER nor next to it, nor `<dir>`:
   - `<dir>` doesn't exist or holds no store.
   - The store isn't fine, so that `repair` would set files aside. The message says to run `repair` first. This holds for damage in one place, as in [E4](#e4).
   - Another process is using the store, such as a running node. The message says that it is in use.
   - The folder that FOLDER would be in doesn't exist, or holds a store, whichever one it is.
   - FOLDER would be anywhere inside `<dir>`.
-  In a `<dir>` that holds a store, an empty file `lock` may stay behind.
+  A folder holds a store if one of the files `wal`, `wal.synced` and `snapshot` is in it. A folder with one of these names, such as an earlier copy called `snapshot`, doesn't count.
+  In a `<dir>` that holds a store, an empty file `lock` may stay behind. [E13](#e13) has two more cases, for the folder of a node.
   *Depends on:* [S6 v1](store.md#s6), [S25 v2](store.md#s25)
+* <a id="e13"></a>**E13 v1 No copy of a node that is behind its own log.** A `<dir>` with a file `raft` or `raft.synced` belongs to a node, and `raft` is the node's log. In these two cases `backup` says why on stderr, exits with 3, makes nothing, and changes neither of the two files:
+  - The log goes on after the last write in the store. The message gives the number of the last entry in the log and of the last write in the store. It says to start the node again together with the others, let it catch up, stop it while nobody writes, and run `backup` again. It also says that `scan` still shows what the store has, if the others are gone for good.
+  - The log is damaged, or one of the two files is missing. The message says that the node's log can't be read, and that `scan` still shows what the store has. This holds for damage in one place, as in [E4](#e4).
+  If the store isn't fine, [E11](#e11) comes first, and the message says to run `repair`.
+  An `ok` only means that this node's own log has no more than the copy. It says nothing about writes that never reached this node.
+  *Depends on:* [E11 v2](#e11), [N2 v1](node.md#n2), [R7 v1](raft.md#r7)
 
 A damaged store is a store error for every command except `repair`. What `repair` keeps, sets aside and says is in the rules [S16 to S21](store.md#s16) of the store. It may give up writes that were once printed as `ok`: E1 is about a stopped program and a power cut, not about damage.
 If the disk fails, `repair` exits with 3 like the others, and can be run again.

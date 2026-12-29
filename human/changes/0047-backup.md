@@ -6,7 +6,7 @@
 
 * **Issue:** [#47](https://github.com/radumarias/machined/issues/47)
 * **Source:** [sim-change-47](../sources/README.md#sim-change-47)
-* **Contract:** the new command [`backup`](../contracts/cli.md) with the rules [E7](../contracts/cli.md#e7) to [E12](../contracts/cli.md#e12), the store's new calls `backup` and `is_fine` with the rules [S22](../contracts/store.md#s22) to [S26](../contracts/store.md#s26), version 2 of [S7](../contracts/store.md#s7), and [what the page about the disk says about folders](../contracts/disk.md#4-constraints)
+* **Contract:** the new command [`backup`](../contracts/cli.md) with the rules [E7](../contracts/cli.md#e7) to [E13](../contracts/cli.md#e13), the store's new calls `backup` and `is_fine` with the rules [S22](../contracts/store.md#s22) to [S26](../contracts/store.md#s26), version 2 of [S7](../contracts/store.md#s7), and [what the page about the disk says about folders](../contracts/disk.md#4-constraints)
 * **The proposal before the corrections:** [commit 652e3b8](https://github.com/radumarias/machined/tree/652e3b8/docs/proposals/0047-backup)
 
 ## Brief
@@ -96,3 +96,30 @@ The contract had left two points open. The simulated person decided them on 2026
 The first one is a new sentence in [S25](../contracts/store.md#s25), which is version 2 now. What `backup` says without a store was already in [E11](../contracts/cli.md#e11).
 The second one needs no new text: [S26](../contracts/store.md#s26) already says that anything missing, damaged or different in the copy is `Corrupt`.
 Hidden tests were added for both, one each. They were written after the code, by the agent that had reviewed it, so they weren't written blind.
+
+## Decided after the attack
+
+The simulated person had said yes to `backup` at c0f3bfa, after the reviewer's report:
+
+"Yes, `backup` may go in. My condition was that the command's own page says plainly what it can't promise, and I looked: the disk that says "written" and then loses it, the end that another command had already cut off, and the power cut on a FAT disk are all there. My USB disks are the untested case, so after a power cut I'll trust a copy there only if I saw its `ok`, as I decided before the code was written."
+
+After that yes and before the merge, an agent that knew nothing about how `backup` was built attacked it, and found what every test and both looks of the reviewer had missed. A second agent repeated all of it. The simulated person decided on 2026-12-29 ([sim-change-47-attack](../sources/README.md#sim-change-47-attack)):
+
+"**I take my yes back until points 1 and 2 are fixed and somebody else has looked at the fix.** I said that I must never take a half copy for a good one, and `ok 0` after ten confirmed writes is exactly that."
+
+| | What the attack found | Decision |
+|---:|---|---|
+| 1 | The copy of a stopped node can miss writes that this node answered with `ok`, and `backup` still says `ok`. That happens after a power cut, and also without one, if the node was stopped while somebody wrote. Its log shows it, and `backup` never looked there | "Look at the log, and if it goes on after the store, make no copy. A warning on stderr next to an `ok` is one that I'd miss, and a sentence on the page didn't help. A needless refusal now and then costs me little, I said that before. But the message has to tell me what to do, also when the other nodes are gone for good. If the log can't be read, refuse too, because then nobody knows. And say on the page that a node that was off can't know what it missed." |
+| 2 | After a copy called `usb/snapshot`, every later copy into `usb` is refused, because `usb` is taken for a store | "Fix it. A folder that is called `snapshot` is no store, only the files count. I don't want a list of forbidden names." |
+| 3 | A leftover `monday.unfinished` without any file in it opens as an empty store | "Keep it. It's an empty folder like any other, its name says that it's unfinished, and there is nothing at `monday`." |
+| 4 | An empty folder that gets the name FOLDER while `backup` runs is replaced | "Keep it. It still holds nothing that I could lose, and the rule says so." |
+| 5 | A name of about 245 to 255 bytes fails, because `.unfinished` is added to it | "Don't build anything for that, say it on the page. My names are like `monday`, and it fails with an error and no half copy." |
+
+Point 1 is the new rule [E13](../contracts/cli.md#e13), point 2 is version 2 of [E11](../contracts/cli.md#e11). The page says the rest.
+
+**One limit to point 1, which no program on one node can remove:** the log shows only what reached this node. If the others went on without it, `backup` prints `ok` and gives no warning.
+
+Two more acceptance criteria:
+
+11. **A node that is behind its own log (E13).** *Given* a node that is alone in its list of addresses, answered ten `put` lines, the last one with `ok 10`, and was killed with `kill -9`, and its `wal` is empty after that, as a power cut can leave it, *when* I run `backup usb/monday` on its folder, *then* there is nothing on stdout, the exit code is 3, `usb` is still empty, `raft` and `raft.synced` are as before, and the message on stderr has the numbers 10 and 0, says to start the node, and names `scan`. *When* the node is started again, `get` there gives the value of the tenth `put`, the node is killed while nobody writes, and I run `backup usb/monday` again, *then* it prints `ok` and a number of at least 10, and the copy has all ten keys. *Given* the same folder with a damaged byte in the middle of `raft`, *when* I run `backup usb/tuesday`, *then* there is nothing on stdout, the exit code is 3, there is no `usb/tuesday`, and the message says that the node's log can't be read.
+12. **A copy called `snapshot` (E11).** *Given* ten writes in `shop`, and `backup usb/snapshot` printed `ok 10`, *when* I run `backup usb/tuesday`, *then* it prints `ok 10` too, and `scan` prints the same on both copies as on `shop`. The same holds if the first copy is called `wal` or `wal.synced`. *When* I run `backup usb/snapshot/x`, *then* it is refused, because the copy itself is a store.
