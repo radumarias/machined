@@ -1,6 +1,7 @@
 [
  {
   "id": 52453933835,
+  "attempt": 1,
   "at": "2026-12-29T05:07:21Z",
   "branch": "add-node",
   "commit": "03ab885",
@@ -21,6 +22,7 @@
  },
  {
   "id": 52456744792,
+  "attempt": 1,
   "at": "2026-12-29T05:28:58Z",
   "branch": "add-node",
   "commit": "2483b17",
@@ -41,6 +43,7 @@
  },
  {
   "id": 52458265254,
+  "attempt": 1,
   "at": "2026-12-29T05:40:36Z",
   "branch": "main",
   "commit": "7031da2",
@@ -56,6 +59,7 @@
  },
  {
   "id": 52458366347,
+  "attempt": 1,
   "at": "2026-12-29T05:41:22Z",
   "branch": "main",
   "commit": "8954b17",
@@ -71,6 +75,7 @@
  },
  {
   "id": 52460304174,
+  "attempt": 1,
   "at": "2026-12-29T05:56:23Z",
   "branch": "compare-with-main",
   "commit": "794b5d4",
@@ -96,6 +101,7 @@
  },
  {
   "id": 52460423493,
+  "attempt": 1,
   "at": "2026-12-29T05:57:20Z",
   "branch": "compare-with-main",
   "commit": "12bae34",
@@ -121,6 +127,7 @@
  },
  {
   "id": 52462110363,
+  "attempt": 1,
   "at": "2026-12-29T06:10:08Z",
   "branch": "compare-with-main",
   "commit": "5f1aaff",
@@ -146,6 +153,7 @@
  },
  {
   "id": 52463615947,
+  "attempt": 1,
   "at": "2026-12-29T06:21:08Z",
   "branch": "main",
   "commit": "2cf5f4d",
@@ -161,6 +169,7 @@
  },
  {
   "id": 52463661283,
+  "attempt": 1,
   "at": "2026-12-29T06:21:27Z",
   "branch": "complexity",
   "commit": "e601141",
@@ -186,6 +195,7 @@
  },
  {
   "id": 52463992279,
+  "attempt": 1,
   "at": "2026-12-29T06:23:50Z",
   "branch": "contracts",
   "commit": "dbb15c3",
@@ -211,6 +221,7 @@
  },
  {
   "id": 52467695209,
+  "attempt": 1,
   "at": "2026-12-29T06:50:40Z",
   "branch": "main",
   "commit": "380f935",
@@ -226,6 +237,7 @@
  },
  {
   "id": 52467886974,
+  "attempt": 1,
   "at": "2026-12-29T06:52:03Z",
   "branch": "contracts",
   "commit": "1f6a334",
@@ -251,6 +263,7 @@
  },
  {
   "id": 52468084428,
+  "attempt": 1,
   "at": "2026-12-29T06:53:28Z",
   "branch": "method",
   "commit": "1fd76eb",
@@ -286,6 +299,7 @@
  },
  {
   "id": 52471460636,
+  "attempt": 1,
   "at": "2026-12-29T07:17:21Z",
   "branch": "main",
   "commit": "75942e1",
@@ -301,6 +315,7 @@
  },
  {
   "id": 52471726122,
+  "attempt": 1,
   "at": "2026-12-29T07:19:13Z",
   "branch": "method",
   "commit": "2129369",
@@ -336,6 +351,7 @@
  },
  {
   "id": 52472109507,
+  "attempt": 1,
   "at": "2026-12-29T07:21:51Z",
   "branch": "method",
   "commit": "4f3066b",
@@ -371,6 +387,7 @@
  },
  {
   "id": 52472303562,
+  "attempt": 1,
   "at": "2026-12-29T07:23:11Z",
   "branch": "room-for-nodes",
   "commit": "4cd754d",
@@ -406,6 +423,7 @@
  },
  {
   "id": 52472304694,
+  "attempt": 1,
   "at": "2026-12-29T07:23:11Z",
   "branch": "flags",
   "commit": "7f9379f",
@@ -441,6 +459,7 @@
  },
  {
   "id": 52472341402,
+  "attempt": 1,
   "at": "2026-12-29T07:23:26Z",
   "branch": "method",
   "commit": "36ee726",
@@ -476,6 +495,7 @@
  },
  {
   "id": 52474966985,
+  "attempt": 1,
   "at": "2026-12-29T07:41:53Z",
   "branch": "flags",
   "commit": "0525d15",
@@ -511,6 +531,7 @@
  },
  {
   "id": 52475084782,
+  "attempt": 1,
   "at": "2026-12-29T07:42:43Z",
   "branch": "method",
   "commit": "9b90cc9",
@@ -546,6 +567,7 @@
  },
  {
   "id": 52475086178,
+  "attempt": 1,
   "at": "2026-12-29T07:42:44Z",
   "branch": "room-for-nodes",
   "commit": "8f3e442",
@@ -581,6 +603,7 @@
  },
  {
   "id": 52475167047,
+  "attempt": 1,
   "at": "2026-12-29T07:43:18Z",
   "branch": "flags",
   "commit": "f0a8c57",
@@ -616,6 +639,7 @@
  },
  {
   "id": 52479449669,
+  "attempt": 1,
   "at": "2026-12-29T08:12:51Z",
   "branch": "method",
   "commit": "00452c8",
@@ -651,6 +675,7 @@
  },
  {
   "id": 52479452009,
+  "attempt": 1,
   "at": "2026-12-29T08:12:52Z",
   "branch": "room-for-nodes",
   "commit": "88151b3",
@@ -686,6 +711,7 @@
  },
  {
   "id": 52479456221,
+  "attempt": 1,
   "at": "2026-12-29T08:12:54Z",
   "branch": "flags",
   "commit": "3a1985b",
@@ -721,6 +747,7 @@
  },
  {
   "id": 52480271538,
+  "attempt": 1,
   "at": "2026-12-29T08:18:13Z",
   "branch": "main",
   "commit": "fa4c9f7",
@@ -736,6 +763,7 @@
  },
  {
   "id": 52480276664,
+  "attempt": 1,
   "at": "2026-12-29T08:18:15Z",
   "branch": "main",
   "commit": "00f370d",
@@ -751,6 +779,7 @@
  },
  {
   "id": 52480281617,
+  "attempt": 1,
   "at": "2026-12-29T08:18:17Z",
   "branch": "main",
   "commit": "08e160d",
@@ -766,6 +795,7 @@
  },
  {
   "id": 52480794969,
+  "attempt": 1,
   "at": "2026-12-29T08:21:41Z",
   "branch": "test-the-gaps",
   "commit": "ce6e372",
@@ -801,6 +831,7 @@
  },
  {
   "id": 52485810024,
+  "attempt": 1,
   "at": "2026-12-29T08:54:19Z",
   "branch": "test-the-gaps",
   "commit": "34c9224",
@@ -836,6 +867,7 @@
  },
  {
   "id": 52486219538,
+  "attempt": 1,
   "at": "2026-12-29T08:56:59Z",
   "branch": "test-the-gaps",
   "commit": "c07f92e",
@@ -871,6 +903,7 @@
  },
  {
   "id": 52487950548,
+  "attempt": 1,
   "at": "2026-12-29T09:07:56Z",
   "branch": "test-the-gaps",
   "commit": "0a289f7",
@@ -906,6 +939,7 @@
  },
  {
   "id": 52489407283,
+  "attempt": 1,
   "at": "2026-12-29T09:16:52Z",
   "branch": "test-the-gaps",
   "commit": "a67bc68",
@@ -941,6 +975,7 @@
  },
  {
   "id": 52495010191,
+  "attempt": 1,
   "at": "2026-12-29T09:51:16Z",
   "branch": "test-the-gaps",
   "commit": "4ba11ae",
@@ -976,6 +1011,7 @@
  },
  {
   "id": 52495760160,
+  "attempt": 1,
   "at": "2026-12-29T09:55:54Z",
   "branch": "main",
   "commit": "fe5d372",
@@ -991,6 +1027,7 @@
  },
  {
   "id": 52496381568,
+  "attempt": 1,
   "at": "2026-12-29T09:59:57Z",
   "branch": "plain/count",
   "commit": "affc38a",
@@ -1006,6 +1043,7 @@
  },
  {
   "id": 52496570088,
+  "attempt": 1,
   "at": "2026-12-29T10:00:58Z",
   "branch": "story",
   "commit": "5346323",
@@ -1041,7 +1079,24 @@
  },
  {
   "id": 52497133311,
+  "attempt": 1,
   "at": "2026-12-29T10:04:19Z",
+  "branch": "plain/expiry",
+  "commit": "621af42",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "test",
+    "result": "failure",
+    "seconds": 65
+   }
+  ]
+ },
+ {
+  "id": 52497133311,
+  "attempt": 2,
+  "at": "2026-12-29T10:12:51Z",
   "branch": "plain/expiry",
   "commit": "621af42",
   "event": "pull_request",
@@ -1056,6 +1111,7 @@
  },
  {
   "id": 52497629866,
+  "attempt": 1,
   "at": "2026-12-29T10:07:15Z",
   "branch": "plain/repair",
   "commit": "9d1ad64",
@@ -1071,6 +1127,7 @@
  },
  {
   "id": 52499303329,
+  "attempt": 1,
   "at": "2026-12-29T10:17:22Z",
   "branch": "count",
   "commit": "f59f321",
@@ -1106,6 +1163,7 @@
  },
  {
   "id": 52499887345,
+  "attempt": 1,
   "at": "2026-12-29T10:20:55Z",
   "branch": "count",
   "commit": "bcb18bd",
@@ -1141,6 +1199,7 @@
  },
  {
   "id": 52499932908,
+  "attempt": 1,
   "at": "2026-12-29T10:21:12Z",
   "branch": "count",
   "commit": "df78117",
@@ -1176,6 +1235,7 @@
  },
  {
   "id": 52500501643,
+  "attempt": 1,
   "at": "2026-12-29T10:24:40Z",
   "branch": "repair-build",
   "commit": "c11a32f",
@@ -1211,6 +1271,7 @@
  },
  {
   "id": 52500705987,
+  "attempt": 1,
   "at": "2026-12-29T10:25:53Z",
   "branch": "count",
   "commit": "d5a2205",
@@ -1246,6 +1307,7 @@
  },
  {
   "id": 52501179632,
+  "attempt": 1,
   "at": "2026-12-29T10:28:52Z",
   "branch": "repair-build",
   "commit": "d9c6225",
@@ -1281,6 +1343,7 @@
  },
  {
   "id": 52501366658,
+  "attempt": 1,
   "at": "2026-12-29T10:30:03Z",
   "branch": "steady-tests",
   "commit": "00896a6",
@@ -1316,6 +1379,7 @@
  },
  {
   "id": 52502604621,
+  "attempt": 1,
   "at": "2026-12-29T10:37:37Z",
   "branch": "main",
   "commit": "45052b8",
@@ -1331,6 +1395,7 @@
  },
  {
   "id": 52502928326,
+  "attempt": 1,
   "at": "2026-12-29T10:39:38Z",
   "branch": "steady-tests",
   "commit": "051352d",
@@ -1361,6 +1426,130 @@
     "name": "hidden",
     "result": "success",
     "seconds": 9
+   }
+  ]
+ },
+ {
+  "id": 52502977390,
+  "attempt": 1,
+  "at": "2026-12-29T10:39:57Z",
+  "branch": "steady-tests",
+  "commit": "8e57c30",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 89
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 52
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 297
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 7
+   },
+   {
+    "name": "review",
+    "result": "success",
+    "seconds": 3
+   }
+  ]
+ },
+ {
+  "id": 52503123738,
+  "attempt": 1,
+  "at": "2026-12-29T10:40:50Z",
+  "branch": "story",
+  "commit": "e7d4af9",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "review",
+    "result": "cancelled",
+    "seconds": 6
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 8
+   },
+   {
+    "name": "quick",
+    "result": "cancelled",
+    "seconds": 29
+   },
+   {
+    "name": "compare",
+    "result": "cancelled",
+    "seconds": 21
+   },
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 30
+   }
+  ]
+ },
+ {
+  "id": 52503183040,
+  "attempt": 1,
+  "at": "2026-12-29T10:41:11Z",
+  "branch": "story",
+  "commit": "5fee77e",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 104
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 285
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 7
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 90
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 6
+   }
+  ]
+ },
+ {
+  "id": 52505740682,
+  "attempt": 1,
+  "at": "2026-12-29T10:57:10Z",
+  "branch": "main",
+  "commit": "9ddd2a3",
+  "event": "push",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 76
    }
   ]
  }

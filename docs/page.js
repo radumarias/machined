@@ -238,7 +238,7 @@ function outcome(r) {
 }
 function runLink(r) {
   const [sign, text, cls] = outcome(r);
-  return h('a', { class: `run ${cls}`, href: `${REPO}/actions/runs/${Number(r.id)}` }, h('span', { 'aria-hidden': 'true' }, `${sign} `), text);
+  return h('a', { class: `run ${cls}`, href: `${REPO}/actions/runs/${Number(r.id)}/attempts/${Number(r.attempt)}` }, h('span', { 'aria-hidden': 'true' }, `${sign} `), text);
 }
 function looked(p) {
   if (!p.path) return 'Not reviewed yet';

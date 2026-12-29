@@ -4,7 +4,7 @@
     scripts/timeline.py write|check
     scripts/timeline.py ci          asks GitHub for the times of all runs, into timeline/ci.json
 
-The data: timeline/data.json (phases, findings, pull requests, agents), timeline/ci.json, timeline/attempts/,
+The data: timeline/data.json (phases, findings, pull requests, agents), timeline/ci.json,
 experiments/results.json with experiments/bugs/key.json, timeline/release.json and timeline/format.json. The tables come from these alone. Sentences
 are written by hand, so a reviewer has to read them, here, in docs/index.html, docs/page.js and docs/RELEASE.md.
 """
@@ -31,10 +31,14 @@ def ci():
         for r in found:
             if r["status"] != "completed":
                 continue
-            jobs = [j for j in api(f"actions/runs/{r['id']}/jobs?per_page=50")["jobs"] if j["conclusion"] != "skipped"]
-            runs.append(dict(id=r["id"], at=r["created_at"], branch=r["head_branch"], commit=r["head_sha"][:7], event=r["event"], result=r["conclusion"],
-                             jobs=[dict(name=j["name"], result=j["conclusion"], seconds=seconds(j["started_at"], j["completed_at"])) for j in jobs]))
-    runs.sort(key=lambda r: r["id"])
+            # GitHub's list has only the last attempt of a run that was started again. The earlier ones count and cost too.
+            for n in range(1, r["run_attempt"] + 1):
+                one = r if n == r["run_attempt"] else api(f"actions/runs/{r['id']}/attempts/{n}")
+                jobs = [j for j in api(f"actions/runs/{r['id']}/attempts/{n}/jobs?per_page=50")["jobs"]
+                        if j["conclusion"] != "skipped" and j["started_at"] >= one["run_started_at"]]
+                runs.append(dict(id=r["id"], attempt=n, at=one["run_started_at"], branch=r["head_branch"], commit=r["head_sha"][:7], event=r["event"], result=one["conclusion"],
+                                 jobs=[dict(name=j["name"], result=j["conclusion"], seconds=seconds(j["started_at"], j["completed_at"])) for j in jobs]))
+    runs.sort(key=lambda r: (r["id"], r["attempt"]))
     (ROOT / "timeline/ci.json").write_text(json.dumps(runs, indent=1) + "\n")
 
 
@@ -45,6 +49,10 @@ def billed(jobs):
 
 def link(n):
     return f"[#{n}]({REPO}/pull/{n})"
+
+
+def run_link(r):
+    return f"{REPO}/actions/runs/{r['id']}/attempts/{r['attempt']}"
 
 
 def finding(f):
@@ -79,7 +87,7 @@ def timeline(d, runs):
     for p in d["pull_requests"]:
         its = [r for r in runs if p["branch"] and r["branch"] == p["branch"]]
         assert its or p["n"] <= 3 or p["state"] == "open", f"no CI run recorded for #{p['n']}"
-        ci_cell = " ".join(f"[{SIGN.get(r['result'], '✗')}]({REPO}/actions/runs/{r['id']})" for r in its) or ("before CI" if p["n"] <= 3 else "")
+        ci_cell = " ".join(f"[{SIGN.get(r['result'], '✗')}]({run_link(r)})" for r in its) or ("before CI" if p["n"] <= 3 else "")
         who = {"one person": "the person (AI)", "no person": "no person"}.get(p["path"], "not yet")
         note = f" ({p['failed_note']})" if p.get("failed_note") else ""
         out.append(f"| {link(p['n'])} | {p['title']} | {p['failed']}{note} | {p['risk'] or ''} | {p['criticality'] or ''} | {who}{', because ' + p['because'] if p['because'] else ''} | {ci_cell} |")
@@ -114,7 +122,7 @@ def results(d, runs, planted, key):
             f"**The blind review found {len(caught['blind review'])} of {len(real)}, and cleared the harmless ones, in {planted['clean']['blind review']['seconds']:.0f} seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, "
             f"and it is the same kind of AI that planted them. In real work, reviews were the first to find {enumerate_(first)}, and missed {enumerate_(missed)}.", "",
             "**Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.", "",
-            "**Kani** proves a small function for every input up to a size. Of its three proofs one went through, and only that one is in the table. One ran out of memory, and one gave no answer in 250 seconds.", "",
+            "**Kani** proves a small function for every input up to a size. Of its three proofs one went through, and only that one is in the table. One ran out of memory, and one gave no answer in the time it was given.", "",
             "### Each bug", "", "| | Rule | What was wrong | How hard to see, says the planter | Caught by |", "|---|---|---|---|---|"]
     for k in key:
         who = [t for t in names if planted[k["id"]].get(t, {}).get("caught")]
@@ -175,7 +183,7 @@ def main():
     page = page.split(start)[0] + start + "\n| What | Measured |\n|---|---:|\n" + rows + "\n" + end + page.split(end)[1]
     start, end = "<!-- format:start -->\n", "<!-- format:end -->"
     says = lambda works, v: "yes" if works else f"**no, in {v['failed_lives']:,} of {v['lives']:,} simulated lives**"
-    rows = "".join(f"| {v['what'][0].upper() + v['what'][1:]} | {says(v['forward'], v)} | {says(v['back'], v)} |\n" for v in load("timeline/format.json").values())
+    rows = "".join(f"| {v['what'][0].upper() + v['what'][1:]} | {says(v['forward'], v)} | {says(v['back'] and not v['failed_lives'], v)} |\n" for v in load("timeline/format.json").values())
     files["docs/RELEASE.md"] = page.split(start)[0] + start + "\n| Release | Can the new program open old stores? | Can the old program open new stores? |\n|---|---|---|\n" + rows + "\n" + end + page.split(end)[1]
     files["docs/data.js"] = "// Made by scripts/timeline.py write.\nwindow.MACHINED = " + json.dumps(everything, ensure_ascii=False, separators=(",", ":")) + ";\n"
     old = []

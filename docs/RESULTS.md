@@ -30,7 +30,7 @@ One agent made 20 small changes to the finished code, at commit `8954b17`. 16 br
 
 **Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.
 
-**Kani** proves a small function for every input up to a size. Of its three proofs one went through, and only that one is in the table. One ran out of memory, and one gave no answer in 250 seconds.
+**Kani** proves a small function for every input up to a size. Of its three proofs one went through, and only that one is in the table. One ran out of memory, and one gave no answer in the time it was given.
 
 ### Each bug
 
@@ -72,14 +72,14 @@ cargo-mutants 27.1 changes the code in small ways and runs the tests. The number
 
 | Check | Good runs | Middle time |
 |---|---:|---:|
-| deep | 27 | 279 s |
-| quick | 37 | 77 s |
-| compare | 31 | 63 s |
-| hidden | 22 | 9 s |
-| review | 6 | 4 s |
+| deep | 29 | 284 s |
+| quick | 40 | 77 s |
+| compare | 33 | 63 s |
+| hidden | 25 | 8 s |
+| review | 7 | 4 s |
 | test | 3 | 91 s |
 
-49 runs so far, 369 minutes as GitHub counts them, about $2.21 at list price.
+54 runs so far, 399 minutes as GitHub counts them, about $2.39 at list price.
 
 ### Agents
 
@@ -120,6 +120,11 @@ Recorded as the phases ran. `total_tokens` is the one number the tool reports fo
 | reviewer | pull request 19, third look | 152,953 | 2.4 min |
 | reviewer | pull request 19, fourth look | 190,531 | 5.3 min |
 | final checker | 100 final checks for the comparison | 314,098 | 34.0 min |
-| **all** | | **7,624,446** | |
+| reviewer | the story and its page | 294,964 | 7.4 min |
+| the person, played | answers to the three proposals | 171,339 | 2.9 min |
+| the person, played | answers to open questions | 164,056 | 0.7 min |
+| reviewer | the two steadier tests | 170,832 | 7.0 min |
+| reviewer | the story, second look | 233,568 | 2.5 min |
+| **all** | | **8,659,205** | |
 
 A large part of each run is the same every time: the instructions of the tool that runs the agents. The agent that led the project isn't in this table.

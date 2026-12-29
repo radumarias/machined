@@ -565,7 +565,7 @@
    "mistake_in": "test",
    "title": "Two older tests depended on the speed of the machine",
    "case": "One counted connections before the stopped node stood still, and said 73 where 72 is allowed. The other wanted 100 switches in the time of 200 writes",
-   "found_by": "the plain builds of the comparison, because the tests failed in their way",
+   "found_by": "two agents that built features for the comparison, because the tests failed in their way",
    "missed_by": [
     "review",
     "CI, for three hours"
@@ -762,7 +762,34 @@
    "path": "no person",
    "because": "both ratings are low, and the contract was accepted before the code",
    "state": "merged",
-   "branch": "count"
+   "branch": "count",
+   "failed_note": "the check for hidden tests was red once, because their branch wasn't there yet"
+  },
+  {
+   "n": 31,
+   "issue": 30,
+   "title": "Two tests that waited for a fast machine",
+   "part": "tests",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "the criticality is medium",
+   "state": "merged",
+   "branch": "steady-tests"
+  },
+  {
+   "n": 25,
+   "issue": 23,
+   "title": "This story: the timeline, the page, the tutorial and the release that goes wrong",
+   "part": "docs",
+   "failed": 0,
+   "risk": "medium",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "both ratings are medium",
+   "state": "open",
+   "branch": "story"
   }
  ],
  "agent_runs": [
@@ -996,6 +1023,41 @@
    "total_tokens": 314098,
    "seconds": 2038.0,
    "pr": null
+  },
+  {
+   "role": "reviewer",
+   "what": "the story and its page",
+   "total_tokens": 294964,
+   "seconds": 442.8,
+   "pr": 25
+  },
+  {
+   "role": "the person, played",
+   "what": "answers to the three proposals",
+   "total_tokens": 171339,
+   "seconds": 175.8,
+   "pr": null
+  },
+  {
+   "role": "the person, played",
+   "what": "answers to open questions",
+   "total_tokens": 164056,
+   "seconds": 44.6,
+   "pr": null
+  },
+  {
+   "role": "reviewer",
+   "what": "the two steadier tests",
+   "total_tokens": 170832,
+   "seconds": 419.0,
+   "pr": 31
+  },
+  {
+   "role": "reviewer",
+   "what": "the story, second look",
+   "total_tokens": 233568,
+   "seconds": 151.4,
+   "pr": 25
   }
  ],
  "mutation": {
@@ -1237,7 +1299,7 @@
    "who": "agent",
    "what": "Staged: a version with a bug, three real nodes under load, a flag, a health check and an undo. Then the same without a flag.",
    "findings": [],
-   "better": "With a flag, one node was behind for about a second, and the undo took a tenth of a second.",
+   "better": "With a flag, one node was behind for about a second, and the undo took less than a fifth of a second.",
    "missed": "A flag can't undo a new form of the files on the disk. That needs a release that can read it first.",
    "person": "Decides beforehand what \"well\" means. The switch itself needs nobody."
   },
@@ -1254,7 +1316,7 @@
    ],
    "better": "Before any code of the method builds, the check for clashes found 17 points in three proposals.",
    "missed": "",
-   "person": "Three briefs, and about forty short answers to guesses and clashes."
+   "person": "Three briefs, and about fifty short answers to guesses and clashes."
   }
  ]
 }
