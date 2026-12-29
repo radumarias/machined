@@ -1,18 +1,20 @@
 {
- "commit": "6b1e2b3625599b425875336e6f9a03b3210d9dcb",
- "risk": "medium",
- "why_risk": "The ways past the checks from the last review are closed, and honest work that was blocked goes through. But an author's merge can still undo what a person wrote in two ways, one of them by accident. Both were open before this change too.",
+ "commit": "c567ed2bcb66b15faeb9f54c23ee6948864f9586",
+ "risk": "low",
+ "why_risk": "Both must-fix points of the last review are closed, tried again with the real script, and honest merges stay green. No product code changes.",
  "criticality": "medium",
- "why_criticality": "No product code and no data on disk changes. But these checks protect what a person accepted, and human/always-risky.json asks for at least medium for scripts/.",
+ "why_criticality": "These checks protect what a person accepted, and human/always-risky.json asks for at least medium for scripts/.",
  "findings": [
-  "COMPARED BY HAND WITH MAIN, as the person asked in issue 35: every file in human/ is the same as on main (0b0a67b). 'git diff origin/main HEAD -- human' is empty, and the 50 files have the same hashes one by one. The model in tla/ is the same too.",
-  "CLOSED, tried again with the real scripts, all red now for the right reason: a rule replaced with a merge in between; a rule accepted in a merge and then replaced; a merge that takes an old human/always-risky.json; 'merge -s ours' that drops a person's new sentence.",
-  "CLOSED, both should-fix points, tried: a rule S90 that main took first can become S91, and changing S91 after that is red. GitHub's test merge of two rules.json without a conflict is green. A missing origin/main is red with a clear message, and the role 'humanoid' no longer counts as human.",
-  "MUST FIX 1, tried, all green: an author's merge drops an invariant of the person in tla/RaftLite.tla. Main has a new invariant, the author merges main and keeps the own side of that file, with 'merge -s ours' or with 'checkout --ours' in a conflict in another line. That can happen by accident. Cause: the block is compared with the first parent only, which is the author's own old side. The same line gives a false red when the author solves that conflict correctly. Compare a merge of two with the block in git's own merge ('git merge-tree --write-tree'); tried here, it has the invariant and the commit doesn't. Add the cheat and the honest case to contracts-test.sh.",
-  "MUST FIX 2, tried, all green: the old gap with a third parent. A merge of an old commit, main and any other commit that keeps the old human/ drops a person's new sentence, because '--cc' lists only files that differ from every side. The last review advised to keep --cc there, and that advice was wrong. Simplest: a merge of more than two is red unless the role is human.",
-  "SHOULD FIX, tried, green: the exception 'main has that number' doesn't ask where the branch's own text went. The rule can come back as S91 with another text in the same commit, or be gone. Only the human role can do it, since the boundary is red for the author. The last review asked that the text is recorded under another number; print the lost ones at least.",
-  "Run here: contracts-test.sh (all noticed, both honest cases fine), contracts.py check and recorded, check-boundary.sh with and without origin/main, all green. In CI quick, compare and hidden were green, deep was still running."
+  "NO MUST FIX.",
+  "COMPARED BY HAND WITH MAIN (b04a779): 'git diff origin/main HEAD -- human tla' is empty, and both folders have the same tree hashes as on main.",
+  "CLOSED, must fix 1, tried with check-boundary.sh origin/main: a merge that drops the person's new invariant is red, with 'merge -s ours' and with 'checkout --ours' in a conflict in another line. The same conflict solved correctly is green now.",
+  "CLOSED, must fix 2, tried: a merge with three parents that keeps the old human/ is red, with a clear message.",
+  "Honest merges, tried, all green: a clean merge of main without a role, and merges of the model with '-X theirs' and '-X ours' where only the author's own line was in conflict.",
+  "hidden.sh, read, not run against hidden tests: the new lines print only that a program doesn't build, or the compiler's words about the author's own code. That build doesn't include the hidden file. No secret in the diff. The script prints no more about hidden tests than before.",
+  "SMALL: scripts/older.sh, which hidden.sh calls, isn't here or on main yet. It comes with new-send-only, the only branch whose hidden tests ask for it. Without it the result is red, never a false green.",
+  "SMALL, from the last review and still open: a rule that takes the next number can lose its first text. Only the person's side can do that. And the role in a commit is the commit's own word, so the checks catch mistakes, not an author who writes 'Role: human'.",
+  "Run here: contracts-test.sh (all cheats noticed, all honest cases fine), contracts.py check and recorded, check-boundary.sh, all green. In CI compare and hidden were green for this commit; quick and deep were still running."
  ],
  "person_needed": true,
- "why_person": "Checks change, and that is always a person's. But not yet: it goes back to the author for the two merges. Until they are closed, a person or a reviewer still compares human/ and the invariants in tla/ with main by hand. After that, the person decides whether the checks are enough to stop."
+ "why_person": "Checks change, and that is always a person's. The question to decide: may these checks replace the comparison of human/ and the invariants by hand? The advice is yes, except for a change to the checks themselves."
 }
