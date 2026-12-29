@@ -166,3 +166,32 @@ fn n3_a_minority_does_not_say_ok() {
     c.up(0);
     c.write("put c 3", AGAIN);
 }
+
+#[test]
+fn n5_a_plain_store_is_refused_and_stays_as_it_was() {
+    let dir = std::env::temp_dir().join(format!("minikv-plain-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let run = |args: &[&str]| Command::new(env!("CARGO_BIN_EXE_minikv")).arg(&dir).args(args).output().unwrap();
+    assert!(run(&["put", "a", "1"]).status.success());
+    assert_eq!(run(&["node", "0", "127.0.0.1:0,127.0.0.1:1,127.0.0.1:2"]).status.code(), Some(3));
+    let put = run(&["put", "b", "2"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(put.status.success(), "N5: the store is locked now: {put:?}");
+}
+
+#[test]
+fn n5_connections_beyond_the_limit_are_closed_and_idle_ones_end() {
+    let c = Cluster::start("limits");
+    c.write("put a 1", FIRST);
+    let many: Vec<TcpStream> = (0..200).filter_map(|_| TcpStream::connect(&c.addrs[0]).ok()).collect();
+    std::thread::sleep(Duration::from_millis(300));
+    let open = |s: &TcpStream| {
+        s.set_nonblocking(true).unwrap();
+        matches!(s.peek(&mut [0]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock)
+    };
+    let still = many.iter().filter(|s| open(s)).count();
+    assert!((1..=64).contains(&still), "N5: {still} of 200 connections are open");
+    std::thread::sleep(Duration::from_secs(12));
+    assert_eq!(many.iter().filter(|s| open(s)).count(), 0, "N5: idle connections stay open");
+    assert_eq!(c.ask(0, "get a").as_deref(), Some("value 1"));
+}
