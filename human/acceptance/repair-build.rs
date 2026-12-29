@@ -184,7 +184,7 @@ fn s16_c1_the_example_from_the_brief() {
     assert_eq!(d.ok(&["get", "k7"]), "new\n");
 }
 
-// rule: S20 v1
+// rule: S20 v2
 #[test]
 fn s20_c1_it_says_how_many_writes_were_given_up() {
     let d = Dir::ten_writes("c1-said");
@@ -192,7 +192,7 @@ fn s20_c1_it_says_how_many_writes_were_given_up() {
     assert_eq!(d.repair(), ("ok 6\n".into(), given_up(1, 4)));
 }
 
-// rule: S20 v1
+// rule: S20 v2
 #[test]
 fn s20_one_write_is_not_called_writes() {
     let d = Dir::ten_writes("one");
@@ -219,7 +219,7 @@ fn s17_c2_nothing_is_destroyed() {
     d.holds_exactly(2);
 }
 
-// rule: S18 v1, S20 v1
+// rule: S18 v2, S20 v2
 #[test]
 fn s18_c3_a_store_that_is_fine_stays_as_it_is() {
     let d = Dir::ten_writes("c3");
@@ -234,7 +234,7 @@ fn s18_c3_a_store_that_is_fine_stays_as_it_is() {
     assert_eq!(d.files(), repaired);
 }
 
-// rule: S18 v1
+// rule: S18 v2
 #[test]
 fn s18_a_compacted_store_that_is_fine_stays_as_it_is() {
     let d = Dir::compacted_after_five("fine-compacted");
@@ -312,7 +312,7 @@ fn s16_c6_a_damaged_note_costs_no_write() {
     d.holds_exactly(10);
 }
 
-// rule: S20 v1
+// rule: S20 v2
 #[test]
 fn s20_c6_a_damaged_note_leaves_the_question_open() {
     let d = Dir::ten_writes("c6-open");
@@ -357,7 +357,7 @@ fn refused(out: &Output) {
     assert!(!text(&out.stderr).trim().is_empty(), "S21: no message");
 }
 
-// rule: S21 v1
+// rule: S21 v2
 #[test]
 fn s21_c10_no_store_there() {
     let d = Dir::new("c10");
@@ -370,11 +370,13 @@ fn s21_c10_no_store_there() {
     std::fs::create_dir_all(&d.0).unwrap();
     refused(&d.run(&["repair"]));
     assert_eq!(d.files(), Files::new());
+    let lock = d.0.join("lock");
+    assert!(!lock.exists() || std::fs::read(&lock).unwrap().is_empty(), "S21: a lock with something in it");
     // The folder is as good as new for the other commands.
     assert_eq!(d.ok(&["put", "a", "1"]), "ok 1\n");
 }
 
-// rule: S21 v1
+// rule: S21 v2
 #[test]
 fn s21_other_files_make_no_store() {
     let d = Dir::new("others");
@@ -474,7 +476,7 @@ fn rafts(files: &Files) -> Files {
     files.iter().filter(|(name, _)| name.starts_with("raft")).map(|(n, b)| (n.clone(), b.clone())).collect()
 }
 
-// rule: S17 v1, S16 v1, S18 v1
+// rule: S17 v1, S16 v1, S18 v2
 #[test]
 fn s17_c8_a_nodes_store_that_the_other_commands_take() {
     let mut c = Cluster::with_node_2_stopped("c8");
@@ -618,6 +620,15 @@ impl Sim {
     fn fail_after(&self, n: usize, fault: Fault) {
         let mut d = self.inner();
         d.fault = Some((d.calls + n, fault));
+    }
+    /// The names that a power cut can't take away any more.
+    fn durable_names(&self) -> Vec<String> {
+        self.inner().history[0].keys().cloned().collect()
+    }
+    /// Whether a power cut now would leave every name as it is, for the same file.
+    fn names_survive(&self) -> bool {
+        let d = self.inner();
+        d.history[0] == d.names
     }
     /// Only the process ended. The files are as it left them, durable or not.
     fn restart(self) -> Self {
@@ -978,7 +989,7 @@ fn s16_two_damaged_files_and_garbage() {
     }
 }
 
-// rule: S17 v1, S18 v1
+// rule: S17 v1, S18 v2
 #[test]
 fn s17_copies_are_made_exactly_when_the_store_is_not_fine() {
     for start in all_cases() {
@@ -1000,7 +1011,7 @@ fn s17_copies_are_made_exactly_when_the_store_is_not_fine() {
     }
 }
 
-// rule: S18 v1
+// rule: S18 v2
 #[test]
 fn s18_what_a_stopped_program_left_is_tidied_up_as_by_open() {
     // Whole writes that were never synced, and compactions that a power cut stopped. Nothing is cut off.
@@ -1014,7 +1025,7 @@ fn s18_what_a_stopped_program_left_is_tidied_up_as_by_open() {
     }
 }
 
-// rule: S18 v1
+// rule: S18 v2
 #[test]
 fn s18_a_torn_end_is_set_aside_though_the_other_commands_take_the_store() {
     let torn = case(0, true).with("half of write 11", |f| {
@@ -1033,7 +1044,7 @@ fn s18_a_torn_end_is_set_aside_though_the_other_commands_take_the_store() {
     }
 }
 
-// rule: S20 v1
+// rule: S20 v2
 #[test]
 fn s20_the_answer_goes_by_the_note_as_it_was() {
     for start in all_cases() {
@@ -1070,7 +1081,7 @@ fn s6_what_repair_kept_is_guarded_as_after_a_sync() {
     }
 }
 
-// rule: S21 v1
+// rule: S21 v2
 #[test]
 fn s21_a_disk_without_a_store_is_refused_and_not_changed() {
     let tmp = Files::from([("store.tmp".to_string(), b"x".to_vec()), ("wal.damaged-1".to_string(), b"y".to_vec())]);
@@ -1184,7 +1195,8 @@ fn after_a_stop(case: &Case, p: u64, disk: &Sim, what: &str) {
         return;
     }
     // The first `repair` had done everything but was told that the disk failed. The next one found a
-    // store that is fine and only reported it (S18). It promises no more than `open` does.
+    // store that is fine (S18). It reports that, and makes sure that the names survive.
+    assert!(disk.names_survive(), "S18: {what}: the next `repair` says ok, and a power cut can still take names back");
     let disk = disk.fork().power_cut(None);
     nothing_lost(&case.files, &disk.files(), what);
     copies_are_whole(&[&case.files, &stopped], &disk.files(), what);
@@ -1262,7 +1274,7 @@ fn s19_c7_the_power_goes_right_after_repair_returned() {
     }
 }
 
-// rule: S19 v1, S21 v1
+// rule: S19 v1, S21 v2
 #[test]
 fn s19_a_second_stop_in_the_next_repair() {
     for case in damaged_cases() {
@@ -1308,9 +1320,13 @@ fn s4_a_write_after_a_stopped_repair_survives_a_power_cut() {
             for again in [false, true] {
                 let disk = disk.fork();
                 let what = format!("{}: call {at} failed, repaired again: {again}", case.what);
-                let store = if again { Store::repair(disk.clone()).map(|(s, _)| s) } else { Store::open(disk.clone()) };
-                // Still refused is fine here. The other tests say when that is allowed.
-                let Ok(mut s) = store else { continue };
+                let mut s = if again {
+                    Store::repair(disk.clone()).unwrap_or_else(|e| panic!("S19: {what}: {e}")).0
+                } else {
+                    // Still refused is fine here. The other tests say when that is allowed.
+                    let Ok(s) = Store::open(disk.clone()) else { continue };
+                    s
+                };
                 write_nth(&mut s, p + 1);
                 s.sync().unwrap();
                 drop(s);
@@ -1320,5 +1336,133 @@ fn s4_a_write_after_a_stopped_repair_survives_a_power_cut() {
                 }
             }
         }
+    }
+}
+
+// rule: S18 v2
+#[test]
+fn s18_names_survive_a_power_cut_also_on_a_good_store() {
+    // One call fails while a program writes or compacts. It ends, and the machine stays up.
+    let mut seen = 0;
+    for start in [case(0, true), case(5, true)] {
+        let begin = Sim::with(&start.files);
+        let run = |disk: &Sim| -> Result<(), Error> {
+            let mut s = Store::open(disk.clone())?;
+            s.compact()
+        };
+        let whole = begin.fork();
+        run(&whole).unwrap();
+        for at in 0..whole.calls() {
+            let disk = begin.fork();
+            disk.fail_after(at, Fault::Once);
+            drop(run(&disk));
+            let disk = disk.restart();
+            seen += usize::from(!disk.names_survive());
+            let what = format!("{}: call {at} of a compaction failed", start.what);
+            let (s, set_aside) = Store::repair(disk.clone()).unwrap_or_else(|e| panic!("S18: {what}: {e}"));
+            assert!(is_exactly(&s, WRITES) && set_aside.is_none(), "S18: {what}: the store was fine");
+            drop(s);
+            assert!(disk.names_survive(), "S18: {what}: a power cut can still take names back");
+            let s = Store::open(disk.power_cut(None)).unwrap_or_else(|e| panic!("S18: {what}, then a power cut: {e}"));
+            assert!(is_exactly(&s, WRITES), "S18: {what}, then a power cut");
+        }
+    }
+    assert!(seen > 0, "no case had a name that could get lost, so this test shows nothing");
+}
+
+// rule: S18 v2
+#[test]
+fn s18_no_ok_when_the_names_could_not_be_made_safe() {
+    for case in [case(0, true), case(5, true), case(WRITES, true)] {
+        let start = Sim::with(&case.files);
+        // A name that is there but not durable yet.
+        start.inner().history.insert(0, Names::new());
+        assert!(!start.names_survive());
+        let healthy = start.fork();
+        drop(Store::repair(healthy.clone()).unwrap());
+        assert!(healthy.names_survive(), "S18: {}", case.what);
+        for at in 0..calls_of_repair(&start) {
+            for fault in [Fault::Power, Fault::Once] {
+                let disk = start.fork();
+                disk.fail_after(at, fault);
+                match Store::repair(disk.clone()) {
+                    Ok((s, _)) => {
+                        assert!(is_exactly(&s, WRITES) && disk.names_survive(), "S18: {}: ok though call {at} failed", case.what);
+                    }
+                    Err(Error::Io(_)) => {}
+                    Err(e) => panic!("S18: {}: call {at} failed, and `repair` says {e}", case.what),
+                }
+                assert_eq!(disk.files(), case.files, "S18: {}: call {at} failed", case.what);
+            }
+        }
+    }
+}
+
+// rule: S20 v2
+#[test]
+fn s20_an_error_after_files_were_set_aside_says_so() {
+    let given_up = |n: u64| if n == 1 { "at least 1 write was given up".into() } else { format!("at least {n} writes were given up") };
+    let wal = |n: usize| move |f: &mut Files| damage_frame(n)(f.get_mut("wal").unwrap());
+    let cases = [
+        (case(0, true).with("write 7 damaged", wal(7)), given_up(4)),
+        (case(0, true).with("write 10 damaged", wal(10)), given_up(1)),
+        (case(5, true).with("snapshot damaged", |f| damage_middle(f.get_mut("snapshot").unwrap())), given_up(10)),
+        (
+            case(0, true).with("note damaged", |f| damage_all(f.get_mut("wal.synced").unwrap())),
+            "minikv can't tell whether writes are missing".to_string(),
+        ),
+    ];
+    for (case, lost) in cases {
+        let start = Sim::with(&case.files);
+        let copies: Vec<String> = copies(&case.files, 1).into_keys().collect();
+        let (mut said, mut silent) = (0, 0);
+        for at in 0..calls_of_repair(&start) {
+            for fault in [Fault::Power, Fault::Once] {
+                let disk = start.fork();
+                disk.fail_after(at, fault);
+                let Err(e) = Store::repair(disk.clone()) else { continue };
+                let message = e.to_string();
+                let what = format!("{}: {fault:?} at call {at}: the message is {message:?}", case.what);
+                let there = disk.files();
+                if copies.iter().all(|name| disk.durable_names().contains(name)) {
+                    let end = format!("; files were set aside with the number 1, and {lost}; run repair again");
+                    assert!(message.ends_with(&end), "S20: {what}");
+                    assert!(message.len() > end.len() && !message.contains('\n'), "S20: {what}");
+                    said += 1;
+                } else if !copies.iter().all(|name| there.contains_key(name)) {
+                    assert!(!message.contains("were set aside"), "S20: {what}, and not all copies are there");
+                    silent += 1;
+                }
+            }
+        }
+        assert!(said > 0 && silent > 0, "{}: {said} and {silent} errors, so this test shows nothing", case.what);
+    }
+}
+
+// rule: S12 v1, S16 v1
+#[test]
+fn s12_keys_with_a_time_still_end_at_their_moment_after_a_repair() {
+    let start = Instant::now();
+    let stores = [Dir::new("ttl-log"), Dir::new("ttl-snapshot")];
+    for (d, compact) in stores.iter().zip([false, true]) {
+        assert_eq!(d.ok(&["put", "session", "anna", "ttl", "6"]), "ok 1\n");
+        assert_eq!(d.ok(&["put", "later", "x", "ttl", "100000"]), "ok 2\n");
+        assert_eq!(d.ok(&["put", "milk", "2"]), "ok 3\n");
+        if compact {
+            assert_eq!(d.ok(&["compact"]), "ok 3\n");
+        }
+        assert_eq!(d.ok(&["put", "eggs", "12"]), "ok 4\n");
+        d.change("wal", damage_frame(if compact { 1 } else { 4 }));
+        assert_eq!(d.repair(), ("ok 3\n".into(), given_up(1, 1)));
+        let scan = d.ok(&["scan"]);
+        if start.elapsed() < Duration::from_secs(5) {
+            assert_eq!(scan, "later\tx\nmilk\t2\nsession\tanna\n");
+        }
+    }
+    std::thread::sleep(Duration::from_millis(7000).saturating_sub(start.elapsed()));
+    for d in &stores {
+        assert_eq!(d.ok(&["scan"]), "later\tx\nmilk\t2\n");
+        assert_eq!(d.code(&["get", "session"]), Some(1));
+        assert_eq!(d.repair(), ("ok 3\n".into(), String::new()));
     }
 }
