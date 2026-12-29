@@ -48,13 +48,13 @@ impl<S: LogSink> GroupCommit<S> {
         state.queued += 1;
         let ticket = state.queued;
         loop {
-            // Before looking at `durable`: G4 allows no Ok after a failure, even to a thread
-            // whose own data was synced earlier and that only wakes up now.
-            if state.failed {
-                return Err(GroupError);
-            }
+            // Before looking at `failed`: a later batch may have failed since, but this data is
+            // safe, and an error would make the caller write it twice (G4).
             if state.durable >= ticket {
                 return Ok(());
+            }
+            if state.failed {
+                return Err(GroupError);
             }
             state = match state.sink.take() {
                 Some(sink) => {
