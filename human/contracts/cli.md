@@ -35,6 +35,8 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
   *Depends on:* [S1 v1](store.md#s1)
 * <a id="e3"></a>**E3 v1 Counting changes no answer.** On a store that exists, every command after a `count` answers as it would have without it. So no key or value changes, and the next write gets the number it would have got. A folder that belongs to a node can be counted while the node doesn't run, and the node starts again afterwards. Opening the store may tidy up its files after a crash, as every command does. A folder that can't be written to can't be counted, and gives exit code 3.
   *Depends on:* [S2 v1](store.md#s2), [N2 v1](node.md#n2)
+* <a id="e7"></a>**E7 v1 Nothing to delete is no error.** `del` of a key that isn't there prints `ok` and a number like any other write, and exits with 0.
+  *Depends on:* [E1 v1](#e1)
 * <a id="e5"></a>**E5 v2 Which lines have a time.** Only a line with a value, one space, `ttl`, one space and the seconds has a time. With `TTL`, with two spaces before the seconds or with a space after them, the whole text is the value, and the key stays. If a value, `ttl` and one space stand there and nothing follows, the seconds are missing, and [E6](#e6) applies. An empty value is a value too: `put session`, two spaces, `ttl 1800` stores an empty value for 1800 seconds, like the command `put session "" ttl 1800`. But `put a ttl 5` with one space stores `ttl 5`, and `put a see ttl` stores `see ttl`. As a command, only the five words `put K V ttl SECONDS` give a time, so a value in quotes, like `"see ttl 5"`, is kept as it is.
   *Depends on:* [S10 v1](store.md#s10)
 

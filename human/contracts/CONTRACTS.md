@@ -3,7 +3,7 @@
 
 # Contracts
 
-Page version 4. A contract says what a part takes in, what it gives back and what it must never break. Each part has a page of its own.
+Page version 5. A contract says what a part takes in, what it gives back and what it must never break. Each part has a page of its own.
 Every rule has an ID and a version, like `S4 v1`. Code, tests, decisions and pull requests refer to rules by ID.
 Signatures are part of the contract. How the inside works is up to the author.
 
@@ -16,7 +16,7 @@ Signatures are part of the contract. How the inside works is up to the author.
 | 2 | [Store](store.md) | Keys and values that survive a crash | S1 to S15 |
 | 3 | [Group commit](group.md) | One sync for many threads | G1 to G5 |
 | 4 | [Replication](raft.md) | Several nodes that agree on one log | R1 to R8 |
-| 5 | [Command line](cli.md) | The `minikv` program | E1 to E6 |
+| 5 | [Command line](cli.md) | The `minikv` program | E1 to E7 |
 | 6 | [A node](node.md) | One member of a replicated store, as a real process | N1 to N6 |
 | 7 | [Flags](flags.md) | Switching new behavior on and off for one node while it runs | F1 to F8 |
 

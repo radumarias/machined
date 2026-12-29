@@ -160,5 +160,14 @@
   "at": "2026-12-29T10:57:00Z",
   "quote": "",
   "about": "The correction of E5, after the code was written."
+ },
+ {
+  "id": "sim-staged-36",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "issue 36",
+  "at": "2026-12-29T11:45:00Z",
+  "quote": "",
+  "about": "Staged: a rule that comes without a test."
  }
 ]

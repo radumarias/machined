@@ -75,6 +75,12 @@
    "source": "sim-change-21"
   }
  },
+ "E7": {
+  "v1": {
+   "hash": "2f93ffa8669703d7",
+   "source": "sim-staged-36"
+  }
+ },
  "F1": {
   "v1": {
    "hash": "e7780d92b0741da3",
@@ -347,6 +353,10 @@
   "v4": {
    "hash": "8430752b82f490f6",
    "source": "sim-change-21"
+  },
+  "v5": {
+   "hash": "673fad766460dc0a",
+   "source": "sim-staged-36"
   }
  },
  "cli.md": {
