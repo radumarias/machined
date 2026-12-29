@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Runs the checks for one part and records the result as one attempt.
+#
+#   scripts/attempt.sh store|group|raft|node
+#
+# The author agent runs this each time it believes the part is done. Every run is
+# added to timeline/attempts/<part>.jsonl, so the number of failed attempts in a pull
+# request is a count and not a memory.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+part=${1:?usage: scripts/attempt.sh store|group|raft|node}
+t() { cargo test -p minikv --no-fail-fast "$@" 2>&1; }
+run() {
+  case $part in
+    store) t --test examples_codec --test examples_store --test prop_codec --test prop_store --test diff --test e2e_cli
+           t --test dst stores ;;
+    group) t --test examples_group
+           RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom t --release --test loom_group ;;
+    raft)  t --test examples_raft; t --test dst clusters ;;
+    node)  t --test e2e_nodes ;;
+    *) echo "unknown part $part"; exit 2 ;;
+  esac
+}
+log=$(mktemp)
+start=$(date +%s)
+run | tee "$log"
+python3 - "$log" "$part" "$start" <<'PY'
+import json, re, sys, time, os
+log, part, start = open(sys.argv[1]).read(), sys.argv[2], int(sys.argv[3])
+failed = sorted(set(re.findall(r"^test (\S+) \.\.\. FAILED", log, re.M)))
+passed = len(re.findall(r"^test \S+ .*\.\.\. ok", log, re.M))
+built = not re.search(r"^error(\[E\d+\])?: (?!test failed|\d+ target)", log, re.M)
+path = f"timeline/attempts/{part}.jsonl"
+n = sum(1 for _ in open(path)) + 1 if os.path.exists(path) else 1
+entry = dict(part=part, attempt=n, at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+             seconds=int(time.time()) - start, built=built, passed=passed, failed=failed,
+             ok=built and not failed and passed > 0)
+open(path, "a").write(json.dumps(entry) + "\n")
+print(f"\nattempt {n} on {part}: {'ok' if entry['ok'] else 'FAILED'}, {passed} passed, failed: {failed or 'none'}")
+sys.exit(0 if entry["ok"] else 1)
+PY
