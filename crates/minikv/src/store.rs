@@ -44,7 +44,7 @@ impl fmt::Display for Error {
         match self {
             Error::Invalid(why) => write!(f, "invalid: {why}"),
             Error::Corrupt(what) => write!(f, "corrupt: {what}"),
-            Error::Io(e) => write!(f, "disk error: {e}"),
+            Error::Io(e) => write!(f, "I/O error: {e}"),
             Error::Poisoned => write!(f, "an earlier disk error stopped this store; open it again"),
         }
     }
@@ -81,7 +81,6 @@ impl<D: Disk> Store<D> {
         if wal.is_none() && note.is_some() {
             return Err(corrupt("the log is missing"));
         }
-        let new = wal.is_none();
         let wal = wal.unwrap_or_default();
         let (records, good) = read_log(&wal, log_start)?;
         let log_end = records.last().map_or(log_start, |rec| rec.seq);
@@ -112,8 +111,10 @@ impl<D: Disk> Store<D> {
 
         let mut store = Store { disk, map, last_seq, synced, log_start, owns_note: false, poisoned: false };
         if compacting {
-            store.start_log()?;
-        } else if new || good < wal.len() || last_seq > synced {
+            // The snapshot as well: it can be in place without being durable, and emptying
+            // the log would then lose the writes that only the log still has (S4, S8).
+            store.move_log_to_snapshot()?;
+        } else if note.is_none() || good < wal.len() || last_seq > synced {
             // A new file and not a truncate and a sync: if a sync of this one failed
             // before, a later sync may say Ok without writing anything (S4, S7).
             store.replace(WAL, &wal[..good])?;
@@ -158,7 +159,8 @@ impl<D: Disk> Store<D> {
 
     pub fn sync(&mut self) -> Result<(), Error> {
         self.check()?;
-        if self.last_seq == self.synced {
+        // A note that `open` read may be in memory only, and an Ok also promises S6.
+        if self.last_seq == self.synced && self.owns_note {
             return Ok(());
         }
         self.on_disk(|s| {
@@ -172,6 +174,10 @@ impl<D: Disk> Store<D> {
     pub fn compact(&mut self) -> Result<(), Error> {
         // First, so that after a crash the old log is either whole or damaged, never torn.
         self.sync()?;
+        self.move_log_to_snapshot()
+    }
+
+    fn move_log_to_snapshot(&mut self) -> Result<(), Error> {
         let mut snapshot = Vec::new();
         for (key, value) in &self.map {
             let op = Op::Put { key: key.clone(), value: value.clone() };

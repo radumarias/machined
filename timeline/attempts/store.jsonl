@@ -1,3 +1,4 @@
 {"part": "store", "attempt": 1, "at": "2026-12-29T04:10:30Z", "seconds": 6, "built": true, "passed": 36, "failed": ["s3_s5_a_cut_log_is_a_whole_number_of_writes"], "ok": false}
 {"part": "store", "attempt": 2, "at": "2026-12-29T04:12:42Z", "seconds": 10, "built": true, "passed": 38, "failed": [], "ok": true}
 {"part": "store", "attempt": 3, "at": "2026-12-29T04:31:58Z", "seconds": 6, "built": true, "passed": 39, "failed": [], "ok": true}
+{"part": "store", "attempt": 4, "at": "2026-12-29T05:14:28Z", "seconds": 8, "built": true, "passed": 39, "failed": [], "ok": true}

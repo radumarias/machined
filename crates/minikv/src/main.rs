@@ -55,11 +55,23 @@ fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
         return wrong_usage(USAGE);
     }
     let run = || {
+        // N5: before `lock` adds its file, and again when no other process can start a store.
+        refuse_plain_store(dir)?;
         let _lock = lock(dir)?;
+        refuse_plain_store(dir)?;
         minikv::node::run(dir, id, &addrs)
     };
     let Err(e) = run();
     store_error(e)
+}
+
+/// A node writes `raft` before its store, so a store without one is not a node's.
+fn refuse_plain_store(dir: &Path) -> io::Result<()> {
+    let has = |name: &&str| dir.join(name).exists();
+    if !has(&"raft") && ["wal", "wal.synced", "snapshot"].iter().any(has) {
+        return Err(io::Error::other("this folder holds a store that belongs to no node"));
+    }
+    Ok(())
 }
 
 /// Takes the folder, and creates it if needed. The caller has it until the file is dropped.

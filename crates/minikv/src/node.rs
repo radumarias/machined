@@ -1,12 +1,12 @@
 //! One member of a replicated store as a process: `raft` decides the order of the writes,
-//! the `Store` gets them in that order. Rules N1 to N4.
+//! the `Store` gets them in that order. Rules N1 to N5.
 //!
 //! One thread, `Member::run`, owns both and never waits for the network. Every connection
 //! has a thread that turns bytes into `Event`s, and every other node has one that sends to it.
 //!
 //! Nodes and clients use the same port. A connection between nodes goes one way: a line
-//! with the list of addresses, then codec frames with one message each. The receiver
-//! answers each frame with `ACK`.
+//! with the node's id and the list of addresses, then codec frames with one message each.
+//! The receiver answers each frame with `ACK`.
 //!
 //! The entry at index `i` holds a codec `Record` with the seq `i`, and becomes write `i` of
 //! the store. So `last_seq` says how far the store is, also after a restart (N2).
@@ -19,9 +19,11 @@ use std::collections::HashMap;
 use std::convert::Infallible;
 use std::hash::{BuildHasher, RandomState};
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -35,12 +37,29 @@ const ACK_WAIT: Duration = Duration::from_secs(1);
 /// How long to wait for our own port, which another program may hold for a moment.
 const BIND_WAIT: Duration = Duration::from_secs(5);
 
+/// How many connections to our port are open at once, those of the other nodes included.
+const MAX_CONNECTIONS: usize = 64;
+/// How long a connection may take for a line.
+const LINE_WAIT: Duration = Duration::from_secs(10);
+/// The last few places are only for who speaks right away. Otherwise idle connections could
+/// keep out a node that reconnects, and every client of a leader, for `LINE_WAIT` (N3).
+const QUICK_PLACES: usize = 4;
+const QUICK_LINE_WAIT: Duration = Duration::from_millis(100);
+/// A cluster that is set up wrong stays wrong for a while. Say so, but not 20 times a second.
+const WARN_AGAIN: Duration = Duration::from_secs(10);
+
+/// What a leader takes on without a majority. All of it has to be copied before a new
+/// write can commit, so this also limits how long that takes when the majority is back (N3).
+const MAX_UNCOMMITTED: u64 = 1024;
+const MAX_UNCOMMITTED_BYTES: usize = 1 << 20;
+
 const MAX_EVENTS: usize = 64;
 const MAX_UNSENT: usize = 16;
 /// Leaves room for what a record and a message add, so that a write that was read always
 /// fits in a frame, on disk and on the way to the other nodes.
 const MAX_LINE: usize = MAX_PAYLOAD - 128;
 
+const HELLO: &str = "minikv-node ";
 const ACK: u8 = 6;
 /// No client can name this key, because a line can't contain it.
 const NO_KEY: &[u8] = b"\n";
@@ -84,8 +103,15 @@ pub fn run(dir: &Path, id: NodeId, addrs: &[String]) -> Result<Infallible, Error
     }
 
     let listener = bind(&addrs[usize::from(id)])?;
-    // Ports get reused. The list keeps out nodes that belong to another cluster.
-    let hello = format!("minikv-node {}", addrs.join(","));
+    let door = Arc::new(Door {
+        addrs: addrs.join(","),
+        // Every other node has a place of its own. More than 61 nodes don't fit in the limit.
+        places: MAX_CONNECTIONS.saturating_sub(peer_ids.len()).max(QUICK_PLACES),
+        taken: AtomicUsize::new(0),
+        nodes: Mutex::new(peer_ids.iter().map(|p| (*p, None)).collect()),
+        warned: Mutex::new(None),
+    });
+    let hello = format!("{HELLO}{id} {}", door.addrs);
     let mut peers = HashMap::new();
     for peer in peer_ids {
         let (queue, unsent) = sync_channel(MAX_UNSENT);
@@ -94,7 +120,7 @@ pub fn run(dir: &Path, id: NodeId, addrs: &[String]) -> Result<Infallible, Error
         peers.insert(peer, queue);
     }
     let (events, inbox) = sync_channel(MAX_EVENTS);
-    thread::Builder::new().spawn(move || accept(listener, &hello, events))?;
+    thread::Builder::new().spawn(move || accept(listener, &door, events))?;
 
     let mut member = Member { raft, store, peers, waiting: Vec::new(), deadline: Instant::now() };
     member.restart_timer();
@@ -153,7 +179,8 @@ impl Member {
             // R5: older entries only count as committed once one of this term is. Without
             // this one they would wait for the next client.
             if is == Role::Leader && self.raft.commit_index() < self.raft.last_index() {
-                self.propose(Op::Delete { key: NO_KEY.to_vec() })?;
+                let record = self.record(Op::Delete { key: NO_KEY.to_vec() })?;
+                self.propose(record)?;
             }
         }
         Ok(())
@@ -168,12 +195,23 @@ impl Member {
         self.deadline = Instant::now() + wait;
     }
 
-    fn propose(&mut self, op: Op) -> Result<u64, Error> {
+    /// The data of the next entry.
+    fn record(&self, op: Op) -> Result<Vec<u8>, Error> {
         let record = Record { seq: self.raft.last_index() + 1, ops: vec![op] };
-        let data = encode_record(&record).map_err(|_| Error::Invalid("the write is too large"))?;
-        let (index, out) = self.raft.propose(data)?;
+        encode_record(&record).map_err(|_| Error::Invalid("the write is too large"))
+    }
+
+    fn propose(&mut self, record: Vec<u8>) -> Result<u64, Error> {
+        let (index, out) = self.raft.propose(record)?;
         self.send(out);
         Ok(index)
+    }
+
+    /// N5: whether a leader may add this record to what isn't committed yet.
+    fn has_room(&self, record: &[u8]) -> bool {
+        let (commit, last) = (self.raft.commit_index(), self.raft.last_index());
+        let bytes = || (commit + 1..=last).filter_map(|i| self.raft.entry(i)).map(|e| e.data.len()).sum::<usize>();
+        last - commit < MAX_UNCOMMITTED && bytes() + record.len() <= MAX_UNCOMMITTED_BYTES
     }
 
     fn send(&self, out: Vec<Envelope>) {
@@ -185,14 +223,15 @@ impl Member {
 
     fn serve(&mut self, request: Request, client: Sender<Vec<u8>>) -> Result<(), Error> {
         let answer = match request {
-            Request::Write(op) if self.raft.role() == Role::Leader => match self.propose(op) {
-                Ok(index) => {
+            Request::Write(op) if self.raft.role() == Role::Leader => match self.record(op) {
+                Ok(record) if self.has_room(&record) => {
+                    let index = self.propose(record)?;
                     let until = Instant::now() + COMMIT_WAIT;
                     self.waiting.push(Waiting { index, term: self.raft.term(), until, client });
                     return Ok(());
                 }
-                Err(Error::Invalid(_)) => b"error".to_vec(),
-                Err(e) => return Err(e),
+                Ok(_) => b"retry".to_vec(),
+                Err(_) => b"error".to_vec(),
             },
             Request::Write(_) => b"retry".to_vec(),
             Request::Get(key) => self.store.get(&key).map_or(b"none".to_vec(), |value| [b"value ", value].concat()),
@@ -249,16 +288,85 @@ fn bind(addr: &str) -> io::Result<TcpListener> {
             Err(e) if e.kind() == io::ErrorKind::AddrInUse && start.elapsed() < BIND_WAIT => {
                 thread::sleep(Duration::from_millis(50));
             }
-            result => return result,
+            result => return result.map_err(|e| io::Error::new(e.kind(), format!("can't listen on {addr}: {e}"))),
         }
     }
 }
 
-fn accept(listener: TcpListener, hello: &str, events: SyncSender<Event>) {
+/// What the connections to our port share (N5).
+struct Door {
+    addrs: String,
+    /// For all but the other nodes.
+    places: usize,
+    taken: AtomicUsize,
+    /// The connection of each other node.
+    nodes: Mutex<HashMap<NodeId, Option<TcpStream>>>,
+    warned: Mutex<Option<Instant>>,
+}
+
+/// One of the `places`, until it is dropped.
+struct Place {
+    door: Arc<Door>,
+    line_wait: Duration,
+}
+
+impl Place {
+    /// Only called by the one thread that accepts, so nobody can take a place in between.
+    fn take(door: &Arc<Door>) -> Option<Place> {
+        let left = door.places.checked_sub(door.taken.load(Ordering::SeqCst)).filter(|left| *left > 0)?;
+        door.taken.fetch_add(1, Ordering::SeqCst);
+        let line_wait = if left > QUICK_PLACES { LINE_WAIT } else { QUICK_LINE_WAIT };
+        Some(Place { door: door.clone(), line_wait })
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        self.door.taken.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+impl Door {
+    /// Registers the connection of another node. `None` if it isn't one of our cluster.
+    fn let_in(&self, hello: &[u8], conn: &TcpStream) -> Option<()> {
+        let (id, addrs) = str::from_utf8(hello).ok()?.split_once(' ')?;
+        // Ports get reused. The list keeps out nodes that belong to another cluster.
+        if addrs != self.addrs {
+            self.warn(addrs);
+            return None;
+        }
+        conn.set_read_timeout(None).ok()?;
+        let conn = conn.try_clone().ok()?;
+        // A node has one connection to us at a time. The end of an older one may never have
+        // been heard here, if the node lost its power.
+        let old = self.nodes.lock().unwrap().get_mut(&id.parse().ok()?)?.replace(conn);
+        if let Some(old) = old {
+            let _ = old.shutdown(Shutdown::Both);
+        }
+        Some(())
+    }
+
+    fn warn(&self, addrs: &str) {
+        let mut warned = self.warned.lock().unwrap();
+        if warned.is_some_and(|at| at.elapsed() < WARN_AGAIN) {
+            return;
+        }
+        *warned = Some(Instant::now());
+        drop(warned);
+        // Not `eprintln`, which panics when nobody reads stderr any more.
+        let _ = writeln!(io::stderr(), "minikv: another node has a different list of addresses: {}", addrs.escape_debug());
+    }
+}
+
+fn accept(listener: TcpListener, door: &Arc<Door>, events: SyncSender<Event>) {
     for conn in listener.incoming() {
-        let (hello, events) = (hello.to_string(), events.clone());
         // Out of files or threads: only this connection is lost, not the node (N4).
-        let started = conn.and_then(|conn| thread::Builder::new().spawn(move || receive(conn, &hello, &events)));
+        let started = conn.and_then(|conn| {
+            // N5: with no place left, this closes it.
+            let Some(place) = Place::take(door) else { return Ok(()) };
+            let events = events.clone();
+            thread::Builder::new().spawn(move || receive(conn, place, &events)).map(drop)
+        });
         if started.is_err() {
             thread::sleep(Duration::from_millis(10));
         }
@@ -266,13 +374,19 @@ fn accept(listener: TcpListener, hello: &str, events: SyncSender<Event>) {
 }
 
 /// Serves one connection until it ends or breaks. Either way only this thread cares (N4).
-fn receive(conn: TcpStream, hello: &str, events: &SyncSender<Event>) -> Option<()> {
+fn receive(conn: TcpStream, place: Place, events: &SyncSender<Event>) -> Option<()> {
     conn.set_nodelay(true).ok()?;
+    // A client that never reads its answers would keep its place forever.
+    conn.set_write_timeout(Some(LINE_WAIT)).ok()?;
     let mut conn = BufReader::new(conn);
     loop {
-        let line = read_line(&mut conn).ok()??;
-        if line == hello.as_bytes() {
-            return receive_messages(conn, events);
+        let line = read_line(&mut conn, place.line_wait).ok()??;
+        if let Some(hello) = line.strip_prefix(HELLO.as_bytes()) {
+            place.door.let_in(hello, conn.get_ref())?;
+            drop(place);
+            receive_messages(&mut conn, events);
+            // `Door` still holds a handle, so dropping ours doesn't end the connection.
+            return conn.get_ref().shutdown(Shutdown::Both).ok();
         }
         let mut answer = match parse(&line) {
             Some(request) => {
@@ -289,17 +403,34 @@ fn receive(conn: TcpStream, hello: &str, events: &SyncSender<Event>) -> Option<(
 
 /// The next line, `None` at the end. A last line without its newline may have been cut
 /// short, so it doesn't count. A line that is too long comes back as an empty, wrong one.
-fn read_line(conn: &mut BufReader<TcpStream>) -> io::Result<Option<Vec<u8>>> {
+/// `wait` is for the whole line, or one byte now and then would keep a connection open (N5).
+fn read_line(conn: &mut BufReader<TcpStream>, wait: Duration) -> io::Result<Option<Vec<u8>>> {
+    let until = Instant::now() + wait;
     let mut line = Vec::new();
-    conn.take(MAX_LINE as u64 + 1).read_until(b'\n', &mut line)?;
-    if line.pop_if(|b| *b == b'\n').is_some() {
-        return Ok(Some(line));
+    loop {
+        // With no time left this is an error, and that ends the connection too.
+        conn.get_ref().set_read_timeout(Some(until.saturating_duration_since(Instant::now())))?;
+        let more = match conn.fill_buf() {
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            more => more?,
+        };
+        if more.is_empty() {
+            return Ok(None);
+        }
+        let end = more.iter().position(|b| *b == b'\n');
+        let used = end.unwrap_or(more.len());
+        // One step past the limit is enough to know, and the rest needs no memory.
+        if line.len() <= MAX_LINE {
+            line.extend(&more[..used]);
+        }
+        conn.consume(used + usize::from(end.is_some()));
+        if end.is_some() {
+            if line.len() > MAX_LINE {
+                line.clear();
+            }
+            return Ok(Some(line));
+        }
     }
-    if line.len() <= MAX_LINE {
-        return Ok(None);
-    }
-    conn.skip_until(b'\n')?;
-    Ok(Some(Vec::new()))
 }
 
 /// Like `load` on the command line, only the value may hold spaces.
@@ -319,7 +450,7 @@ fn parse(line: &[u8]) -> Option<Request> {
     }
 }
 
-fn receive_messages(mut conn: BufReader<TcpStream>, events: &SyncSender<Event>) -> Option<()> {
+fn receive_messages(conn: &mut BufReader<TcpStream>, events: &SyncSender<Event>) -> Option<()> {
     let mut bytes = Vec::new();
     loop {
         match decode_frame(&bytes) {
