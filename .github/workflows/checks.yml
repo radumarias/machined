@@ -59,3 +59,34 @@ jobs:
           key: compare-${{ hashFiles('compare/Cargo.lock') }}
       - run: sudo apt-get update -q && sudo apt-get install -y -q valgrind
       - run: scripts/compare.sh origin/${{ github.base_ref }}
+  # Red until the right people have looked. A new commit after the review makes it red again.
+  review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, ref: "${{ github.event.pull_request.head.sha }}" }
+      # The base's copy, so that a change can't loosen its own gate.
+      - run: |
+          git show "origin/$BASE:scripts/review-gate.py" >"$RUNNER_TEMP/gate.py" 2>/dev/null || cp scripts/review-gate.py "$RUNNER_TEMP/gate.py"
+          python3 "$RUNNER_TEMP/gate.py" "origin/$BASE" "$BRANCH"
+        env: { BASE: "${{ github.base_ref }}", BRANCH: "${{ github.head_ref }}" }
+  # The hidden tests of this change, if there are any. The log names only the rules that failed.
+  hidden:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: quick-${{ hashFiles('Cargo.lock') }}
+      - run: |
+          git show "origin/$BASE:scripts/hidden.sh" >"$RUNNER_TEMP/hidden.sh" 2>/dev/null || cp scripts/hidden.sh "$RUNNER_TEMP/hidden.sh"
+          bash "$RUNNER_TEMP/hidden.sh" "$BRANCH" "origin/$BASE"
+        env: { BASE: "${{ github.base_ref }}", BRANCH: "${{ github.head_ref }}" }

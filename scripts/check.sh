@@ -11,7 +11,7 @@ say() { printf '\n== %s\n' "$*"; }
 quick() {
   say "role boundary"; scripts/check-boundary.sh
   say "complexity"; scripts/complexity.py
-  say "rules, links and sources"; scripts/contracts.py check; scripts/contracts-test.sh
+  say "rules, links and sources"; scripts/contracts.py check; scripts/contracts-test.sh; scripts/review-gate-test.sh
   say "lint"; cargo clippy --workspace --all-targets -q -- -D warnings
   say "unit, integration, property, differential and end-to-end tests"; cargo test --workspace -q
 }

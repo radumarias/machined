@@ -1,0 +1,81 @@
+{
+ "about": "HUMAN PART, WRITTEN BY AI FOR THIS SAMPLE. A change to one of these counts at least as medium in criticality, whatever the reviewing agent thinks, so a person looks.",
+ "paths": [
+  {
+   "glob": "crates/minikv/src/codec.rs",
+   "why": "the bytes on disk"
+  },
+  {
+   "glob": "crates/minikv/src/store.rs",
+   "why": "durable data and recovery"
+  },
+  {
+   "glob": "crates/minikv/src/raft.rs",
+   "why": "replication"
+  },
+  {
+   "glob": "crates/minikv/src/disk.rs",
+   "why": "what reaches the disk"
+  },
+  {
+   "glob": "crates/minikv/src/node.rs",
+   "why": "open to the network"
+  },
+  {
+   "glob": "Cargo.lock",
+   "why": "a new dependency"
+  },
+  {
+   "glob": ".github/*",
+   "why": "a check could be switched off"
+  },
+  {
+   "glob": "scripts/*",
+   "why": "a check could be switched off"
+  },
+  {
+   "glob": "*Cargo.toml",
+   "why": "a test could be left out, or a new dependency come in"
+  },
+  {
+   "glob": "*.gitattributes",
+   "why": "a change could be hidden"
+  },
+  {
+   "glob": "tla/*",
+   "why": "the model and its invariants"
+  },
+  {
+   "glob": "AGENTS.md",
+   "why": "how every agent works"
+  },
+  {
+   "glob": "skills/*",
+   "why": "how every agent works"
+  },
+  {
+   "glob": "compare/*",
+   "why": "a check could be switched off"
+  },
+  {
+   "glob": "crates/minikv/src/group.rs",
+   "why": "what is reported as saved"
+  },
+  {
+   "glob": "crates/minikv/src/flags.rs",
+   "why": "how a release is undone"
+  },
+  {
+   "glob": "crates/reference/*",
+   "why": "what the store is compared with"
+  },
+  {
+   "glob": "*.cargo/*",
+   "why": "tests could run with another program"
+  },
+  {
+   "glob": "*build.rs",
+   "why": "it runs while the project is built"
+  }
+ ]
+}

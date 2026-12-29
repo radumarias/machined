@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Runs the checks for one part and records the result as one attempt.
 #
-#   scripts/attempt.sh store|group|raft|node|simplify
+#   scripts/attempt.sh store|group|raft|node|simplify|all
 #
 # The author agent runs this each time it believes the part is done. Every run is
 # added to timeline/attempts/<part>.jsonl, so the number of failed attempts in a pull
 # request is a count and not a memory.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-part=${1:?usage: scripts/attempt.sh store|group|raft|node|simplify}
+part=${1:?usage: scripts/attempt.sh store|group|raft|node|simplify|all}
 t() { cargo test -p minikv --no-fail-fast "$@" 2>&1; }
 # 300 seeds let a bug through that 5,717 found (decision 9). The line looks like a test's.
 long() {
@@ -23,13 +23,15 @@ run() {
            RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom t -p minikv --release --test loom_group ;;
     raft)  t -p minikv --test examples_raft; long cluster ;;
     node)  t -p minikv --test e2e_nodes --test adversary ;;
+    # A change that fits none of the parts.
+    all)   t --workspace ;;
     # A rewrite that must change nothing: every test, and the previous version next to this one.
     simplify) t --workspace; long store; long cluster
            scripts/prev.sh && cargo build --release -q --manifest-path compare/Cargo.toml && compare/target/release/versions 100000 \
              && echo "test same_as_before ... ok" || echo "test same_as_before ... FAILED" ;;
-    *) echo "unknown part $part"; exit 2 ;;
   esac
 }
+grep -qE "^    $part\)" "$0" || { echo "unknown part $part. Add it to run() first"; exit 2; }
 log=$(mktemp)
 start=$(date +%s)
 # The first gate. The tests run all the same, so that one attempt shows everything that is wrong.
