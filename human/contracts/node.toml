@@ -42,14 +42,14 @@ example = "`leader 3 13 13`: it leads term 3, and all 13 entries are committed a
 [[command]]
 say = "flag <name> on"
 answer = "`ok` once the new behavior is on for this node, also if it was on already. `error` if no flag has this name"
-example = "`flag new-send on` gives `ok`"
+example = "in a test, with the made-up flag `test-a`: `flag test-a on` gives `ok`. In `minikv`, `flag new-send on` gives `error`, because this flag is gone"
 
 [[command]]
 say = "flag <name> off"
 answer = "`ok` once it is off for this node, also if it was off already. `error` if no flag has this name"
-example = "`flag new-send off` gives `ok`. `flag new-sned off` gives `error`"
+example = "in a test, with the made-up flag `test-a`: `flag test-a off` gives `ok`, and `flag tset-a off` gives `error`"
 
 [[command]]
 say = "flags"
-answer = "every flag that exists, in one line, sorted by name, with a space in between"
-example = "`flags` gives `new-send=off`"
+answer = "every flag that exists, in one line, sorted by name, with a space in between. `none` if there is no flag"
+example = "`flags` gives `none` at the moment. In a test with two made-up flags it gives `test-a=off test-b=on`"

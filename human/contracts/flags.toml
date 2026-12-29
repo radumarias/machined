@@ -2,23 +2,19 @@
 # `scripts/contracts.py write` makes the diagram and the tables in flags.md from it, and a test
 # that doesn't compile when the code differs. `rust` is for that test; people can skip it.
 part = "flags"
-use = ["minikv::flags::{Flag, Flags, Unknown}"]
+use = ["minikv::flags::{Flags, Unknown, HOW_MANY}"]
+
+[[const]]
+name = "HOW_MANY"
+value = "0"
+says = "How many flags `minikv` has. A new flag changes this number, and its name and what it does are written here, so a person agrees to it first"
 
 [[type]]
 name = "Flags"
 says = "The switches of one running node. Each flag that exists is on or off."
 rust_fields = false
 field = [{ name = "switches", says = "every flag that exists, each on or off" }]
-uses = [{ name = "Flag", says = "has one switch for each" }, { name = "Unknown", says = "can answer with" }]
-
-[[type]]
-name = "Flag"
-kind = "enum"
-says = "The flags that exist. Each stands for one new behavior. A new flag is a new line here, so a person agrees to it first."
-can = ["std::fmt::Debug", "Copy", "PartialEq"]
-variant = [
-  { name = "NewSend", says = "A person writes it `new-send`. On: a leader sends each entry once instead of again with every new one. See rule [R8](raft.md#r8)." },
-]
+uses = [{ name = "Unknown", says = "can answer with" }]
 
 [[type]]
 name = "Unknown"
@@ -28,9 +24,17 @@ can = ["std::fmt::Debug"]
 [[call]]
 on = "Flags"
 name = "new"
-returns = "the switches, with every flag off"
-example = "a node starts: `new-send` is off"
+returns = "the switches of `minikv`, with every flag off"
+example = "a node starts: there is no flag at the moment, so there is nothing to switch"
 rust = "fn() -> Flags"
+
+[[call]]
+on = "Flags"
+name = "made_up"
+takes = ["the names of some flags"]
+returns = "switches with exactly these flags, every one off. Only for tests"
+example = "`made_up test-a, test-b`: `test-a` is off, `test-b` is off"
+rust = "fn(&[&'static str]) -> Flags"
 
 [[call]]
 on = "Flags"
@@ -38,20 +42,25 @@ name = "switch"
 takes = ["the name of a flag", "on or off"]
 returns = "nothing. The flag is now as asked, also if it was so before"
 errors = "Unknown"
-example = "`switch new-send on`: it is on. `switch new-sned on`: Unknown"
+example = "with the flag `test-a`, `switch test-a on`: it is on. `switch tset-a on`: Unknown"
 rust = "fn(&mut Flags, &str, bool) -> Result<(), Unknown>"
 
 [[call]]
 on = "Flags"
 name = "is_on"
-takes = ["a flag"]
-returns = "yes or no"
-example = "the node asks this before it sends entries: `new-send` is off, so it sends them the old way"
-rust = "fn(&Flags, Flag) -> bool"
+takes = ["the name of a flag"]
+returns = "yes or no. No, if no flag has this name"
+example = "a node asks this before it does something that has a new way: no, so it does it the old way"
+rust = "fn(&Flags, &str) -> bool"
 
 [[call]]
 on = "Flags"
 name = "list"
 returns = "the name of every flag that exists and whether it is on, sorted by name"
-example = "after `switch new-send on`: `new-send`, on"
+example = "after `switch test-b on`: `test-a`, off, and `test-b`, on. In `minikv`: nothing at the moment"
 rust = "fn(&Flags) -> Vec<(&'static str, bool)>"
+
+[[command]]
+say = "minikv-test-node <dir> <id> <addr>,<addr>,... <name>,<name>,..."
+answer = "starts the same node as `minikv <dir> node <id> <addr>,<addr>,...`, but with the flags `<name>`, which do nothing. Only for tests"
+example = "with `test-a,test-b` at the end, `flags` gives `test-a=off test-b=off`"
