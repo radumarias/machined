@@ -1,13 +1,13 @@
 //! The command line. Sections 5 and 6 of `human/contracts/CONTRACTS.md`.
 
 use minikv::disk::FsDisk;
-use minikv::store::{Error, Store};
+use minikv::store::{Error, SetAside, Store};
 use std::fs::{File, TryLockError};
 use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load
+const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load | repair
        minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)";
 
 enum Command<'a> {
@@ -35,6 +35,7 @@ fn main() -> ExitCode {
         [_, b"scan"] => Command::Scan,
         [_, b"compact"] => Command::Compact,
         [_, b"load"] => Command::Load,
+        [_, b"repair"] => return repair(args[0].as_ref()).unwrap_or_else(store_error),
         [_, b"node", id, addrs] => return node(args[0].as_ref(), id, addrs),
         _ => return wrong_usage(USAGE),
     };
@@ -74,11 +75,14 @@ fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
 /// A node writes `raft` before its store, so a store without one is not a node's.
 // rule: N5 v2
 fn refuse_plain_store(dir: &Path) -> io::Result<()> {
-    let has = |name: &&str| dir.join(name).exists();
-    if !has(&"raft") && ["wal", "wal.synced", "snapshot"].iter().any(has) {
+    if !dir.join("raft").exists() && has_store(dir) {
         return Err(io::Error::other("this folder holds a store that belongs to no node"));
     }
     Ok(())
+}
+
+fn has_store(dir: &Path) -> bool {
+    ["wal", "wal.synced", "snapshot"].iter().any(|name| dir.join(name).exists())
 }
 
 /// Takes the folder, and creates it if needed. The caller has it until the file is dropped.
@@ -109,6 +113,32 @@ fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
         Command::Scan => scan(&store, &mut out),
         Command::Load => load(&mut store, &mut out),
         change => acknowledge(&mut store, change, &mut out).map(|()| ExitCode::SUCCESS),
+    }
+}
+
+/// Unlike the other commands it creates no folder, so that a mistyped name is no empty store.
+// rule: S20 v1, S21 v1
+fn repair(dir: &Path) -> Result<ExitCode, Error> {
+    if !has_store(dir) {
+        return Err(Error::Invalid("there is no store in this folder to repair"));
+    }
+    let _lock = lock(dir)?;
+    let (store, set_aside) = Store::repair(FsDisk::open(dir)?)?;
+    if let Some(SetAside { number, given_up }) = set_aside {
+        let lost = lost(given_up);
+        // The store is repaired either way, so a closed stderr is no reason to stop.
+        let _ = writeln!(io::stderr(), "minikv: files were set aside with the number {number}, and {lost}");
+    }
+    writeln!(io::stdout(), "ok {}", store.last_seq())?;
+    Ok(ExitCode::SUCCESS)
+}
+
+// rule: S20 v1
+fn lost(given_up: Option<u64>) -> String {
+    match given_up {
+        Some(1) => "at least 1 write was given up".into(),
+        Some(n) => format!("at least {n} writes were given up"),
+        None => "minikv can't tell whether writes are missing".into(),
     }
 }
 
