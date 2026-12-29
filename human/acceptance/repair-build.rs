@@ -2,7 +2,7 @@
 //! > Normally a person writes these tests or checks them. No person wrote or approved them.
 //!
 //! Hidden tests for change 22, `repair`. A separate agent wrote them from the accepted contract and
-//! its criteria, before there was any code. The agent that writes the code never sees this file.
+//! its criteria, without reading any code of the change. The agent that writes the code never sees this file.
 //! It needs nothing but the standard library and `minikv`. Its simulated disk is its own, by the
 //! rules in `human/contracts/disk.md`, so that no change to the test tools can touch it.
 //!
