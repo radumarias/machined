@@ -1,5 +1,5 @@
 {
- "commit": "d24f86c6316d247bd0de576052a2d85f76763f84",
+ "commit": "2dcd5d81f30845d25edf98545d2b1d8e952fa293",
  "risk": "low",
  "why_risk": "One line of one test changes, no product code. The new count can only differ from the old one where a row of the table comes twice, and the limit is still 72. The rest is wording, recorded numbers and a wrong variant that no CI run uses.",
  "criticality": "medium",
@@ -16,7 +16,8 @@
   "The wording in experiments/three-ways/README.md is true and plain. The quote that nobody could check is told in other words now, with a link to timeline/reviews/backup.json, which says the same. The advice for the light way says right beside it that it rests on one feature. Both were wishes of the person at pull request 57. The sentence about the empty folder agrees with what the last review had tried. The two answers for later are in human/reviews/backup.md.",
   "timeline/ci.json loses one entry: run 52485810024 was in there twice.",
   "Run here at this commit: timeline.py check, contracts.py check and check-boundary.sh, all green. The test alone 10 of 10, all 32 node tests 3 of 3. In CI hidden, compare, quick and deep are green.",
-  "Files in human/ that differ from main: none."
+  "Files in human/ that differ from main: none.",
+  "SECOND LOOK, at 2dcd5d8: only recorded data and the files made from it changed since d24f86c, besides this review and human/reviews/steady-count.md, which is the one file in human/ that differs from main now. Pull request 59 is given as low, medium and one person, which is the rating here, so that small point is fixed. F52 names issue 60, which exists, is open and tells the gap as it was found here. The four new CI runs agree with GitHub in result and seconds of every job. scripts/timeline.py write changes nothing, and timeline.py check and contracts.py check are green. The tokens of the two agent runs can't be checked from here. `merged` is written ahead of the merge, as always in this repo."
  ],
  "person_needed": true,
  "why_person": "Criticality is medium, because an older test that guards a limit on the network counts differently now. The gate has no reason of its own to ask: no file on the always-risky list changed, and no check was taken out. To decide: may this test count each connection once? Users notice nothing. What could go wrong is that the test overlooks a node that holds too many. In my trials the new count was exactly what the node held, and the old one was too high when other programs were busy. I would say yes."
