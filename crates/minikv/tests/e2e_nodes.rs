@@ -1,0 +1,675 @@
+//! End to end: three real node processes that talk over TCP. One is killed with `kill -9`
+//! in the middle of writes and started again.
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+struct Cluster {
+    dir: PathBuf,
+    addrs: Vec<String>,
+    nodes: Vec<Option<Child>>,
+}
+
+impl Cluster {
+    fn start(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("minikv-nodes-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // Take free ports, all at once so that they differ, then let the nodes have them.
+        let held: Vec<TcpListener> = (0..3).map(|_| TcpListener::bind("127.0.0.1:0").unwrap()).collect();
+        let addrs = held.iter().map(|l| l.local_addr().unwrap().to_string()).collect();
+        drop(held);
+        let mut c = Cluster { dir, addrs, nodes: vec![None, None, None] };
+        (0..3).for_each(|i| c.up(i));
+        c
+    }
+    fn up(&mut self, id: usize) {
+        // Not ours: a line in the middle of what the tests print could hide a failure from a script.
+        let stderr = std::fs::File::options().create(true).append(true).open(self.stderr(id)).unwrap();
+        self.up_with(id, stderr.into());
+    }
+    fn stderr(&self, id: usize) -> PathBuf {
+        self.dir.join(format!("stderr{id}"))
+    }
+    fn up_with(&mut self, id: usize, stderr: Stdio) {
+        let child = Command::new(env!("CARGO_BIN_EXE_minikv"))
+            .args([self.dir.join(id.to_string()).to_str().unwrap(), "node", &id.to_string(), &self.addrs.join(",")])
+            .stdin(Stdio::null())
+            .stderr(stderr)
+            .spawn()
+            .unwrap();
+        self.nodes[id] = Some(child);
+    }
+    fn kill(&mut self, id: usize) {
+        let mut child = self.nodes[id].take().unwrap();
+        child.kill().unwrap();
+        child.wait().unwrap();
+    }
+    /// One question on a new connection. `None` if the node is down or doesn't answer.
+    fn ask(&self, id: usize, line: &str) -> Option<String> {
+        let mut conn = TcpStream::connect(&self.addrs[id]).ok()?;
+        conn.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
+        writeln!(conn, "{line}").ok()?;
+        let mut answer = String::new();
+        BufReader::new(conn).read_line(&mut answer).ok()?;
+        (!answer.is_empty()).then(|| answer.trim_end().to_string())
+    }
+    fn status(&self, id: usize) -> Option<(String, Vec<u64>)> {
+        let s = self.ask(id, "status")?;
+        let mut words = s.split(' ');
+        Some((words.next()?.into(), words.map(|w| w.parse().unwrap()).collect()))
+    }
+    /// Writes to whichever node leads, for up to `within`.
+    fn write(&self, line: &str, within: Duration) -> (usize, u64) {
+        let start = Instant::now();
+        loop {
+            for id in 0..3 {
+                if let Some(index) = self.ask(id, line).and_then(|a| a.strip_prefix("ok ").map(|n| n.parse().unwrap())) {
+                    return (id, index);
+                }
+            }
+            assert!(start.elapsed() < within, "no node took {line:?} within {within:?}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+    /// Waits until every node has applied `index`.
+    fn settled(&self, index: u64) {
+        let start = Instant::now();
+        while !(0..3).all(|id| self.status(id).is_some_and(|(_, n)| n[2] >= index)) {
+            assert!(start.elapsed() < Duration::from_secs(10), "the nodes never caught up to {index}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+impl Drop for Cluster {
+    fn drop(&mut self) {
+        for child in self.nodes.iter_mut().flatten() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        if std::thread::panicking() {
+            (0..3).for_each(|id| eprintln!("node {id}: {}", std::fs::read_to_string(self.stderr(id)).unwrap_or_default()));
+        }
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+const FIRST: Duration = Duration::from_secs(10);
+const AGAIN: Duration = Duration::from_secs(5);
+
+#[test]
+fn no_acknowledged_write_is_lost_when_nodes_are_killed() {
+    let mut c = Cluster::start("kill");
+    let mut acked = Vec::new();
+    c.write("put start 0", FIRST);
+    for round in 0..6 {
+        let mut leader = 0;
+        for i in 0..15 {
+            let (key, value) = (format!("k{round}-{i}"), format!("v{i}"));
+            // The leader dies in the middle of the round, a follower in every other one.
+            if i == 7 {
+                let victim = if round % 2 == 0 { leader } else { (leader + 1) % 3 };
+                // Kill it while a write is on its way.
+                let mut conn = TcpStream::connect(&c.addrs[leader]).unwrap();
+                writeln!(conn, "put limbo {round}").unwrap();
+                c.kill(victim);
+            }
+            leader = c.write(&format!("put {key} {value}"), AGAIN).0;
+            acked.push((key, value));
+        }
+        (0..3).filter(|i| c.nodes[*i].is_none()).collect::<Vec<_>>().into_iter().for_each(|i| c.up(i));
+    }
+    let (_, last) = c.write("del start", AGAIN);
+    c.settled(last);
+    for id in 0..3 {
+        assert_eq!(c.ask(id, "get start").as_deref(), Some("none"));
+        for (key, value) in &acked {
+            assert_eq!(c.ask(id, &format!("get {key}")), Some(format!("value {value}")), "node {id} lost {key}");
+        }
+    }
+}
+
+#[test]
+fn every_node_restarts_at_once() {
+    let mut c = Cluster::start("restart");
+    let (_, last) = c.write("put a 1", FIRST);
+    let last = (0..20).fold(last, |_, i| c.write(&format!("put n {i}"), AGAIN).1);
+    (0..3).for_each(|i| c.kill(i));
+    (0..3).for_each(|i| c.up(i));
+    let (_, index) = c.write("put b 2", FIRST);
+    assert!(index > last, "index {index} came after {last}");
+    c.settled(index);
+    for id in 0..3 {
+        assert_eq!(c.ask(id, "get n").as_deref(), Some("value 19"));
+        assert_eq!(c.ask(id, "get a").as_deref(), Some("value 1"));
+    }
+}
+
+#[test]
+fn bad_input_stops_nothing() {
+    let c = Cluster::start("bad");
+    c.write("put a 1", FIRST);
+    for id in 0..3 {
+        for junk in [&b"\xFF\xFE\x00\x01\x02 garbage \x00\n"[..], b"", b"put\n", &[0xFF; 5000], b"GET / HTTP/1.1\r\n\r\n"] {
+            let mut conn = TcpStream::connect(&c.addrs[id]).unwrap();
+            let _ = conn.write_all(junk);
+        }
+        assert_eq!(c.ask(id, "nonsense").as_deref(), Some("error"));
+        assert_eq!(c.ask(id, "put onlykey").as_deref(), Some("error"));
+    }
+    let (_, last) = c.write("put b 2", AGAIN);
+    c.settled(last);
+    assert!((0..3).all(|id| c.ask(id, "get b").as_deref() == Some("value 2")));
+}
+
+#[test]
+fn a_minority_does_not_say_ok() {
+    let mut c = Cluster::start("minority");
+    c.write("put a 1", FIRST);
+    c.kill(0);
+    c.kill(1);
+    std::thread::sleep(Duration::from_millis(400));
+    for _ in 0..5 {
+        let answer = c.ask(2, "put b 2");
+        assert!(answer.as_deref().is_none_or(|a| a == "retry"), "one node of three answered {answer:?}");
+    }
+    c.up(0);
+    c.write("put c 3", AGAIN);
+}
+
+/// A node was down while the others took more than one message can carry. When it is back it has to get
+/// all of it, because it is needed for the majority as soon as another one goes.
+#[test]
+fn a_node_that_missed_more_than_a_message_holds_catches_up() {
+    let mut c = Cluster::start("behind");
+    let (leader, _) = c.write("put a 1", FIRST);
+    let (back, third) = ((leader + 1) % 3, (leader + 2) % 3);
+    c.kill(back);
+    for i in 0..40 {
+        c.write(&format!("put big{i} {}", "x".repeat(30_000)), AGAIN);
+    }
+    c.up(back);
+    c.awake(back);
+    c.kill(third);
+    c.write("put b 2", AGAIN);
+    c.soon(back, "get b", "value 2");
+    assert_eq!(c.ask(back, "get big39").map(|a| a.len()), Some("value ".len() + 30_000));
+}
+
+#[test]
+fn a_plain_store_is_refused_and_stays_as_it_was() {
+    let dir = std::env::temp_dir().join(format!("minikv-plain-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let run = |args: &[&str]| Command::new(env!("CARGO_BIN_EXE_minikv")).arg(&dir).args(args).output().unwrap();
+    assert!(run(&["put", "a", "1"]).status.success());
+    assert_eq!(run(&["node", "0", "127.0.0.1:0,127.0.0.1:1,127.0.0.1:2"]).status.code(), Some(3));
+    let put = run(&["put", "b", "2"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(put.status.success(), "the store is locked now: {put:?}");
+}
+
+#[test]
+fn connections_beyond_the_limit_are_closed_and_idle_ones_end() {
+    let c = Cluster::start("limits");
+    c.write("put a 1", FIRST);
+    let many: Vec<TcpStream> = (0..200).filter_map(|_| TcpStream::connect(&c.addrs[0]).ok()).collect();
+    std::thread::sleep(Duration::from_millis(300));
+    let open = |s: &TcpStream| {
+        s.set_nonblocking(true).unwrap();
+        matches!(s.peek(&mut [0]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock)
+    };
+    let still = many.iter().filter(|s| open(s)).count();
+    assert!((1..=64).contains(&still), "{still} of 200 connections are open");
+    std::thread::sleep(Duration::from_secs(12));
+    assert_eq!(many.iter().filter(|s| open(s)).count(), 0, "idle connections stay open");
+    assert_eq!(c.ask(0, "get a").as_deref(), Some("value 1"));
+}
+
+/// The time is for the whole line. If it started again with each byte, a few dozen clients that send
+/// one now and then would keep everybody else out.
+#[test]
+fn a_client_that_sends_a_line_byte_by_byte_is_closed() {
+    let c = Cluster::start("drip");
+    c.awake(0);
+    let mut client = Client::connect(&c.addrs[0]).unwrap();
+    assert_eq!(client.ask("get a").as_deref(), Some("none"));
+    let (start, conn) = (Instant::now(), client.0.get_mut());
+    conn.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+    // An end or a reset, both mean closed. An answer doesn't: the connection is still there.
+    loop {
+        let after = start.elapsed();
+        assert!(after < Duration::from_secs(13), "no complete line for {after:?}, and still open");
+        let closed = conn.write_all(b"x").is_err()
+            || match conn.read(&mut [0; 64]) {
+                Ok(n) => n == 0,
+                // A signal can interrupt a read, also one that is meant for another test.
+                Err(e) => !matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted),
+            };
+        if closed {
+            assert!(start.elapsed() > Duration::from_secs(8), "closed after {after:?} already");
+            return;
+        }
+    }
+}
+
+/// Clients that together hold every place of a node and keep sending `get a`. There are more of
+/// them than places, and one that is closed comes back, so a free place doesn't stay free.
+struct Crowd(Arc<AtomicBool>);
+
+impl Crowd {
+    fn hold(c: &Cluster, id: usize) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        for _ in 0..80 {
+            let (stop, addr) = (stop.clone(), c.addrs[id].clone());
+            std::thread::spawn(move || {
+                while !stop.load(Ordering::SeqCst) {
+                    let mut client = Client::connect(&addr);
+                    while !stop.load(Ordering::SeqCst) && client.as_mut().is_some_and(|c| c.ask("get a").is_some()) {
+                        std::thread::sleep(Duration::from_millis(30));
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+        }
+        let start = Instant::now();
+        while (0..5).any(|_| c.ask(id, "get a").is_some()) {
+            assert!(start.elapsed() < FIRST, "the clients never held every place");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Crowd(stop)
+    }
+}
+
+impl Drop for Crowd {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// A client that keeps its connection.
+struct Client(BufReader<TcpStream>);
+
+impl Client {
+    fn connect(addr: &str) -> Option<Self> {
+        let conn = TcpStream::connect(addr).ok()?;
+        conn.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+        Some(Client(BufReader::new(conn)))
+    }
+    fn ask(&mut self, line: &str) -> Option<String> {
+        self.0.get_mut().write_all(format!("{line}\n").as_bytes()).ok()?;
+        let mut answer = String::new();
+        self.0.read_line(&mut answer).ok()?;
+        (!answer.is_empty()).then(|| answer.trim_end().to_string())
+    }
+    fn write(&mut self, line: &str, within: Duration) {
+        let start = Instant::now();
+        while !self.ask(line).is_some_and(|a| a.starts_with("ok ")) {
+            assert!(start.elapsed() < within, "{:.20} was not taken within {within:?}", line);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[test]
+fn a_node_comes_back_when_clients_hold_every_place() {
+    comes_back("full", 0, "");
+}
+
+/// The same, while others connect, say nothing, and connect again as soon as they are closed.
+#[test]
+fn a_node_comes_back_when_silent_connections_keep_coming() {
+    comes_back("full-silent", 200, "");
+}
+
+/// The same, while others keep asking for the flags, which a full node has to answer too.
+#[test]
+fn a_node_comes_back_when_everybody_asks_for_flags() {
+    comes_back("full-flags", 200, "flags\n");
+}
+
+/// `others` connections come and go. Each says `line`.
+fn comes_back(name: &str, others: usize, line: &'static str) {
+    let mut c = Cluster::start(name);
+    let (full, _) = c.write("put a 1", FIRST);
+    let (back, third) = ((full + 1) % 3, (full + 2) % 3);
+    let mut writer = Client::connect(&c.addrs[full]).unwrap();
+    let crowd = Crowd::hold(&c, full);
+    for _ in 0..others {
+        let (stop, addr) = (crowd.0.clone(), c.addrs[full].clone());
+        std::thread::spawn(move || {
+            while !stop.load(Ordering::SeqCst) {
+                let _ = TcpStream::connect(&addr).and_then(|mut conn| {
+                    conn.write_all(line.as_bytes())?;
+                    conn.read_to_end(&mut Vec::new())
+                });
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        });
+    }
+    c.kill(back);
+    // More than one message holds. To get the rest, the node has to answer the first one.
+    for i in 0..8 {
+        writer.write(&format!("put big{i} {}", "x".repeat(30_000)), AGAIN);
+    }
+    c.up(back);
+
+    let start = Instant::now();
+    writer.write("put b 2", AGAIN);
+    while c.ask(back, "get b").as_deref() != Some("value 2") {
+        assert!(start.elapsed() < AGAIN, "the node that came back doesn't follow");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // Now it is one of the two that make the majority.
+    c.kill(third);
+    writer.write("put c 3", AGAIN);
+}
+
+#[test]
+fn one_more_client_than_places_is_closed_right_away() {
+    let c = Cluster::start("more");
+    let (full, _) = c.write("put a 1", FIRST);
+    let _crowd = Crowd::hold(&c, full);
+    for line in ["", "get a", "get a\n", "minikv-node 1 elsewhere:1,elsewhere:2\n"] {
+        let start = Instant::now();
+        let mut conn = TcpStream::connect(&c.addrs[full]).unwrap();
+        conn.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let _ = conn.write_all(line.as_bytes());
+        let mut answer = Vec::new();
+        // An end or a reset, both are fine.
+        let _ = conn.read_to_end(&mut answer);
+        assert!(start.elapsed() < Duration::from_secs(1), "{line:?} was open for {:?}", start.elapsed());
+        assert_eq!(answer, b"", "{line:?} got an answer");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_thousand_silent_connections_never_hold_many_more_than_the_limit() {
+    let c = Cluster::start("silent");
+    c.write("put a 1", FIRST);
+    let port: u16 = c.addrs[0].rsplit(':').next().unwrap().parse().unwrap();
+    // What the node holds, seen from its own side. One that waits to be accepted has no inode yet.
+    let held = || {
+        let table = std::fs::read_to_string("/proc/net/tcp").unwrap();
+        let rows = table.lines().skip(1).map(|l| l.split_whitespace().collect::<Vec<_>>());
+        rows.filter(|r| r[1].ends_with(&format!(":{port:04X}")) && r[3] != "0A" && r[9] != "0").count()
+    };
+    let id = c.nodes[0].as_ref().unwrap().id().to_string();
+    let signal = |name: &str| assert!(Command::new("kill").args(["-s", name, &id]).status().unwrap().success());
+    let (mut open, mut most) = (Vec::new(), 0);
+    for i in 0..1000 {
+        open.extend(TcpStream::connect(&c.addrs[0]));
+        if i % 10 == 0 {
+            // Counting takes a moment. A running node would swap connections meanwhile, and one place count twice.
+            signal("STOP");
+            most = most.max(held());
+            signal("CONT");
+        }
+    }
+    assert!(open.len() > 900, "only {} connections", open.len());
+    assert!(most >= 50, "only {most} were held, so this shows nothing");
+    assert!(most <= 72, "{most} connections at once");
+}
+
+impl Cluster {
+    /// Asks a node that is up. The answer has to come within a second.
+    fn flag(&self, id: usize, line: &str) -> String {
+        let start = Instant::now();
+        let answer = self.ask(id, line).unwrap_or_else(|| panic!("no answer to {line:?}"));
+        assert!(start.elapsed() < Duration::from_secs(1), "{line:?} took {:?}", start.elapsed());
+        answer
+    }
+    /// Waits until node `id` answers, after a start.
+    fn awake(&self, id: usize) {
+        let start = Instant::now();
+        while self.ask(id, "status").is_none() {
+            assert!(start.elapsed() < FIRST, "node {id} doesn't answer");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+    /// Waits until node `id` answers `line` with `want`.
+    fn soon(&self, id: usize, line: &str, want: &str) {
+        let start = Instant::now();
+        while self.ask(id, line).as_deref() != Some(want) {
+            assert!(start.elapsed() < AGAIN, "node {id} says {:?} to {line:?}, not {want:?}", self.ask(id, line));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[test]
+fn a_flag_is_switched_on_one_node_only() {
+    let c = Cluster::start("flag-one");
+    (0..3).for_each(|id| c.awake(id));
+    assert!((0..3).all(|id| c.flag(id, "flags") == "new-send=off"));
+    for state in ["on", "on", "off", "off", "on"] {
+        assert_eq!(c.flag(2, &format!("flag new-send {state}")), "ok");
+        assert_eq!(c.flag(2, "flags"), format!("new-send={state}"));
+        assert!((0..2).all(|id| c.flag(id, "flags") == "new-send=off"), "another node was switched too");
+    }
+}
+
+/// The example of the brief.
+#[test]
+fn the_leader_is_switched_off_in_the_middle_of_a_thousand_writes() {
+    let c = Cluster::start("flag-thousand");
+    let (mut leader, _) = c.write("put a 1", FIRST);
+    assert_eq!(c.flag(leader, "flag new-send on"), "ok");
+    let mut client = Client::connect(&c.addrs[leader]).unwrap();
+    for i in 1..=1000 {
+        if i == 500 {
+            assert_eq!(c.flag(leader, "flag new-send off"), "ok");
+        }
+        let line = format!("put k{i} {i}");
+        if !client.ask(&line).is_some_and(|a| a.starts_with("ok ")) {
+            leader = c.write(&line, AGAIN).0;
+            client = Client::connect(&c.addrs[leader]).unwrap();
+        }
+    }
+    (0..3).for_each(|id| c.soon(id, "get k1000", "value 1000"));
+    for addr in &c.addrs {
+        let mut client = Client::connect(addr).unwrap();
+        for i in 1..=1000 {
+            assert_eq!(client.ask(&format!("get k{i}")), Some(format!("value {i}")), "node {addr}");
+        }
+    }
+}
+
+/// The flag of every node goes on and off all the time, while nodes are killed and come back.
+#[test]
+fn flags_that_never_stand_still_lose_nothing() {
+    let mut c = Cluster::start("flag-flapping");
+    c.write("put start 0", FIRST);
+    let stop = Arc::new(AtomicBool::new(false));
+    let flapping = |id: usize| {
+        let (stop, addr) = (stop.clone(), c.addrs[id].clone());
+        std::thread::spawn(move || {
+            let (mut client, mut switched) = (None, 0);
+            while !stop.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(3));
+                let line = if switched % 2 == 0 { "flag new-send on" } else { "flag new-send off" };
+                match client.as_mut().and_then(|c: &mut Client| c.ask(line)) {
+                    Some(answer) => {
+                        assert_eq!(answer, "ok");
+                        switched += 1;
+                    }
+                    None => client = Client::connect(&addr),
+                }
+            }
+            assert!(switched > 100, "only {switched} switches, so this shows little");
+        })
+    };
+    let flapping: Vec<_> = (0..3).map(flapping).collect();
+    for i in 0..200 {
+        let (leader, _) = c.write(&format!("put k{i} {i}"), AGAIN);
+        if i % 50 == 25 {
+            let victim = if i % 100 == 25 { leader } else { (leader + 1) % 3 };
+            c.kill(victim);
+            c.write(&format!("put without {i}"), AGAIN);
+            c.up(victim);
+        }
+    }
+    stop.store(true, Ordering::SeqCst);
+    flapping.into_iter().for_each(|t| t.join().unwrap());
+    let (_, last) = c.write("del start", AGAIN);
+    c.settled(last);
+    for id in 0..3 {
+        for i in 0..200 {
+            assert_eq!(c.ask(id, &format!("get k{i}")), Some(format!("value {i}")), "node {id}");
+        }
+    }
+}
+
+#[test]
+fn a_node_without_a_majority_is_switched_at_once() {
+    let mut c = Cluster::start("flag-alone");
+    c.write("put a 1", FIRST);
+    c.awake(2);
+    assert_eq!(c.flag(2, "flag new-send on"), "ok");
+    c.kill(0);
+    c.kill(1);
+    assert_eq!(c.flag(2, "flag new-send off"), "ok");
+    assert_eq!(c.flag(2, "flags"), "new-send=off");
+    // By now it asks for votes in vain, if it didn't lead before.
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(c.flag(2, "flag new-send on"), "ok");
+    assert_eq!(c.flag(2, "flags"), "new-send=on");
+}
+
+#[test]
+fn a_leader_under_load_is_switched_at_once() {
+    let c = Cluster::start("flag-load");
+    let (leader, _) = c.write("put a 1", FIRST);
+    let stop = AtomicBool::new(false);
+    let answers: Vec<_> = std::thread::scope(|s| {
+        for i in 0..50 {
+            let (stop, addr) = (&stop, &c.addrs[leader]);
+            s.spawn(move || {
+                let line = format!("put big{i} {}", "x".repeat(30_000));
+                let mut client = Client::connect(addr);
+                while !stop.load(Ordering::SeqCst) && client.as_mut().is_some_and(|c| c.ask(&line).is_some()) {}
+            });
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        let ask = |i| {
+            std::thread::sleep(Duration::from_millis(20));
+            let start = Instant::now();
+            (c.ask(leader, if i % 2 == 0 { "flag new-send on" } else { "flag new-send off" }), start.elapsed())
+        };
+        let answers = (0..40).map(ask).collect();
+        stop.store(true, Ordering::SeqCst);
+        answers
+    });
+    for (answer, took) in answers {
+        assert_eq!(answer.as_deref(), Some("ok"));
+        assert!(took < Duration::from_secs(1), "it took {took:?}");
+    }
+}
+
+#[test]
+fn a_restart_switches_off_and_keeps_the_writes() {
+    let mut c = Cluster::start("flag-restart");
+    c.write("put a 1", FIRST);
+    c.awake(2);
+    assert_eq!(c.flag(2, "flag new-send on"), "ok");
+    c.write("put milk 2", AGAIN);
+    c.kill(2);
+    c.up(2);
+    c.awake(2);
+    assert_eq!(c.flag(2, "flags"), "new-send=off");
+    c.soon(2, "get milk", "value 2");
+}
+
+#[test]
+fn a_wrong_line_gets_error_and_switches_nothing() {
+    let c = Cluster::start("flag-typo");
+    c.awake(2);
+    let mut client = Client::connect(&c.addrs[2]).unwrap();
+    for state in ["on", "off"] {
+        assert_eq!(client.ask(&format!("flag new-send {state}")).as_deref(), Some("ok"));
+        for line in [
+            &b"flag new-sned off"[..], b"flag new-sned on", b"flag new-send of", b"flag new-send", b"flag", b"flag ", b"flags ", b"flags new-send",
+            b"flagrant", b"flag new-send ON", b"flag new-send on ", b"flag new-send off off", b"flag  new-send on", b"flag new-send  on", b" flags",
+            b"flag \xFF\xFE on",
+        ] {
+            client.0.get_mut().write_all(line).unwrap();
+            assert_eq!(client.ask("").as_deref(), Some("error"), "{}", line.escape_ascii());
+            assert_eq!(client.ask("flags"), Some(format!("new-send={state}")), "after {}", line.escape_ascii());
+        }
+    }
+}
+
+#[test]
+fn a_full_node_still_answers_what_starts_with_flag() {
+    let c = Cluster::start("flag-full");
+    c.awake(2);
+    let _crowd = Crowd::hold(&c, 2);
+    let within = |line: &str| {
+        let start = Instant::now();
+        loop {
+            if let Some(answer) = c.ask(2, line) {
+                return answer;
+            }
+            assert!(start.elapsed() < AGAIN, "nobody got in with {line:?}");
+        }
+    };
+    for _ in 0..5 {
+        assert_eq!(within("flag new-send on"), "ok");
+        assert_eq!(within("flags"), "new-send=on");
+        assert_eq!(within("flag new-send of"), "error");
+        assert_eq!(within("flag new-send off"), "ok");
+    }
+    // One answer, then it is closed, whatever comes next.
+    let (mut answered, start) = (0, Instant::now());
+    while answered < 5 {
+        assert!(start.elapsed() < FIRST, "nobody got in");
+        let Some(mut client) = Client::connect(&c.addrs[2]) else { continue };
+        if client.ask("flags").is_some() {
+            answered += 1;
+            assert_eq!(client.ask("flags"), None, "the connection stays open");
+        }
+    }
+    assert!((0..5).all(|_| c.ask(2, "get a").is_none()), "a client beyond the limit was served");
+}
+
+#[test]
+fn stderr_says_what_was_switched() {
+    let c = Cluster::start("flag-record");
+    c.awake(2);
+    let lines = || {
+        let all = std::fs::read_to_string(c.stderr(2)).unwrap();
+        all.lines().filter(|l| l.contains("new-send")).map(String::from).collect::<Vec<_>>()
+    };
+    let mut expected = 0;
+    for (state, changes) in [("off", false), ("on", true), ("on", false), ("of", false), ("off", true), ("on", true)] {
+        c.flag(2, &format!("flag new-send {state}"));
+        expected += usize::from(changes);
+        let lines = lines();
+        assert_eq!(lines.len(), expected, "after {state}: {lines:?}");
+        assert!(!changes || lines.last().unwrap().split(' ').any(|w| w == state), "after {state}: {lines:?}");
+    }
+}
+
+/// A pipe that nobody reads takes no more lines at some point, and neither does a stopped terminal.
+#[test]
+fn a_node_goes_on_when_nobody_reads_its_stderr() {
+    let mut c = Cluster::start("flag-stuck");
+    c.awake(2);
+    c.kill(2);
+    c.up_with(2, Stdio::piped());
+    c.awake(2);
+    let mut client = Client::connect(&c.addrs[2]).unwrap();
+    for i in 0..6000 {
+        let start = Instant::now();
+        let line = if i % 2 == 0 { "flag new-send on" } else { "flag new-send off" };
+        assert_eq!(client.ask(line).as_deref(), Some("ok"), "at switch {i}");
+        assert!(start.elapsed() < Duration::from_secs(1), "switch {i} took {:?}", start.elapsed());
+    }
+    let (_, last) = c.write("put a 1", AGAIN);
+    c.settled(last);
+}
