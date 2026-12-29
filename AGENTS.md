@@ -37,6 +37,8 @@ where they said it (`human/sources/`). If you can't write to the repository, han
 ## Fixed rules
 
 * `human/` belongs to people. Only a commit with the trailer `Role: human` may touch it, and only with words a person accepted. In this sample an AI played the person, and every such text says so.
+* **The session that writes the code records no yes and changes no accepted rule**, not even with the person's words in hand. The session that talked with the person does that. If a rule turns out unclear while you build, ask and wait for its commit.
+* What is recorded in `human/rules.json` is never replaced. A new text gets a new version, also if the old one was never merged.
 * Never open hidden tests, their branch (`hidden/...`) or their run's output beyond the names of the rules that failed.
 * Never weaken, skip or delete a test to make a check pass. If a test is wrong, stop and say why.
 * Every commit has a trailer: `Role: author (AI)`, `tester (AI)`, `hidden tester (AI)`, `reviewer (AI)`, `attacker (AI)`, `scaffolding (AI)` or `human`.
