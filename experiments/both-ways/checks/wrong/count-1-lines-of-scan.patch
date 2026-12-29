@@ -1,0 +1,18 @@
+count-1-lines-of-scan: counts the lines that scan prints
+Caught by: count-lines
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:57.811073319 +0000
+@@ -123,7 +123,10 @@
+         Command::Scan => scan(&store, &mut out),
+         Command::Load => load(&mut store, &mut out),
+         Command::Count(prefix) => {
+-            writeln!(out, "{}", store.count(prefix))?;
++            writeln!(out, "{}", {
++                let all: Vec<u8> = store.scan(b"", None).iter().flat_map(|(k, v)| [&k[..], b"\t", v, b"\n"].concat()).collect();
++                all.split(|b| *b == b'\n').filter(|l| !l.is_empty() && l.starts_with(prefix)).count()
++            })?;
+             out.flush()?;
+             Ok(ExitCode::SUCCESS)
+         }

@@ -1,0 +1,15 @@
+repair-8-always-rewrites: compacts a store that is fine
+Caught by: repair-healthy
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:58.011780046 +0000
+@@ -163,7 +163,7 @@
+         let (snapshot, log) = (disk.read(SNAPSHOT)?, disk.read(WAL)?.unwrap_or_default());
+         let old = [(WAL, Some(log.clone())), (SNAPSHOT, snapshot), (SYNCED, disk.read(SYNCED)?)];
+         let disk = match Self::read_files(disk) {
+-            Ok((store, Repair::Nothing)) => return Ok((store, 0)),
++            Ok((mut store, Repair::Nothing)) => { store.compact()?; return Ok((store, 0)) }
+             Ok((store, _)) => store.disk,
+             Err((disk, Error::Corrupt(_))) => return Self::rebuild(disk, &log, old),
+             Err((_, e)) => return Err(e),

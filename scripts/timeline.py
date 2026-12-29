@@ -5,7 +5,7 @@
     scripts/timeline.py ci          asks GitHub for the times of all runs, into timeline/ci.json
 
 The data: timeline/data.json (phases, findings, pull requests, agents), timeline/ci.json,
-experiments/results.json with experiments/bugs/key.json, timeline/release.json and timeline/format.json. The tables come from these alone. Sentences
+experiments/results.json with experiments/bugs/key.json, timeline/release.json, timeline/format.json and experiments/both-ways/results.json. The tables come from these alone. Sentences
 are written by hand, so a reviewer has to read them, here, in docs/index.html, docs/page.js and docs/RELEASE.md.
 """
 import json, subprocess, sys
@@ -59,6 +59,34 @@ def finding(f):
     missed = f" Missed by: {', '.join(f['missed_by'])}." if f["missed_by"] else ""
     where = f" {link(f['pr'])}" if f["pr"] else ""
     return f"* <a id=\"{f['id'].lower()}\"></a>**{f['id']} {f['title']}.** {f['case']}. *Found by {f['found_by']}.*{missed} Wrong was {KIND[f['mistake_in']]}. {f['outcome']}.{where}"
+
+
+def both_ways(both, runs):
+    """The measured numbers of the comparison: the cost from the tokens, the CI minutes from the recorded runs."""
+    price = both["prices"]
+    for case in both["cases"]:
+        for side in (case["plain"], case["method"]):
+            side["dollars"] = sum(s[what] * price[what] for s in side["sessions"] for what in ("input", "output", "cache_read", "cache_write")) / 1e6
+            side["ai_seconds"] = sum(s["ai_seconds"] for s in side["sessions"])
+            its = [r for r in runs if r["branch"] == side["branch"]]
+            assert its, f"no CI run recorded for {side['branch']}"
+            side["ci_minutes"], side["ci_runs"] = sum(billed(r["jobs"]) for r in its), len(its)
+    return both
+
+
+def both_ways_table(both):
+    rows = [("AI, at list price", lambda s: f"${s['dollars']:.2f}", lambda all: f"${sum(s['dollars'] for s in all):.2f}"),
+            ("AI time", lambda s: f"{s['ai_seconds'] / 60:.1f} min", lambda all: f"{sum(s['ai_seconds'] for s in all) / 60:.1f} min"),
+            ("CI", lambda s: f"{s['ci_minutes']} min, ${s['ci_minutes'] * PRICE_PER_MINUTE:.2f}", lambda all: f"{sum(s['ci_minutes'] for s in all)} min, ${sum(s['ci_minutes'] for s in all) * PRICE_PER_MINUTE:.2f}"),
+            ("Changed lines, product and tests", lambda s: f"{s['changed_lines']['product']} and {s['changed_lines']['tests']}", lambda all: f"{sum(s['changed_lines']['product'] for s in all)} and {sum(s['changed_lines']['tests'] for s in all)}"),
+            ("Most complex function", lambda s: str(s["highest_complexity"]), lambda all: str(max(s["highest_complexity"] for s in all))),
+            ("Final checks passed", lambda s: "{} of {}".format(*s["final_checks"]), lambda all: f"{sum(s['final_checks'][0] for s in all)} of {sum(s['final_checks'][1] for s in all)}"),
+            ("Bugs that the blind attack found", lambda s: str(len(s["blind"])), lambda all: str(sum(len(s["blind"]) for s in all)))]
+    cases = both["cases"]
+    out = ["", "| | " + " | ".join(f"{c['title']}, plain | {c['title']}, method" for c in cases) + " | All, plain | All, method |", "|---|" + "---:|" * (2 * len(cases) + 2)]
+    out += [f"| {name} | " + " | ".join(f"{one(c['plain'])} | {one(c['method'])}" for c in cases) + f" | {total([c['plain'] for c in cases])} | **{total([c['method'] for c in cases])}** |" for name, one, total in rows]
+    out += ["| Pull request | " + " | ".join(f"{link(c['plain']['pr'])} | {link(c['method']['pr'])}" for c in cases) + " | | |", ""]
+    return "\n".join(out) + "\n"
 
 
 def timeline(d, runs):
@@ -185,6 +213,11 @@ def main():
     says = lambda works, v: "yes" if works else f"**no, in {v['failed_lives']:,} of {v['lives']:,} simulated lives**"
     rows = "".join(f"| {v['what'][0].upper() + v['what'][1:]} | {says(v['forward'], v)} | {says(v['back'] and not v['failed_lives'], v)} |\n" for v in load("timeline/format.json").values())
     files["docs/RELEASE.md"] = page.split(start)[0] + start + "\n| Release | Can the new program open old stores? | Can the old program open new stores? |\n|---|---|---|\n" + rows + "\n" + end + page.split(end)[1]
+    both = both_ways(load("experiments/both-ways/results.json"), runs)
+    page = (ROOT / "experiments/both-ways/README.md").read_text()
+    start, end = "<!-- both-ways:start -->\n", "<!-- both-ways:end -->"
+    files["experiments/both-ways/README.md"] = page.split(start)[0] + start + both_ways_table(both) + end + page.split(end)[1]
+    everything["both_ways"] = both
     files["docs/data.js"] = "// Made by scripts/timeline.py write.\nwindow.MACHINED = " + json.dumps(everything, ensure_ascii=False, separators=(",", ":")) + ";\n"
     old = []
     for name, text in files.items():

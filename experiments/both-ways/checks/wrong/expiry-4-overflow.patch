@@ -1,0 +1,15 @@
+expiry-4-overflow: a huge number of seconds wraps around into the past
+Caught by: ttl-huge-seconds
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.893875863 +0000
+@@ -220,7 +220,7 @@
+ 
+     /// Until this many seconds from now.
+     pub fn put_for(&mut self, key: &[u8], value: &[u8], seconds: u64) -> Result<u64, Error> {
+-        let until = now().saturating_add(seconds.saturating_mul(1000));
++        let until = now().wrapping_add(seconds.wrapping_mul(1000));
+         self.write(vec![Op::PutUntil { key: key.to_vec(), value: value.to_vec(), until }])
+     }
+ 

@@ -1,0 +1,14 @@
+expiry-5-old-value-back: a write that is over is skipped when the log is read, so the value before it is back
+Caught by: ttl-old-value
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.900580343 +0000
+@@ -371,6 +371,7 @@
+     for op in ops {
+         match op {
+             Op::Put { key, value } => map.insert(key, (value, None)),
++            Op::PutUntil { until, .. } if until <= now() => None,
+             Op::PutUntil { key, value, until } => map.insert(key, (value, Some(until))),
+             Op::Delete { key } => map.remove(&key),
+         };

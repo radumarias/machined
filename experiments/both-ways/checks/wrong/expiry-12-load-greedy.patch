@@ -1,0 +1,15 @@
+expiry-12-load-greedy: load takes any `ttl NUMBER` in a value for a ttl
+Caught by: ttl-load-values
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:57.947294550 +0000
+@@ -172,7 +172,7 @@
+ /// `V ttl SECONDS`, where V is one word.
+ fn with_ttl<'a>(key: &'a [u8], rest: &'a [u8]) -> Option<Command<'a>> {
+     match rest.split(|b| *b == b' ').collect::<Vec<_>>()[..] {
+-        [value, b"ttl", seconds] => Some(Command::PutFor(key, value, parse_seconds(seconds)?)),
++        [value, b"ttl", seconds, ..] => Some(Command::PutFor(key, value, parse_seconds(seconds)?)),
+         _ => None,
+     }
+ }

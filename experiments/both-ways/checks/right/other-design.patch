@@ -1,0 +1,116 @@
+Another right version, made in other ways, to see that the checks don't depend on ../trial's choices: repair keeps the good part of the log and of a damaged snapshot; count and repair wait for the lock; whole seconds rounded up; ttl 0, more than 1000 years and an empty prefix are refused. All checks must be ok.
+
+diff -ruN a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:45:06.131328213 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:45:06.134451329 +0000
+@@ -39,6 +39,7 @@
+             None => return wrong_usage("ttl takes a whole number of seconds"),
+         },
+         [_, b"count"] => Command::Count(b""),
++        [_, b"count", b""] => return wrong_usage(USAGE),
+         [_, b"count", prefix] => Command::Count(prefix),
+         [_, b"repair"] => Command::Repair,
+         [_, b"del", key] => Command::Del(key),
+@@ -105,7 +106,7 @@
+ }
+ 
+ fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
+-    let _lock = lock(dir)?;
++    let _lock = if matches!(command, Command::Count(_) | Command::Repair) { let l = File::create({ FsDisk::open(dir)?; dir.join("lock") })?; l.lock()?; l } else { lock(dir)? };
+     // a write of its own would shift every later one of a node.
+     if command.writes() && dir.join("raft").exists() {
+         return Err(io::Error::other("this store belongs to a node, which takes the writes").into());
+@@ -178,7 +179,7 @@
+ }
+ 
+ fn parse_seconds(word: &[u8]) -> Option<u64> {
+-    str::from_utf8(word).ok().filter(|w| w.bytes().all(|b| b.is_ascii_digit()))?.parse().ok()
++    str::from_utf8(word).ok().filter(|w| w.bytes().all(|b| b.is_ascii_digit()))?.parse().ok().filter(|s| (1..=1000 * 366 * 86400).contains(s))
+ }
+ 
+ /// Makes one change, and prints `ok` only once it is durable.
+diff -ruN a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:45:06.131389213 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:45:06.134854693 +0000
+@@ -33,7 +33,7 @@
+ type Entry = (Vec<u8>, Option<u64>);
+ 
+ pub fn now() -> u64 {
+-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
++    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() * 1000)
+ }
+ 
+ fn alive(entry: &Entry, now: u64) -> bool {
+@@ -191,22 +191,52 @@
+             }
+             rest = &rest[used..];
+         }
+-        let mut store = Store { disk, map, last_seq: last, synced: last, log_start: last, owns_note: false, poisoned: false };
++        let snapshot_ok = !matches!(read_snapshot(&disk), Err(_));
++        let mut start = 0;
++        if snapshot_ok {
++            start = read_snapshot(&disk)?.0;
++        } else {
++            map.clear();
++            let bytes = disk.read(SNAPSHOT)?.unwrap_or_default();
++            let mut r = &bytes[..];
++            last = 0;
++            while let Ok((p, used)) = decode_frame(r) {
++                let Ok(rec) = decode_record(p) else { break };
++                last = rec.seq;
++                apply(&mut map, rec.ops);
++                r = &r[used..];
++            }
++            start = last.max(start);
++        }
++        // Only the good part of the log, in new files.
++        let mut good = Vec::new();
++        let mut rest = log;
++        while let (true, Ok((p, used))) = (snapshot_ok, decode_frame(rest)) {
++            let Ok(rec) = decode_record(p) else { break };
++            if rec.seq > last { break; }
++            if rec.seq > start { good.extend(&rest[..used]); }
++            rest = &rest[used..];
++            if rec.seq == last { break; }
++        }
++        let mut store = Store { disk, map, last_seq: last, synced: last, log_start: start, owns_note: false, poisoned: false };
+         store.on_disk(|s| {
+             for (name, data) in &old {
+                 let Some(data) = data else { continue };
+-                let mut copy = String::new();
+-                for n in 1.. {
+-                    copy = format!("{name}.damaged-{n}");
+-                    if s.disk.read(&copy)?.is_none() {
+-                        break;
+-                    }
+-                }
+-                s.replace(&copy, data)?;
++                let mut n = 0;
++                while s.disk.read(&format!("old{n}.{name}"))?.is_some() { n += 1; }
++                s.replace(&format!("old{n}.{name}"), data)?;
+             }
+-            Ok(())
++            s.replace(WAL, &good)
+         })?;
+-        store.move_log_to_snapshot()?;
++        if !snapshot_ok {
++            let mut snapshot = Vec::new();
++            for (key, e) in &store.map {
++                snapshot.extend(snapshot_frame(last, vec![Op::Put { key: key.clone(), value: e.0.clone() }])?);
++            }
++            snapshot.extend(snapshot_frame(last, vec![])?);
++            store.on_disk(|s| s.replace(SNAPSHOT, &snapshot))?;
++        }
++        store.on_disk(|s| s.note_synced())?;
+         Ok((store, last))
+     }
+ 
+@@ -220,7 +250,7 @@
+ 
+     /// Until this many seconds from now.
+     pub fn put_for(&mut self, key: &[u8], value: &[u8], seconds: u64) -> Result<u64, Error> {
+-        let until = now().saturating_add(seconds.saturating_mul(1000));
++        let until = now().saturating_add(seconds.saturating_mul(1000)).saturating_add(1000);
+         self.write(vec![Op::PutUntil { key: key.to_vec(), value: value.to_vec(), until }])
+     }
+ 

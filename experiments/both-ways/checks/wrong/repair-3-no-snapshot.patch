@@ -1,0 +1,15 @@
+repair-3-no-snapshot: reads only the log
+Caught by: repair-after-snapshot
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.979130740 +0000
+@@ -172,7 +172,7 @@
+     }
+ 
+     fn rebuild(disk: D, log: &[u8], old: [(&str, Option<Vec<u8>>); 3]) -> Result<(Self, u64), Error> {
+-        let (mut last, mut map) = match read_snapshot(&disk) {
++        let (mut last, mut map) = match read_snapshot(&disk).map(|_| (0, Map::new())) {
+             Ok(found) => found,
+             Err(Error::Corrupt(_)) => (0, Map::new()),
+             Err(e) => return Err(e),
