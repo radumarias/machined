@@ -26,7 +26,7 @@ One agent made 20 small changes to the finished code, at commit `8954b17`. 16 br
 
 **All tools together: 13 of 16.** No tool alone found more than 7. What got past all of them: b05 (decode_record no longer rejects a payload above MAX_PAYLOAD, so it accepts records that encode_record refuses); b11 (The time limit for a line became a limit for each read, so a client that sends a byte now and then keeps its place forever); b18 (The size of an entry's header leaves out the tag byte, so data one byte too large passes the check and then doesn't fit in a frame).
 
-**The blind review found all of them, and cleared the four harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews found F5, F8, F12, F16, F18, F21 and F22, and missed F9 and F17.
+**The blind review found all of them, and cleared the four harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews found F5, F8, F12, F16, F18, F21, F22, F26, F27, F28 and F30, and missed F7, F9, F11, F13, F17 and F31.
 
 **Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.
 
@@ -57,11 +57,12 @@ One agent made 20 small changes to the finished code, at commit `8954b17`. 16 br
 
 ## Mutation testing
 
-cargo-mutants 27.1 changes the code in small ways and runs the tests. The replication run is still missing.
+cargo-mutants 27.1 changes the code in small ways and runs the tests. The numbers are from before the 13 new tests of [#19](https://github.com/radumarias/machined/pull/19), which cover the misses that matter. The other misses don't break a rule.
 
 | Part | Changes tried | Caught | Missed | Ran too long | Didn't build | Time |
 |---|---:|---:|---:|---:|---:|---:|
 | codec, store and group commit | 194 | 152 | 13 | 1 | 28 | 5 min 36 s |
+| replication and flags | 213 | 176 | 20 | 1 | 16 | 7 min 0 s |
 
 ## What it costs
 
@@ -69,12 +70,13 @@ cargo-mutants 27.1 changes the code in small ways and runs the tests. The replic
 
 | Check | Good runs | Middle time |
 |---|---:|---:|
-| deep | 8 | 301 s |
-| quick | 12 | 72 s |
-| compare | 8 | 67 s |
-| hidden | 1 | 9 s |
+| deep | 21 | 288 s |
+| quick | 27 | 76 s |
+| compare | 23 | 63 s |
+| hidden | 15 | 8 s |
+| review | 4 | 5 s |
 
-16 runs so far, 100 minutes as GitHub counts them, about $0.60 at list price.
+34 runs so far, 260 minutes as GitHub counts them, about $1.56 at list price.
 
 ### Agents
 
@@ -104,6 +106,17 @@ Recorded as the phases ran. `total_tokens` is the one number the tool reports fo
 | reviewer | pull request 15 | 197,872 | 13.9 min |
 | hidden tester | 23 hidden tests for flags | 256,673 | 12.7 min |
 | author | flags | 347,890 | 20.5 min |
-| **all** | | **4,958,922** | |
+| reviewer | pull requests 14 and 15, second look | 217,354 | 9.7 min |
+| reviewer | pull request 16 | 253,963 | 15.1 min |
+| page author | the page | 362,483 | 12.9 min |
+| reviewer | pull requests 14 to 16, last look | 206,848 | 8.0 min |
+| tester | what got past every tool | 304,335 | 28.9 min |
+| collector | the person's messages | 230,346 | 1.5 min |
+| reviewer | pull request 19 | 252,378 | 31.5 min |
+| reviewer | pull request 19, second look | 180,235 | 6.7 min |
+| reviewer | pull request 19, third look | 152,953 | 2.4 min |
+| reviewer | pull request 19, fourth look | 190,531 | 5.3 min |
+| final checker | 100 final checks for the comparison | 314,098 | 34.0 min |
+| **all** | | **7,624,446** | |
 
 About 125,000 tokens of each run are the tool's own instructions: an agent that only answered "ok" was counted with 130,226. The agent that led the project isn't in this table.

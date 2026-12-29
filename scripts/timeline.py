@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes TIMELINE.md, docs/RESULTS.md and docs/results.js from the recorded data.
+"""Makes TIMELINE.md, docs/RESULTS.md, the table in docs/RELEASE.md and docs/data.js from the recorded data.
 
     scripts/timeline.py write|check
     scripts/timeline.py ci          asks GitHub for the times of all runs, into timeline/ci.json
@@ -101,7 +101,7 @@ def results(d, runs, planted, key):
     out += ["", f"**All tools together: {len(by_tools)} of {len(real)}.** No tool alone found more than {max(len(caught[t]) for t in names if t != 'blind review')}. What got past all of them: "
             + "; ".join(f"{k['id']} ({k['what'].rstrip('.')})" for k in real if k["id"] not in by_tools) + ".", "",
             "**The blind review found all of them, and cleared the four harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, "
-            "and it is the same kind of AI that planted them. In real work, reviews found F5, F8, F12, F16, F18, F21 and F22, and missed F9 and F17.", "",
+            "and it is the same kind of AI that planted them. In real work, reviews found F5, F8, F12, F16, F18, F21, F22, F26, F27, F28 and F30, and missed F7, F9, F11, F13, F17 and F31.", "",
             "**Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.", "",
             "### Each bug", "", "| | Rule | What was wrong | How hard to see, says the planter | Caught by |", "|---|---|---|---|---|"]
     for k in key:
@@ -125,13 +125,43 @@ def results(d, runs, planted, key):
     return "\n".join(out)
 
 
+def span(numbers, unit="s"):
+    low, high = min(numbers), max(numbers)
+    return f"{low:.2f} {unit}" if low == high else f"{low:.2f} to {high:.2f} {unit}"
+
+
+def release(r, form):
+    """What the page shows about the simulated release."""
+    good, bad, none = r["good"], r["bad"], r["no_flag"]
+    five = lambda v, k: span([x[k] for x in v["five_runs"]])
+    behind = max(b for t, *nodes in bad["behind"] for b in nodes if b)
+    return dict(
+        flag="new-send",
+        note="Three real nodes and four clients that write all the time, on one machine. The bug is staged: with the flag on, the leader forgets a node that restarts. "
+             f"Without the bug the same release went through: {good['writes']:,} writes, the slowest took {good['slowest_write_ms']} ms",
+        steps=dict(health=f"One node restarted, as in any week, and stood still. The check saw it after {five(bad, 'restart_to_seen_s')}", off=f"All nodes were well again after {five(bad, 'seen_to_well_s')}"),
+        numbers=[["With the flag: from the restart to the bad health check", five(bad, "restart_to_seen_s")],
+                 ["With the flag: from there until all nodes are well", five(bad, "seen_to_well_s")],
+                 ["With the flag: slowest write", f"{bad['slowest_write_ms']} ms"],
+                 ["With the flag: how far the one node fell behind", f"{behind:,} writes"],
+                 ["Without a flag: from the bad health check until all are well, with the old program at hand", five(none, "seen_to_well_s")],
+                 ["Without a flag: slowest write", f"{none['slowest_write_ms']} ms"],
+                 ["Without a flag: building the old program first, if nobody kept it", f"{r['build_seconds']} s more"],
+                 ["A new form on the disk in one step: stores the old program can't open", f"{form['at_once']['lives'] if not form['at_once']['back'] else 0:,} of {form['at_once']['lives']:,}"],
+                 ["The same in two releases, first reading it, then writing it", f"{form['write_second']['failed_lives']} of {form['write_second']['lives']:,}"]])
+
+
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "check"
     if what == "ci":
         return ci()
     d, runs, planted, key = load("timeline/data.json"), load("timeline/ci.json"), load("experiments/results.json"), load("experiments/bugs/key.json")
     files = {"TIMELINE.md": timeline(d, runs), "docs/RESULTS.md": results(d, runs, planted, key)}
-    everything = dict(d, ci=runs, planted=planted, key=key)
+    everything = dict(d, ci=runs, planted=planted, key=key, release=release(load("timeline/release.json"), load("timeline/format.json")), price_per_minute=PRICE_PER_MINUTE)
+    page = (ROOT / "docs/RELEASE.md").read_text()
+    start, end = "<!-- release:start -->\n", "<!-- release:end -->"
+    rows = "".join(f"| {a} | {b} |\n" for a, b in everything["release"]["numbers"][:7])
+    files["docs/RELEASE.md"] = page.split(start)[0] + start + "\n| What | Measured |\n|---|---:|\n" + rows + "\n" + end + page.split(end)[1]
     files["docs/data.js"] = "// Made by scripts/timeline.py write.\nwindow.MACHINED = " + json.dumps(everything, ensure_ascii=False, separators=(",", ":")) + ";\n"
     old = []
     for name, text in files.items():

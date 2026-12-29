@@ -18,12 +18,14 @@ How the project grew, phase by phase: what each step caught, what it missed, how
 | 05:56 | [Compare with the version before](#phase-10) | 🟦 coding agent | 1 | yes |
 | 06:14 | [A limit on complexity](#phase-11) | 🟦 coding agent |  | yes |
 | 06:23 | [Rules, code and tests linked](#phase-12) | 🟦 coding agent | 4 | yes |
-| 06:53 | [The method written down](#phase-13) | 🟦 coding agent | 1 | yes |
-| 06:55 | [The whole path, once](#phase-14) | 🟧 person | 3 | yes |
+| 06:53 | [The method written down](#phase-13) | 🟦 coding agent | 2 | yes |
+| 06:55 | [The whole path, once](#phase-14) | 🟧 person | 5 | yes |
+| 08:05 | [Test the gaps](#phase-15) | 🟪 independent agent | 3 | yes |
+| 08:20 | [A release that goes wrong](#phase-16) | 🟦 coding agent |  | yes |
 
-**25 real findings:** 9 in the code, 7 in the contract, 3 in a test, 3 in a check, 2 in a test tool, 1 in a tool.
+**31 real findings:** 10 in the code, 7 in a test, 7 in the contract, 4 in a check, 2 in a test tool, 1 in a tool.
 
-Of the 9 bugs in the code, who found them first: review 3, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1, hidden tests 1.
+Of the 10 bugs in the code, who found them first: review 4, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1, hidden tests 1.
 
 ## <a id="phase-1"></a>1. Contracts first
 
@@ -160,6 +162,7 @@ Of the 9 bugs in the code, who found them first: review 3, the node's author 1, 
 06:53, 🟦 coding agent. AGENTS.md, five skills, and a gate that stays red until the right people have looked.
 
 * <a id="f21"></a>**F21 The review gate could be passed without a review, in ten ways.** A critical file under a new name was no longer critical, and an empty file counted as a person's yes. *Found by review.* Missed by: the agent that built the gate. Wrong was a check. Closed, and tested by cheating. [#14](https://github.com/radumarias/machined/pull/14)
+* <a id="f26"></a>**F26 A yes counted for changes that came after it.** Someone could get a yes, change the code and merge without a new one. *Found by review, the second look.* Missed by: review, the first look. Wrong was a check. A yes now names the commit it is for. [#14](https://github.com/radumarias/machined/pull/14)
 
 **Better after it:** Eight skill texts changed after their first use.
 
@@ -172,12 +175,38 @@ Of the 9 bugs in the code, who found them first: review 3, the node's author 1, 
 06:55, 🟧 person. Flags: a short brief, a contract proposed by an agent, a check for clashes, corrections, hidden tests by one agent, code by another.
 
 * <a id="f19"></a>**F19 Two promises for flags would have locked somebody out.** A full node closes "any other line", and the greeting of a node that comes back is such a line. *Found by the check before coding.* Missed by: the agent that wrote the proposal. Wrong was the contract. The contract changed before any code. Six smaller clashes were decided too. [#16](https://github.com/radumarias/machined/pull/16)
-* <a id="f20"></a>**F20 Two guesses in the proposal were wrong for the person.** A flag with nothing behind it, and no record of who switched what. *Found by a person reading the guesses (AI-simulated).* Missed by: the check before coding found the first one too. Wrong was the contract. Corrected before any code. [#16](https://github.com/radumarias/machined/pull/16)
+* <a id="f20"></a>**F20 Two guesses in the proposal were wrong for the person.** A flag with nothing behind it, and no record of who switched what. The check before coding had asked about the first one too. *Found by a person reading the guesses (AI-simulated).* Wrong was the contract. Corrected before any code. [#16](https://github.com/radumarias/machined/pull/16)
 * <a id="f23"></a>**F23 Two changes were each right and wrong together.** After the first flag line on a full node nobody got in any more: a connection was counted out of the wrong number. *Found by hidden tests.* Missed by: the compiler and the merge, which saw no conflict. Wrong was the code. Fixed before it was merged. The visible end-to-end tests see it too. [#16](https://github.com/radumarias/machined/pull/16)
+* <a id="f27"></a>**F27 No test noticed that a flag did nothing.** A node could say that a flag was on and go on in the old way. *Found by review.* Missed by: end-to-end tests, hidden tests, the agent that wrote them. Wrong was a test. Fixed. A new test plays the two other nodes and looks at every message. [#16](https://github.com/radumarias/machined/pull/16)
+* <a id="f28"></a>**F28 A node that restarts under load may never catch up.** With the old way of sending, it was still behind after 40 seconds. With the new way it takes 2 to 4 seconds. *Found by review.* Missed by: simulation, end-to-end tests, attack. Wrong was the code. Open, issue 18. The answer is to make the new way the only one. [#16](https://github.com/radumarias/machined/pull/16)
 
 **Better after it:** Eight clashes and two wrong guesses gone before anybody wrote code.
 
 **The person:** A brief of six sentences, two corrections, eight small decisions and a yes.
+
+## <a id="phase-15"></a>15. Test the gaps
+
+08:05, 🟪 independent agent. For everything that got past all tools, planted or changed by mutation testing, an agent writes a test that would have seen it.
+
+* <a id="f29"></a>**F29 Half of the nodes would have counted as a majority.** One changed character makes 2 of 4 nodes enough. No test had an even number of nodes. *Found by mutation testing.* Missed by: example tests, simulation, hidden tests, TLA+ trace check. Wrong was a test. Tested now, with 12 more cases that got past every tool. [#19](https://github.com/radumarias/machined/pull/19)
+* <a id="f30"></a>**F30 A new test was happy with an answer it should refuse.** A node that says error and stays open passed as closed. After the fix, a node that says yes and forgets the entry passed another test. *Found by review, at the first and the second look.* Missed by: the agent that wrote the tests. Wrong was a test. Fixed twice. [#19](https://github.com/radumarias/machined/pull/19)
+* <a id="f31"></a>**F31 A new test failed now and then, only beside the others.** Alone it passed 200 of 200 times. In the whole suite a signal interrupted its read in 3 of 14 runs. *Found by running the whole suite again for something else.* Missed by: review, three times, CI. Wrong was a test. Fixed. [#19](https://github.com/radumarias/machined/pull/19)
+
+**Better after it:** 13 new tests. The three planted bugs that no tool saw are seen now.
+
+**What got past it:** A test that passes every time alone can still fail beside others. Three reviews and CI missed that.
+
+**The person:** Nobody. Tests only, rated low twice, so it merged alone after four looks by an agent.
+
+## <a id="phase-16"></a>16. A release that goes wrong
+
+08:20, 🟦 coding agent. Staged: a version with a bug, three real nodes under load, a flag, a health check and an undo. Then the same without a flag.
+
+**Better after it:** With a flag, one node was behind for about a second, and the undo took a tenth of a second.
+
+**What got past it:** A flag can't undo a new form of the files on the disk. That needs a release that can read it first.
+
+**The person:** Decides beforehand what "well" means. The switch itself needs nobody.
 
 ## The pull requests
 
@@ -190,8 +219,9 @@ Of the 9 bugs in the code, who found them first: review 3, the node's author 1, 
 | [#6](https://github.com/radumarias/machined/pull/6) | Compare every pull request with the version on main | 1 | medium | low | one person, because it is risky | [✗](https://github.com/radumarias/machined/actions/runs/52460304174) [✓](https://github.com/radumarias/machined/actions/runs/52460423493) [✓](https://github.com/radumarias/machined/actions/runs/52462110363) |
 | [#9](https://github.com/radumarias/machined/pull/9) | No function with more than ten ways through it | 0 | low | high | one person, because it is critical | [✓](https://github.com/radumarias/machined/actions/runs/52463661283) |
 | [#11](https://github.com/radumarias/machined/pull/11) | Follow every rule from the contract to its code and tests, and back | 0 | medium | high | one person, because it changes contracts | [✓](https://github.com/radumarias/machined/actions/runs/52463992279) [✓](https://github.com/radumarias/machined/actions/runs/52467886974) |
-| [#14](https://github.com/radumarias/machined/pull/14) | Write the method down so that any agent can follow it | 0 | high | medium | one person, because it is risky |  |
-| [#15](https://github.com/radumarias/machined/pull/15) | Let a node come back when clients hold every place | 2 | medium | high | one person, because it is risky and critical |  |
-| [#16](https://github.com/radumarias/machined/pull/16) | Switch new behavior on and off while a node runs | 1 |  |  | not yet |  |
+| [#14](https://github.com/radumarias/machined/pull/14) | Write the method down so that any agent can follow it | 0 | medium | medium | one person, because it is risky | [✗](https://github.com/radumarias/machined/actions/runs/52468084428) [✗](https://github.com/radumarias/machined/actions/runs/52471726122) [✗](https://github.com/radumarias/machined/actions/runs/52472109507) [✗](https://github.com/radumarias/machined/actions/runs/52472341402) [✗](https://github.com/radumarias/machined/actions/runs/52475084782) [✓](https://github.com/radumarias/machined/actions/runs/52479449669) |
+| [#15](https://github.com/radumarias/machined/pull/15) | Let a node come back when clients hold every place | 2 | medium | high | one person, because it is risky and critical | [✗](https://github.com/radumarias/machined/actions/runs/52475086178) [✓](https://github.com/radumarias/machined/actions/runs/52479452009) |
+| [#16](https://github.com/radumarias/machined/pull/16) | Switch new behavior on and off while a node runs | 1 | medium | high | one person, because it is risky and critical | [✗](https://github.com/radumarias/machined/actions/runs/52472304694) [✗](https://github.com/radumarias/machined/actions/runs/52474966985) [✗](https://github.com/radumarias/machined/actions/runs/52475167047) [✓](https://github.com/radumarias/machined/actions/runs/52479456221) |
+| [#19](https://github.com/radumarias/machined/pull/19) | Test what got past every tool | 0 | low | low | no person, because both ratings are low | [✗](https://github.com/radumarias/machined/actions/runs/52480794969) [✗](https://github.com/radumarias/machined/actions/runs/52485810024) [✗](https://github.com/radumarias/machined/actions/runs/52486219538) [✓](https://github.com/radumarias/machined/actions/runs/52487950548) |
 
 Pull requests 1 to 3 were merged before CI existed. A ✗ is a red run, kept on purpose. Some are red because the review was still missing.

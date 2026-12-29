@@ -358,11 +358,9 @@
     "R8"
    ],
    "title": "Two guesses in the proposal were wrong for the person",
-   "case": "A flag with nothing behind it, and no record of who switched what",
+   "case": "A flag with nothing behind it, and no record of who switched what. The check before coding had asked about the first one too",
    "found_by": "a person reading the guesses (AI-simulated)",
-   "missed_by": [
-    "the check before coding found the first one too"
-   ],
+   "missed_by": [],
    "outcome": "Corrected before any code",
    "pr": 16,
    "decision": null,
@@ -452,6 +450,110 @@
    "pr": 6,
    "decision": null,
    "fix": "12bae34"
+  },
+  {
+   "staged": false,
+   "id": "F26",
+   "mistake_in": "check",
+   "rules": [],
+   "title": "A yes counted for changes that came after it",
+   "case": "Someone could get a yes, change the code and merge without a new one",
+   "found_by": "review, the second look",
+   "missed_by": [
+    "review, the first look"
+   ],
+   "outcome": "A yes now names the commit it is for",
+   "pr": 14,
+   "decision": null,
+   "fix": null
+  },
+  {
+   "staged": false,
+   "id": "F27",
+   "mistake_in": "test",
+   "rules": [],
+   "title": "No test noticed that a flag did nothing",
+   "case": "A node could say that a flag was on and go on in the old way",
+   "found_by": "review",
+   "missed_by": [
+    "end-to-end tests",
+    "hidden tests",
+    "the agent that wrote them"
+   ],
+   "outcome": "Fixed. A new test plays the two other nodes and looks at every message",
+   "pr": 16,
+   "decision": null,
+   "fix": null
+  },
+  {
+   "staged": false,
+   "id": "F28",
+   "mistake_in": "code",
+   "rules": [],
+   "title": "A node that restarts under load may never catch up",
+   "case": "With the old way of sending, it was still behind after 40 seconds. With the new way it takes 2 to 4 seconds",
+   "found_by": "review",
+   "missed_by": [
+    "simulation",
+    "end-to-end tests",
+    "attack"
+   ],
+   "outcome": "Open, issue 18. The answer is to make the new way the only one",
+   "pr": 16,
+   "decision": null,
+   "fix": null
+  },
+  {
+   "staged": false,
+   "id": "F29",
+   "mistake_in": "test",
+   "rules": [],
+   "title": "Half of the nodes would have counted as a majority",
+   "case": "One changed character makes 2 of 4 nodes enough. No test had an even number of nodes",
+   "found_by": "mutation testing",
+   "missed_by": [
+    "example tests",
+    "simulation",
+    "hidden tests",
+    "TLA+ trace check"
+   ],
+   "outcome": "Tested now, with 12 more cases that got past every tool",
+   "pr": 19,
+   "decision": null,
+   "fix": null
+  },
+  {
+   "staged": false,
+   "id": "F30",
+   "mistake_in": "test",
+   "rules": [],
+   "title": "A new test was happy with an answer it should refuse",
+   "case": "A node that says error and stays open passed as closed. After the fix, a node that says yes and forgets the entry passed another test",
+   "found_by": "review, at the first and the second look",
+   "missed_by": [
+    "the agent that wrote the tests"
+   ],
+   "outcome": "Fixed twice",
+   "pr": 19,
+   "decision": null,
+   "fix": null
+  },
+  {
+   "staged": false,
+   "id": "F31",
+   "mistake_in": "test",
+   "rules": [],
+   "title": "A new test failed now and then, only beside the others",
+   "case": "Alone it passed 200 of 200 times. In the whole suite a signal interrupted its read in 3 of 14 runs",
+   "found_by": "running the whole suite again for something else",
+   "missed_by": [
+    "review, three times",
+    "CI"
+   ],
+   "outcome": "Fixed",
+   "pr": 19,
+   "decision": null,
+   "fix": null
   }
  ],
  "pull_requests": [
@@ -564,12 +666,19 @@
    "title": "Write the method down so that any agent can follow it",
    "part": "method",
    "failed": 0,
-   "risk": "high",
+   "risk": "medium",
    "criticality": "medium",
    "path": "one person",
    "because": "it is risky",
-   "ci": [],
-   "state": "open"
+   "ci": [
+    52468084428,
+    52471726122,
+    52472109507,
+    52472341402,
+    52475084782,
+    52479449669
+   ],
+   "state": "merged"
   },
   {
    "n": 15,
@@ -581,8 +690,11 @@
    "criticality": "high",
    "path": "one person",
    "because": "it is risky and critical",
-   "ci": [],
-   "state": "open"
+   "ci": [
+    52475086178,
+    52479452009
+   ],
+   "state": "merged"
   },
   {
    "n": 16,
@@ -590,12 +702,36 @@
    "title": "Switch new behavior on and off while a node runs",
    "part": "flags",
    "failed": 1,
-   "risk": null,
-   "criticality": null,
-   "path": null,
-   "because": null,
-   "ci": [],
-   "state": "open"
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it is risky and critical",
+   "ci": [
+    52472304694,
+    52474966985,
+    52475167047,
+    52479456221
+   ],
+   "state": "merged"
+  },
+  {
+   "n": 19,
+   "issue": 17,
+   "title": "Test what got past every tool",
+   "part": "tests",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "low",
+   "path": "no person",
+   "because": "both ratings are low",
+   "ci": [
+    52480794969,
+    52485810024,
+    52486219538,
+    52487950548,
+    52495010191
+   ],
+   "state": "merged"
   }
  ],
  "agent_runs": [
@@ -752,10 +888,87 @@
    "total_tokens": 347890,
    "seconds": 1232.5,
    "pr": 16
+  },
+  {
+   "role": "reviewer",
+   "what": "pull requests 14 and 15, second look",
+   "total_tokens": 217354,
+   "seconds": 584.4,
+   "pr": null
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 16",
+   "total_tokens": 253963,
+   "seconds": 907.5,
+   "pr": 16
+  },
+  {
+   "role": "page author",
+   "what": "the page",
+   "total_tokens": 362483,
+   "seconds": 771.9,
+   "pr": null
+  },
+  {
+   "role": "reviewer",
+   "what": "pull requests 14 to 16, last look",
+   "total_tokens": 206848,
+   "seconds": 478.6,
+   "pr": null
+  },
+  {
+   "role": "tester",
+   "what": "what got past every tool",
+   "total_tokens": 304335,
+   "seconds": 1736.7,
+   "pr": 19
+  },
+  {
+   "role": "collector",
+   "what": "the person's messages",
+   "total_tokens": 230346,
+   "seconds": 90.2,
+   "pr": null
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 19",
+   "total_tokens": 252378,
+   "seconds": 1892.3,
+   "pr": 19
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 19, second look",
+   "total_tokens": 180235,
+   "seconds": 403.2,
+   "pr": 19
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 19, third look",
+   "total_tokens": 152953,
+   "seconds": 146.1,
+   "pr": 19
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 19, fourth look",
+   "total_tokens": 190531,
+   "seconds": 319.3,
+   "pr": 19
+  },
+  {
+   "role": "final checker",
+   "what": "100 final checks for the comparison",
+   "total_tokens": 314098,
+   "seconds": 2038.0,
+   "pr": null
   }
  ],
  "mutation": {
-  "note": "cargo-mutants 27.1 changes the code in small ways and runs the tests. The replication run is still missing.",
+  "note": "cargo-mutants 27.1 changes the code in small ways and runs the tests. The numbers are from before the 13 new tests of [#19](https://github.com/radumarias/machined/pull/19), which cover the misses that matter. The other misses don't break a rule.",
   "parts": [
    {
     "part": "codec, store and group commit",
@@ -765,6 +978,15 @@
     "timeout": 1,
     "unviable": 28,
     "seconds": 336
+   },
+   {
+    "part": "replication and flags",
+    "mutants": 213,
+    "caught": 176,
+    "missed": 20,
+    "timeout": 1,
+    "unviable": 16,
+    "seconds": 420
    }
   ]
  },
@@ -938,7 +1160,8 @@
    "who": "agent",
    "what": "AGENTS.md, five skills, and a gate that stays red until the right people have looked.",
    "findings": [
-    "F21"
+    "F21",
+    "F26"
    ],
    "better": "Eight skill texts changed after their first use.",
    "missed": "The gate could be passed in ten ways at first.",
@@ -953,11 +1176,39 @@
    "findings": [
     "F19",
     "F20",
-    "F23"
+    "F23",
+    "F27",
+    "F28"
    ],
    "better": "Eight clashes and two wrong guesses gone before anybody wrote code.",
    "missed": "",
    "person": "A brief of six sentences, two corrections, eight small decisions and a yes."
+  },
+  {
+   "id": 15,
+   "at": "08:05",
+   "title": "Test the gaps",
+   "who": "other",
+   "what": "For everything that got past all tools, planted or changed by mutation testing, an agent writes a test that would have seen it.",
+   "findings": [
+    "F29",
+    "F30",
+    "F31"
+   ],
+   "better": "13 new tests. The three planted bugs that no tool saw are seen now.",
+   "missed": "A test that passes every time alone can still fail beside others. Three reviews and CI missed that.",
+   "person": "Nobody. Tests only, rated low twice, so it merged alone after four looks by an agent."
+  },
+  {
+   "id": 16,
+   "at": "08:20",
+   "title": "A release that goes wrong",
+   "who": "agent",
+   "what": "Staged: a version with a bug, three real nodes under load, a flag, a health check and an undo. Then the same without a flag.",
+   "findings": [],
+   "better": "With a flag, one node was behind for about a second, and the undo took a tenth of a second.",
+   "missed": "A flag can't undo a new form of the files on the disk. That needs a release that can read it first.",
+   "person": "Decides beforehand what \"well\" means. The switch itself needs nobody."
   }
  ]
 }
