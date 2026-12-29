@@ -38,6 +38,15 @@ rust = "fn(D) -> Result<Store<D>, Error>"
 
 [[call]]
 on = "Store"
+name = "repair"
+takes = ["a disk"]
+returns = "the store with every write up to the first one that can't be read, also when `open` answers Corrupt. The files as they were stay on the disk, under other names"
+errors = "Io"
+example = "ten writes, and the seventh is damaged: a store with writes 1 to 6, last write 6"
+rust = "fn(D) -> Result<Store<D>, Error>"
+
+[[call]]
+on = "Store"
 name = "get"
 takes = ["a key"]
 returns = "its value, or nothing if the key isn't there"

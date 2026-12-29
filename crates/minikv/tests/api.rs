@@ -202,6 +202,7 @@ mod store {
     }
     fn _store_calls<D: Disk>() {
         let _: fn(D) -> Result<Store<D>, Error> = Store::<D>::open;
+        let _: fn(D) -> Result<Store<D>, Error> = Store::<D>::repair;
         let _: for<'a, 'b> fn(&'a Store<D>, &'b [u8]) -> Option<&'a [u8]> = Store::<D>::get;
         let _: fn(&mut Store<D>, &[u8], &[u8]) -> Result<u64, Error> = Store::<D>::put;
         let _: fn(&mut Store<D>, &[u8]) -> Result<u64, Error> = Store::<D>::delete;

@@ -3,7 +3,7 @@
 
 # Command line
 
-Page version 1. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
+Page version 2. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -20,6 +20,7 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
 | `minikv <dir> get K` | the value. Exit code 0, or 1 and nothing if missing | after `put milk 2`, `minikv shop get milk` prints `2` |
 | `minikv <dir> scan` | a line `K<tab>V` for each pair, in order. Exit code 0 | with milk and eggs in the store, `minikv shop scan` prints a line for eggs, then one for milk |
 | `minikv <dir> compact` | `ok <last seq>`. Exit code 0 | after 1,000 writes, `minikv shop compact` prints `ok 1000`, and the log is empty |
+| `minikv <dir> repair` | `ok <seq>`, the last write that is in the store now. A damaged store works again, with every write up to the first one that can't be read. A store that is fine stays as it is. Exit code 0 | ten writes, then the seventh is damaged on the disk: `minikv shop repair` prints `ok 6`, and `get` and `put` work again |
 | `minikv <dir> load` | reads the lines `put K V`, `del K` and `compact`, and prints `ok <seq>` for each, after a sync. Exit code 0 | the lines `put milk 2` and `del milk`, on a new store, print `ok 1` and `ok 2` |
 
 <!-- end of the generated part -->
@@ -35,10 +36,14 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
 * The folder comes first in every command, also when it starts a [node](node.md).
   *Decided in:* [decision 4](../decisions/0004-where-the-word-node-goes.md)
 * A folder that belongs to a node takes no `put`, `del` or `load`: see [the node's constraints](node.md#4-constraints).
+* `repair` also works on a folder that belongs to a node, while the node is stopped. It repairs the store in it and never touches the node's own files, `raft` and `raft.synced`. The writes it gave up come back from there when the node runs again.
 
 ## 5. When things fail
 
 Wrong usage exits with 2, a store error with 3 and a message on stderr.
+
+A damaged store is a store error for every command except `repair`. What `repair` keeps and what it sets aside is in the rules [S10 to S13](store.md#s10) of the store. It may give up writes that were once printed as `ok`: E1 is about a stopped program and a power cut, not about damage.
+If the disk fails, `repair` exits with 3 like the others, and can be run again.
 
 ## 6. Out of scope
 
