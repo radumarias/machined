@@ -15,7 +15,7 @@ The code reaches storage only through `minikv::disk::Disk` (given, in `disk.rs`)
   torn: cut short, or with its tail turned into zeros or garbage.
 * Creating, renaming or removing a file is lost in a crash unless `sync_dir()` ran after it, even if
   the file's content was synced. `rename` replaces the target in one step.
-* Any call can return an I/O error. After a failed `sync` nobody knows what reached the disk.
+* Any call can return an I/O error. After a failed `sync` nobody knows what reached the disk, and a later `sync` of the same file may say `Ok` without repairing it. A later `sync_dir` does repair an earlier failed one.
 
 ## 1. Codec: `minikv::codec`
 
@@ -169,6 +169,6 @@ How nodes talk to each other is the author's choice. All nodes must be given the
 * **N2 Same order.** All nodes apply the same writes in the same order, each exactly once, also after a restart.
 * **N3 Keeps working.** With a majority up, the cluster elects a leader and accepts writes again within 5 seconds.
 * **N4 Bad input.** A wrong line, a broken connection or garbage on the port never stops a node. A wrong line gets `error`.
-* **N5 Limits.** A node has at most 64 connections at once and closes any further one right away. It closes a connection that sends no complete line for 10 seconds, except those of other nodes. The connections of the other nodes always have room. A leader holds at most 1 MiB or 1,024 entries that are not yet committed. Beyond that it answers `retry` at once and adds nothing to its log. A folder that holds a plain store is refused with exit code 3, and nothing in it changes. When another node gives a different list of addresses, the node says so on stderr.
+* **N5 Limits.** A node takes at most 64 incoming connections at once and closes any further one right away. The other nodes always have room, even if that means a few more. A client that sends no complete line for 10 seconds is closed. When few places are left, that time may be much shorter, so that idle clients can't lock others out. A leader holds at most 1 MiB or 1,024 entries that are not yet committed. Beyond that it answers `retry` at once and adds nothing to its log, except for the one empty entry a new leader needs. A folder that holds a plain store is refused with exit code 3, and nothing in it changes. When another node gives a different list of addresses, the node says so on stderr.
 
-**Out of scope for a node:** links with a round trip above 10 ms, and forged messages between nodes. The port must only be reachable by trusted nodes and clients.
+**Out of scope for a node:** a cluster in which old and new versions of the program run together, links with a round trip above 10 ms, and forged messages between nodes. The port must only be reachable by trusted nodes and clients.
