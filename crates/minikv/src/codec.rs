@@ -130,23 +130,27 @@ fn parse_record(mut rest: &[u8]) -> Option<Record> {
     // No `with_capacity(count)`: the count is only a claim until the bytes are there (C2).
     let mut ops = Vec::new();
     for _ in 0..count {
-        let [tag] = take_array(&mut rest)?;
-        let key_len = u16::from_le_bytes(take_array(&mut rest)?);
-        let key = take(&mut rest, key_len as usize)?;
-        if !valid_key(key) {
-            return None;
-        }
-        let key = key.to_vec();
-        ops.push(match tag {
-            PUT => {
-                let value_len = u32::from_le_bytes(take_array(&mut rest)?);
-                Op::Put { key, value: take(&mut rest, value_len as usize)?.to_vec() }
-            }
-            DELETE => Op::Delete { key },
-            _ => return None,
-        });
+        ops.push(take_op(&mut rest)?);
     }
     rest.is_empty().then_some(Record { seq, ops })
+}
+
+fn take_op(rest: &mut &[u8]) -> Option<Op> {
+    let [tag] = take_array(rest)?;
+    let key_len = u16::from_le_bytes(take_array(rest)?);
+    let key = take(rest, key_len as usize)?;
+    if !valid_key(key) {
+        return None;
+    }
+    let key = key.to_vec();
+    match tag {
+        PUT => {
+            let value_len = u32::from_le_bytes(take_array(rest)?);
+            Some(Op::Put { key, value: take(rest, value_len as usize)?.to_vec() })
+        }
+        DELETE => Some(Op::Delete { key }),
+        _ => None,
+    }
 }
 
 fn valid_key(key: &[u8]) -> bool {

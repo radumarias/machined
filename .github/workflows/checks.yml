@@ -24,6 +24,7 @@ jobs:
             ~/.cargo/registry
             target
           key: quick-${{ hashFiles('Cargo.lock') }}
+      - run: pip install -q lizard==1.26.2
       - run: scripts/check.sh quick
   deep:
     if: github.event_name != 'push'
