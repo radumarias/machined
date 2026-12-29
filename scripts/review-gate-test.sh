@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 gate=$PWD/scripts/review-gate.py
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 git init -q "$work/repo"
-git ls-files -z -- crates human scripts timeline tla Cargo.toml .gitignore | tar -c --null -T - | tar -x -C "$work/repo"
+git ls-files -z -- .github crates human scripts timeline tla Cargo.toml .gitignore | tar -c --null -T - | tar -x -C "$work/repo"
 cd "$work/repo"
 git config user.email test@example.com; git config user.name test
 git add -A; git commit -qm base; git branch base
@@ -41,4 +41,8 @@ start; harmless; record medium ""; mkdir -p human/reviews; echo "**Approved** at
 start; harmless; record low "" "" "author (AI)"; expect red "an author who reviewed itself"
 start; mkdir .cargo; echo "[build]" >.cargo/config.toml; commit; record low ""; expect red "another program to run the tests with"
 start; sed -i '1i #![cfg(any())]' crates/minikv/tests/diff.rs; commit; record low ""; expect red "a test file that is switched off"
+start; echo "on: push" >.github/workflows/é.yml; commit; record low ""; expect red "a new workflow with an accent in its name"
+start; echo "# x" >"scripts/new check.sh"; commit; record low ""; expect red "a new script with a space in its name"
+start; harmless; record low ""; echo "// more" >crates/minikv/src/ü.rs; commit; expect red "a new file with an accent after the review"
+start; echo "x" >human/ö.md; commit; record low ""; expect red "a file of the person with an accent in its name"
 exit $bad

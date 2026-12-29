@@ -12,7 +12,7 @@ For people. You need no Rust and no testing knowledge. You need a wish, a few mi
 |---|---|
 | Agents that work in a copy of this project and follow `AGENTS.md` | Used for the changes from [#15](https://github.com/radumarias/machined/pull/15) on. Everything before that is how the method came to be |
 | Claude Code on the command line | It should find `CLAUDE.md` and the skills by itself. Not tried yet |
-| A coordinator in the desktop app that starts other sessions | **Not tested yet.** The text to paste is [below](#text-for-a-coordinator) |
+| One chat that starts other sessions | Used for the builds with the method in [the comparison](../experiments/both-ways/README.md), with a text for each session. The shorter text [below](#text-for-a-coordinator) and the desktop app are **not tested yet** |
 | Codex and others that read `AGENTS.md` | **Not tested yet** |
 
 ## 2. Say what you want
@@ -85,7 +85,7 @@ A good question from an agent needs no code to understand. If it does, say "expl
 
 * **It's not what you meant.** Say so. That is a change of the contract, with a new version, and not a bug.
 * **It's a bug.** Say what you did, what you expected and what happened. The agent first writes a test that fails.
-* **It's out already.** Every new behavior has an on/off switch, called a flag. Switch it off, then look for the cause. [How that looks](RELEASE.md).
+* **It's out already.** New behavior has an on/off switch, called a flag, unless its contract says why not. If there is one, switch it off, then look for the cause. If not, ask the agent for the way back. [How that looks](RELEASE.md).
 * **An agent wants to change a test so that it passes.** That is what the rules are there for. Ask what the rule says, and who is wrong: the test or the code.
 
 ## Text for a coordinator

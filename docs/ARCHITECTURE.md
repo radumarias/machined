@@ -22,7 +22,7 @@ flowchart TB
 |---|---|---|
 | `codec` | Turns records into bytes with a checksum, and back | Any bytes may come in |
 | `store` | Log, recovery and compaction | Power can go at any moment |
-| `group` | Many threads share one disk sync | Every interleaving of threads |
+| `group` | Many threads share one disk sync. Built and tested, but the program doesn't use it yet: each write has a sync of its own | Every interleaving of threads |
 | `raft` | Elections and log replication | Lost, late and repeated messages |
 | `flags` | Which new behavior is on, for one running node | A switch may come at any moment |
 | `backup` | Makes a copy in a working folder next to its place and gives it its name when it is whole | Folders aren't part of `Disk`, so the simulator can't cut the power there |

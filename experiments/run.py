@@ -3,6 +3,9 @@
 
     python3 experiments/run.py [--only b01,b02] [--techniques examples,property] [--fuzz-seconds 30] [--workers 2]
 
+The bugs are planted in the version that they were written for and measured on, commit 8954b17, and not in
+the newest one: some of them don't fit it any more. That commit has to be here, so a shallow clone isn't enough.
+
 Results go to experiments/results.json: for each bug and technique, whether it was caught and
 how long that took. `clean` is the code without a planted bug. Every technique has to pass there,
 or its alarms mean nothing. A technique that runs real processes has to fail twice to count.
@@ -16,6 +19,7 @@ from threading import Lock
 ROOT = Path(__file__).resolve().parent.parent
 BUGS = ROOT / "experiments" / "bugs"
 OUT = ROOT / "experiments" / "results.json"
+MEASURED_ON = "8954b17"
 LOCK = Lock()
 
 T = "cargo test -q -p minikv"
@@ -68,20 +72,15 @@ def first_sign(out):
 
 
 def fresh(work, patch):
-    """A copy of the project in `work`, with the patch. Build output from before stays, to save time."""
+    """The project as it was at MEASURED_ON in `work`, with the patch. Build output from before stays, to save time."""
     work.mkdir(parents=True, exist_ok=True)
     for name in ("crates", "tla", "human", "scripts"):
         shutil.rmtree(work / name, ignore_errors=True)
-    listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    for f in listed.splitlines():
-        if (ROOT / f).is_file() and not f.startswith("experiments/"):
-            (work / f).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(ROOT / f, work / f)
+    files = subprocess.run(["git", "archive", MEASURED_ON], cwd=ROOT, capture_output=True, check=True).stdout
+    # -m: every file counts as new, or cargo could keep what it built with the bug before.
+    subprocess.run(["tar", "-xm", "--exclude=experiments"], cwd=work, input=files, check=True)
     if patch:
         subprocess.run(["patch", "-p1", "-s", "-i", str(patch)], cwd=work, check=True)
-        # A copied file keeps no news of its age, so cargo could miss the change.
-        for f in re.findall(r"^\+\+\+ b/(\S+)", patch.read_text(), re.M):
-            (work / f).touch()
 
 
 def study(work, bug, names, fuzz_seconds, results):

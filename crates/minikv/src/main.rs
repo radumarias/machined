@@ -129,7 +129,12 @@ fn lock(dir: &Path) -> io::Result<File> {
     FsDisk::open(dir)?;
     // `Store::open` may replace the log. Under another running process that would lose writes
     // it goes on to acknowledge (E1). The system frees the lock when a process dies.
-    let lock = File::create(dir.join("lock"))?;
+    let path = dir.join("lock");
+    // Behind a link is somebody else's file. Nothing is written into `lock`, so nothing is emptied either.
+    if path.symlink_metadata().is_ok_and(|found| !found.is_file()) {
+        return Err(io::Error::other("lock is a link or a folder, and not a file of this store"));
+    }
+    let lock = File::options().write(true).create(true).truncate(false).open(path)?;
     lock.try_lock().map_err(|e| match e {
         TryLockError::Error(e) => e,
         TryLockError::WouldBlock => io::Error::new(io::ErrorKind::WouldBlock, "another process is using this store"),

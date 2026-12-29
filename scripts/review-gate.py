@@ -33,6 +33,11 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
+def names(*args):
+    """The files that a diff names. Without -z git puts a name with an accent in quotes, and then no pattern fits it."""
+    return [name for name in git("diff", "--no-renames", "--name-only", "-z", *args).split("\0") if name]
+
+
 def from_base(base, file):
     found = subprocess.run(["git", "show", f"{base}:{file}"], cwd=ROOT, capture_output=True, text=True)
     return found.stdout if found.returncode == 0 else (ROOT / file).read_text()
@@ -47,7 +52,7 @@ def failed_attempts(base):
 def weaker_tests(base):
     paths = ["crates/minikv/tests", "crates/testkit", "human/acceptance", "fuzz/fuzz_targets"]
     lost, name = [], ""
-    for line in git("diff", "--text", "--no-renames", "-U0", f"{base}...HEAD", "--", *paths).splitlines():
+    for line in git("-c", "core.quotePath=false", "diff", "--text", "--no-renames", "-U0", f"{base}...HEAD", "--", *paths).splitlines():
         if line.startswith("--- "):
             name = line[6:]
         elif line.startswith("-") and CHECKING.search(line) or line.startswith("+") and SKIPPING.search(line):
@@ -56,8 +61,8 @@ def weaker_tests(base):
 
 
 def reasons(base, record):
-    changed = git("diff", "--no-renames", "--name-only", f"{base}...HEAD").split()
-    new = git("diff", "--no-renames", "--name-only", "--diff-filter=A", f"{base}...HEAD").split()
+    changed = names(f"{base}...HEAD")
+    new = names("--diff-filter=A", f"{base}...HEAD")
     accepted = any(re.match(r"human/changes/\d{4}-", f) and "\n## Accepted" in (ROOT / f).read_text() for f in new)
     if record.get("person_needed"):
         yield f"the reviewing agent asks for one: {record.get('why_person', '')}"
@@ -92,7 +97,7 @@ def main():
     role = git("log", "-1", "--format=%(trailers:key=Role,valueonly)", "--", str(path)).strip()
     if not role.startswith("reviewer"):
         sys.exit(f"The review was written by the role '{role or 'none'}', and not by a reviewer")
-    later = [f for f in git("diff", "--no-renames", "--name-only", record["commit"], "HEAD").split() if not f.startswith(NOT_PRODUCT)]
+    later = [f for f in names(record["commit"], "HEAD") if not f.startswith(NOT_PRODUCT)]
     if later:
         sys.exit(f"Changed after the review of {record['commit'][:7]}: {', '.join(later[:6])}. It has to be looked at again.")
     print(f"Risk {record['risk']}, criticality {record['criticality']}, reviewed at {record['commit'][:7]}")
