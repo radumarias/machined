@@ -116,6 +116,21 @@ fn s18_a_good_store_and_one_with_a_damaged_compaction() {
     assert_eq!(d.read("snapshot.damaged-1"), snapshot);
 }
 
+/// The repair is done, but nobody hears `ok`. That is an error too, and it says everything in one line.
+// rule: S20 v2
+#[test]
+fn s20_an_ok_that_cant_be_printed_is_an_error_with_the_same_words() {
+    let d = the_brief("full");
+    // Only Linux has this file, on which every write fails.
+    let Ok(full) = std::fs::File::options().write(true).open("/dev/full") else { return };
+    let out = Command::new(env!("CARGO_BIN_EXE_minikv")).arg(&d.0).arg("repair").stdout(full).output().unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!((out.status.code(), err.lines().count()), (Some(3), 1), "{err}");
+    let end = "; files were set aside with the number 1, and at least 4 writes were given up; run repair again\n";
+    assert!(err.starts_with("minikv: I/O error: ") && err.ends_with(end), "{err}");
+    assert_eq!(d.ok(&["repair"]), "ok 6\n");
+}
+
 // rule: S12 v1, S16 v1
 #[test]
 fn s12_a_login_ends_on_time_also_after_a_repair() {

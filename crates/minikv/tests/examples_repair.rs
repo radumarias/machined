@@ -430,27 +430,30 @@ fn s19_a_write_after_a_repair_that_failed_is_durable() {
     assert!(taken >= 8, "only {taken} stores took the write, so this shows little");
 }
 
-/// Whoever sees only the error has to learn that there are new files, and what to do.
+/// Whoever sees only the error has to learn that there are new files, and what to do. Also when the disk is
+/// gone after that and can't be asked any more.
 // rule: S20 v2
 #[test]
 fn s20_an_error_after_files_were_set_aside_says_so() {
     let (mut before, mut after) = (0, 0);
-    for (disk, words) in [(the_brief(), "at least 4 writes were given up"), (damaged_stores().remove(2).0, "can't tell whether writes are missing")] {
+    let stores = [(the_brief(), "at least 4 writes were given up"), (damaged_stores().remove(2).0, "can't tell whether writes are missing")];
+    for ((store, words), power_off) in stores.iter().flat_map(|s| [(s, false), (s, true)]) {
         for calls in 0.. {
-            let disk = disk.fork();
-            disk.error_after(calls);
+            let disk = store.fork();
+            if power_off { disk.power_off_after(calls) } else { disk.error_after(calls) }
             let message = match Store::repair(disk.clone()) {
                 Ok(_) => break,
                 Err(Error::Io(e)) => e.to_string(),
                 Err(e) => panic!("{e:?}"),
             };
-            assert!(message.contains("simulated"), "the cause is gone: {message}");
+            let what = format!("S20: call {calls} failed, power off: {power_off}: {message}");
+            assert!(message.contains("simulated"), "the cause is gone: {what}");
             let says = |words: &str| message.contains(words);
             if disk.file("wal.damaged-1").is_some() {
-                assert!(says("set aside with the number 1") && says(words) && says("run repair again"), "S20: {message}");
+                assert!(says("set aside with the number 1") && says(words) && says("run repair again"), "{what}");
                 after += 1;
             } else {
-                assert!(!says("set aside"), "S20: {message}");
+                assert!(!says("set aside"), "{what}");
                 before += 1;
             }
         }
