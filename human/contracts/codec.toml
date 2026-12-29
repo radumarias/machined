@@ -1,0 +1,85 @@
+# The models and the calls of this part. This is the one place where they are written down.
+# `scripts/contracts.py write` makes the diagram and the tables in the page from it, and a test
+# that does not compile when the code differs. `rust` is for that test; people can skip it.
+part = "codec"
+use = ["minikv::codec::*"]
+
+[[const]]
+name = "MAX_PAYLOAD"
+value = "1,048,576"
+says = "The most bytes one frame can carry: 1 MiB."
+
+[[const]]
+name = "MAX_KEY"
+value = "1,024"
+says = "The most bytes a key can have."
+
+[[type]]
+name = "Record"
+says = "One write: its number and what it changes."
+can = ["std::fmt::Debug", "Clone", "PartialEq", "Eq"]
+field = [
+  { name = "seq", rust = "u64", says = "the number of the write" },
+  { name = "ops", rust = "Vec<Op>", says = "the changes, in order" },
+]
+uses = [{ name = "Op", says = "holds a list of" }]
+
+[[type]]
+name = "Op"
+kind = "enum"
+says = "One change."
+can = ["std::fmt::Debug", "Clone", "PartialEq", "Eq"]
+variant = [
+  { name = "Put", rust = [["key", "Vec<u8>"], ["value", "Vec<u8>"]], says = "This key gets this value." },
+  { name = "Delete", rust = [["key", "Vec<u8>"]], says = "This key goes away." },
+]
+
+[[type]]
+name = "CodecError"
+kind = "enum"
+says = "Why bytes could not be read, or a value could not be turned into bytes."
+can = ["std::fmt::Debug", "Clone", "Copy", "PartialEq", "Eq"]
+variant = [
+  { name = "Incomplete", says = "The bytes stop before the frame ends." },
+  { name = "Corrupt", says = "These bytes are not what was written." },
+  { name = "TooLarge", says = "Something is over a limit, or a key is empty." },
+]
+
+[[call]]
+name = "crc32"
+takes = ["bytes"]
+returns = "their checksum, a number that changes when the bytes do"
+example = "`123456789` gives `CBF43926`, the check value that is published for this checksum"
+rust = "fn(&[u8]) -> u32"
+
+[[call]]
+name = "encode_frame"
+takes = ["a payload"]
+returns = "a frame: the length, the checksum and the payload"
+errors = "TooLarge"
+example = "`hi` gives 10 bytes: 4 for the length, 4 for the checksum, 2 for `hi`"
+rust = "fn(&[u8]) -> Result<Vec<u8>, CodecError>"
+
+[[call]]
+name = "decode_frame"
+takes = ["bytes that start with a frame"]
+returns = "the payload, and how many bytes the frame used"
+errors = "Incomplete, Corrupt"
+example = "the frame of `hi` with other bytes after it gives `hi` and 10"
+rust = "for<'a> fn(&'a [u8]) -> Result<(&'a [u8], usize), CodecError>"
+
+[[call]]
+name = "encode_record"
+takes = ["a record"]
+returns = "its bytes: the payload, without a frame"
+errors = "TooLarge"
+example = "write 7, `[put milk 2]`, gives 24 bytes that start with the number 7"
+rust = "fn(&Record) -> Result<Vec<u8>, CodecError>"
+
+[[call]]
+name = "decode_record"
+takes = ["a payload"]
+returns = "the record it holds"
+errors = "Corrupt"
+example = "the bytes of write 7 give write 7 again. With one byte more at the end: Corrupt"
+rust = "fn(&[u8]) -> Result<Record, CodecError>"

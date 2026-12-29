@@ -1,0 +1,66 @@
+# The models and the calls of this part. This is the one place where they are written down.
+# `scripts/contracts.py write` makes the diagram and the tables in the page from it, and a test
+# that does not compile when the code differs. `rust` is for that test; people can skip it.
+part = "group"
+use = ["minikv::group::{GroupCommit, GroupError, LogSink}", "std::io"]
+
+[[type]]
+name = "GroupCommit"
+says = "Takes data from many threads and makes it durable with few syncs."
+generic = "S: LogSink"
+rust_fields = false
+field = [{ name = "queue", says = "the data that waits for its turn" }]
+uses = [{ name = "LogSink", says = "writes to" }, { name = "GroupError", says = "can answer with" }]
+
+[[type]]
+name = "LogSink"
+kind = "trait"
+says = "The log that the data goes to. The caller brings it."
+
+[[type]]
+name = "GroupError"
+says = "The log failed, now or earlier."
+can = ["std::fmt::Debug", "Clone", "PartialEq", "Eq"]
+rust_fields = false
+field = [{ name = "meaning", says = "the data may or may not be in the log" }]
+
+[[call]]
+on = "LogSink"
+name = "append"
+takes = ["data"]
+returns = "nothing. The data is at the end of the log, but not durable yet"
+errors = "I/O error"
+example = "`append a`, then `append b`: the log holds a, then b"
+rust = "fn(&mut T, &[u8]) -> io::Result<()>"
+
+[[call]]
+on = "LogSink"
+name = "sync"
+returns = "nothing. Everything appended so far is now durable"
+errors = "I/O error"
+example = "`append a`, `sync`, power cut: a is there"
+rust = "fn(&mut T) -> io::Result<()>"
+
+[[call]]
+on = "GroupCommit"
+name = "new"
+takes = ["a log to write to"]
+returns = "a group commit for that log"
+example = "made once, then shared by all threads"
+rust = "fn(S) -> GroupCommit<S>"
+
+[[call]]
+on = "GroupCommit"
+name = "commit"
+takes = ["data"]
+returns = "nothing, once the data is durable"
+errors = "GroupError"
+example = "ten threads commit at the same time: each one waits until its own data is safe, and one or two syncs can be enough for all"
+rust = "fn(&GroupCommit<S>, Vec<u8>) -> Result<(), GroupError>"
+
+[[call]]
+on = "GroupCommit"
+name = "into_sink"
+returns = "the log. The group commit is gone"
+example = "used at the end, to get the log back"
+rust = "fn(GroupCommit<S>) -> S"

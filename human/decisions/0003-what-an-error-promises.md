@@ -4,6 +4,7 @@
 # Decision 3: the rule was unclear
 
 * **Rule:** G4
+* **Source:** [sim-decision-3](../sources/README.md#sim-decision-3)
 * **What failed:** nothing. Every check passed on the first attempt. The author agent asked in its report.
 * **The question:** a thread's data is synced, and then a later batch fails before that thread wakes up. Is it told `Ok` or `GroupError`? G4 said "no waiting `commit` returns `Ok`", so the agent mostly returns an error. But in a small window it can still return `Ok`, which is true and yet against the letter of the rule.
 

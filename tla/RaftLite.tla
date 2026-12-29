@@ -75,6 +75,7 @@ DoVote(n, s0, m) ==
          out |-> {}]
 
 \* Keep what matches; from the first conflict on, take the leader's entries.
+\* rule: R6 v1
 Merge(l, prev, new) ==
     LET same == \A i \in 1..Len(new) : prev + i <= Len(l) => l[prev + i] = new[i]
     IN  IF same /\ prev + Len(new) <= Len(l) /\ ~BlindTruncate THEN l
@@ -94,6 +95,7 @@ DoAppend(n, s0, m) ==
                    ok |-> ok, match |-> IF ok THEN proved ELSE 0]}]
 
 \* The largest index a majority has, if the rule of R5 lets the leader commit it.
+\* rule: R5 v1
 Committable(n, s) ==
     LET has(i) == {n} \cup {p \in Nodes : s.match[p] >= i}
         can == {i \in 1..Len(s.log) : Majority(has(i)) /\ (s.log[i] = s.term \/ CommitOldTerms)}
@@ -115,6 +117,7 @@ DoReceive(n, s, m) ==
 DoPropose(n, s) == LET s2 == [s EXCEPT !.log = Append(@, s.term)]
                    IN  [s2 EXCEPT !.commit = Committable(n, s2)]
 
+\* rule: R4 v1
 DoCrash(s) == [s EXCEPT !.role = "Follower", !.commit = 0, !.votes = {},
                         !.match = NoMatch,
                         !.vote = IF ForgetVote THEN None ELSE @]
@@ -186,12 +189,15 @@ Symmetry == Permutations(Nodes)
 \* >>> Normally a person writes these invariants. They are rules R1 to R3 of
 \* >>> human/contracts/CONTRACTS.md. No person wrote or approved them.
 
+\* rule: R1 v1
 R1_OneLeader == \A a, b \in leaders : a[1] = b[1] => a[2] = b[2]
 
+\* rule: R2 v1
 R2_SamePrefix ==
     \A a, b \in Nodes : \A i \in 1..Min(Len(log[a]), Len(log[b])) :
         log[a][i] = log[b][i] => SubSeq(log[a], 1, i) = SubSeq(log[b], 1, i)
 
+\* rule: R3 v1
 R3_CommittedStays ==
     /\ \A a, b \in chosen : a.i = b.i => a.t = b.t
     /\ \A n \in Nodes : role[n] = "Leader" =>

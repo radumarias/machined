@@ -4,6 +4,7 @@
 # Decision 9: five choices the author agent had to make
 
 * **Rules:** section 0, S4, N5
+* **Source:** [sim-decision-9](../sources/README.md#sim-decision-9)
 * **What failed:** nothing. The author agent listed what the contract still left open.
 
 | Question | Decision |

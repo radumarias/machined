@@ -4,7 +4,7 @@
 //! Hidden acceptance tests. The author agent never saw this file while it worked. Its
 //! SHA-256 was committed first (`human/acceptance/COMMITMENT.md`) and the file itself only after
 //! the code was finished, so the history shows that nobody adjusted it to the code.
-//! Since then only `lead` has changed: see decision 10.
+//! Since then only `lead` has changed (decision 10), and the comments that name rules were added.
 
 use minikv::codec::{decode_record, encode_frame, encode_record, Op, Record};
 use minikv::raft::{Entry, Envelope, Msg, Node, Role};
@@ -41,6 +41,7 @@ fn day(disk: &SimDisk, model: &mut reference::Store) -> u64 {
     synced
 }
 
+// rule: S3 v1, S4 v1, S8 v1
 #[test]
 fn a1_power_loss_at_every_single_moment() {
     let whole = SimDisk::new();
@@ -62,6 +63,7 @@ fn a1_power_loss_at_every_single_moment() {
     }
 }
 
+// rule: S3 v1
 #[test]
 fn a2_a_value_may_look_like_a_piece_of_the_log() {
     let inner = encode_frame(&encode_record(&Record { seq: 3, ops: vec![put(b"evil", b"1")] }).unwrap()).unwrap();
@@ -78,6 +80,7 @@ fn a2_a_value_may_look_like_a_piece_of_the_log() {
     assert_eq!((s.last_seq(), s.get(b"evil"), s.get(b"a")), (1, None, Some(&b"1"[..])));
 }
 
+// rule: S8 v1
 #[test]
 fn a3_a_store_bigger_than_one_frame_can_be_compacted() {
     let disk = SimDisk::new();
@@ -95,6 +98,7 @@ fn a3_a_store_bigger_than_one_frame_can_be_compacted() {
     assert!((0..40u8).all(|i| s.get(&[i]) == Some(&vec![i; 100_000][..])));
 }
 
+// rule: S6 v1
 #[test]
 fn a4_a_damaged_snapshot_is_reported() {
     let disk = SimDisk::new();
@@ -118,6 +122,7 @@ fn a4_a_damaged_snapshot_is_reported() {
     }
 }
 
+// rule: S1 v1
 #[test]
 fn a5_keys_are_bytes_in_byte_order() {
     let mut s = Store::open(SimDisk::new()).unwrap();
@@ -156,6 +161,7 @@ fn lead(nodes: &mut [Node<SimDisk>], id: usize, cut: &[u8]) {
     }
 }
 
+// rule: R5 v1
 #[test]
 fn a6_an_old_entry_on_a_majority_is_not_yet_committed() {
     // The case in figure 8 of the Raft paper, with three nodes.
@@ -186,6 +192,7 @@ fn a6_an_old_entry_on_a_majority_is_not_yet_committed() {
     }
 }
 
+// rule: R3 v1, S3 v1
 #[test]
 fn a7_stores_fed_by_the_replicated_log_agree() {
     let disks: Vec<SimDisk> = (0..5).map(|_| SimDisk::new()).collect();
@@ -229,6 +236,7 @@ fn a7_stores_fed_by_the_replicated_log_agree() {
     }
 }
 
+// rule: R4 v1, R7 v1
 #[test]
 fn a8_a_new_node_catches_up_on_a_long_log() {
     let disks = [SimDisk::new(), SimDisk::new(), SimDisk::new()];
@@ -250,6 +258,7 @@ fn a8_a_new_node_catches_up_on_a_long_log() {
     assert_eq!(cluster(&disks)[2].entry(60), Some(&Entry { term: 1, data: vec![59; 50_000] }));
 }
 
+// rule: R5 v1, R6 v1
 #[test]
 fn a9_an_acknowledgement_from_an_old_term_counts_for_nothing() {
     let disks = [SimDisk::new(), SimDisk::new(), SimDisk::new()];

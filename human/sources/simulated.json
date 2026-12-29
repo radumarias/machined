@@ -1,0 +1,119 @@
+[
+ {
+  "id": "sim-contracts",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit b7d9480",
+  "at": "2026-12-29T03:25:11Z",
+  "quote": "",
+  "about": "The first contracts, written by the AI that played the person. There was no conversation behind them."
+ },
+ {
+  "id": "sim-node",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 07a13bb",
+  "at": "2026-12-29T03:45:19Z",
+  "quote": "",
+  "about": "The contract of a node, written the same way."
+ },
+ {
+  "id": "sim-review-rules",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 85d14d8",
+  "at": "2026-12-29T03:43:28Z",
+  "quote": "",
+  "about": "When a person has to look, and the promise of the hidden tests."
+ },
+ {
+  "id": "sim-decision-1",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 1bebc2a",
+  "at": "2026-12-29T04:12:32Z",
+  "quote": "",
+  "about": "Decision 1: the test was wrong, not the code"
+ },
+ {
+  "id": "sim-decision-2",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 52e8f5b",
+  "at": "2026-12-29T04:12:55Z",
+  "quote": "",
+  "about": "Decision 2: the simulator was wrong, not the code"
+ },
+ {
+  "id": "sim-decision-3",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 63309e2",
+  "at": "2026-12-29T04:13:53Z",
+  "quote": "",
+  "about": "Decision 3: the rule was unclear"
+ },
+ {
+  "id": "sim-decision-4",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit ac57b57",
+  "at": "2026-12-29T04:32:25Z",
+  "quote": "",
+  "about": "Decision 4: the contract contradicted itself"
+ },
+ {
+  "id": "sim-decision-5",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 2367d25",
+  "at": "2026-12-29T04:31:24Z",
+  "quote": "",
+  "about": "Decision 5: the code is wrong, and the tests were blind"
+ },
+ {
+  "id": "sim-decision-6",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit fcc1d09",
+  "at": "2026-12-29T04:31:50Z",
+  "quote": "",
+  "about": "Decision 6: the rule promised too much"
+ },
+ {
+  "id": "sim-decision-7",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 37074d7",
+  "at": "2026-12-29T05:07:34Z",
+  "quote": "",
+  "about": "Decision 7: the same mistake, in the store"
+ },
+ {
+  "id": "sim-decision-8",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 37074d7",
+  "at": "2026-12-29T05:07:34Z",
+  "quote": "",
+  "about": "Decision 8: a node needs limits, and the contract has to name them"
+ },
+ {
+  "id": "sim-decision-9",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 129e4b3",
+  "at": "2026-12-29T05:28:37Z",
+  "quote": "",
+  "about": "Decision 9: five choices the author agent had to make"
+ },
+ {
+  "id": "sim-decision-10",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "commit 22379ba",
+  "at": "2026-12-29T05:40:50Z",
+  "quote": "",
+  "about": "Decision 10: a hidden test was wrong"
+ }
+]

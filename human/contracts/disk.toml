@@ -1,0 +1,89 @@
+# The models and the calls of this part. This is the one place where they are written down.
+# `scripts/contracts.py write` makes the diagram and the tables in the page from it, and a test
+# that does not compile when the code differs. `rust` is for that test; people can skip it.
+part = "disk"
+use = ["minikv::disk::FsDisk", "std::io", "std::path::PathBuf"]
+
+[[type]]
+name = "Disk"
+kind = "trait"
+says = "A folder of files, the only door to storage. In tests a simulated disk stands behind it, which can lose power."
+
+[[type]]
+name = "FsDisk"
+says = "The disk for real files."
+can = ["Disk"]
+rust_fields = false
+field = [{ name = "folder", says = "the folder that its files are in" }]
+uses = [{ name = "Disk", says = "is a" }]
+
+[[call]]
+on = "Disk"
+name = "read"
+takes = ["a file name"]
+returns = "the whole file, or nothing if there is no such file"
+errors = "I/O error"
+example = "after `append log one`, `read log` gives `one`"
+rust = "fn(&T, &str) -> io::Result<Option<Vec<u8>>>"
+
+[[call]]
+on = "Disk"
+name = "append"
+takes = ["a file name", "bytes"]
+returns = "nothing. The bytes are at the end of the file, which is created if needed. A crash can still take them"
+errors = "I/O error"
+example = "`append log one`, then `append log two`: the file holds `onetwo`"
+rust = "fn(&mut T, &str, &[u8]) -> io::Result<()>"
+
+[[call]]
+on = "Disk"
+name = "truncate"
+takes = ["a file name", "a length"]
+returns = "nothing. The file is cut to that length. A crash can still undo it"
+errors = "I/O error"
+example = "a file holds `onetwo`. `truncate log 3` leaves `one`"
+rust = "fn(&mut T, &str, u64) -> io::Result<()>"
+
+[[call]]
+on = "Disk"
+name = "sync"
+takes = ["a file name"]
+returns = "nothing. The file's content is now durable"
+errors = "I/O error"
+example = "`append log one`, `sync log`, `sync_dir`, power cut: `one` is there"
+rust = "fn(&mut T, &str) -> io::Result<()>"
+
+[[call]]
+on = "Disk"
+name = "rename"
+takes = ["the old name", "the new name"]
+returns = "nothing. The file has the new name, and a file that had it before is gone. A crash can still undo it"
+errors = "I/O error"
+example = "`rename log.tmp log`: `log` is now what `log.tmp` was"
+rust = "fn(&mut T, &str, &str) -> io::Result<()>"
+
+[[call]]
+on = "Disk"
+name = "remove"
+takes = ["a file name"]
+returns = "nothing. The file is gone, also when there was none. A crash can still bring it back"
+errors = "I/O error"
+example = "`remove log.tmp`, then `read log.tmp` gives nothing"
+rust = "fn(&mut T, &str) -> io::Result<()>"
+
+[[call]]
+on = "Disk"
+name = "sync_dir"
+returns = "nothing. New files, renames and removals are now durable"
+errors = "I/O error"
+example = "`rename log.tmp log`, `sync_dir`, power cut: the new `log` is there"
+rust = "fn(&mut T) -> io::Result<()>"
+
+[[call]]
+on = "FsDisk"
+name = "open"
+takes = ["a folder"]
+returns = "a disk that keeps its files in that folder, which is created if needed"
+errors = "I/O error"
+example = "`open shop` makes the folder `shop` if it isn't there"
+rust = "fn(PathBuf) -> io::Result<FsDisk>"

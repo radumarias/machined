@@ -4,6 +4,7 @@
 # Decision 8: a node needs limits, and the contract has to name them
 
 * **Rules:** N3, N4
+* **Source:** [sim-decision-8](../sources/README.md#sim-decision-8)
 * **What failed:** three tests of the attacking agent, and four findings of the reviewing agent.
 
 The contract said "keeps working" without saying under what load, on what network or among whom. The code can't be right
