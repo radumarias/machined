@@ -243,6 +243,10 @@ impl Cluster {
             let id = (round % self.members.len()) as u8;
             self.campaign(id)?;
             self.deliver_all()?;
+            // A node that still leads an old term ignores `campaign`. Its next heartbeat
+            // tells it that the others moved on (decision 2).
+            self.heartbeat(id)?;
+            self.deliver_all()?;
             if self.node(id).unwrap().role() != Role::Leader {
                 continue;
             }
