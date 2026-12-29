@@ -3,7 +3,7 @@
 
 # Command line
 
-Page version 2. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
+Page version 3. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -16,13 +16,14 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
 | Say this | Answer | For example |
 |---|---|---|
 | `minikv <dir> put K V` | `ok <seq>`, after a sync. Exit code 0 | `minikv shop put milk 2` as the first write prints `ok 1` |
+| `minikv <dir> put K V ttl SECONDS` | the same as for `put`. The key ends that many seconds after it was written. `SECONDS` is a whole number from 1 to 1000000000, in digits. Zeros in front don't matter | after `minikv shop put session anna ttl 1800`, `minikv shop get session` prints `anna` for half an hour, and then nothing |
 | `minikv <dir> del K` | `ok <seq>`, after a sync. Exit code 0 | `minikv shop del milk` as the second write prints `ok 2` |
-| `minikv <dir> get K` | the value. Exit code 0, or 1 and nothing if missing | after `put milk 2`, `minikv shop get milk` prints `2` |
-| `minikv <dir> scan` | a line `K<tab>V` for each pair, in order. Exit code 0 | with milk and eggs in the store, `minikv shop scan` prints a line for eggs, then one for milk |
+| `minikv <dir> get K` | the value. Exit code 0, or 1 and nothing if missing or ended | after `put milk 2`, `minikv shop get milk` prints `2` |
+| `minikv <dir> scan` | a line `K<tab>V` for each pair that hasn't ended, in order. Exit code 0 | with milk and eggs in the store, `minikv shop scan` prints a line for eggs, then one for milk |
 | `minikv <dir> count` | how many keys there are, and nothing else. Exit code 0, also for `0` | with milk, milkshake and eggs in the store, `minikv shop count` prints `3` |
 | `minikv <dir> count PREFIX` | how many keys start with PREFIX, and nothing else. Exit code 0, also for `0` | with the same three, `minikv shop count milk` prints `2`: milk itself and milkshake |
 | `minikv <dir> compact` | `ok <last seq>`. Exit code 0 | after 1,000 writes, `minikv shop compact` prints `ok 1000`, and the log is empty |
-| `minikv <dir> load` | reads the lines `put K V`, `del K` and `compact`, and prints `ok <seq>` for each, after a sync. Exit code 0 | the lines `put milk 2` and `del milk`, on a new store, print `ok 1` and `ok 2` |
+| `minikv <dir> load` | reads the lines `put K V`, `put K V ttl SECONDS`, `del K` and `compact`, and prints `ok <seq>` for each, after a sync. Exit code 0 | the lines `put milk 2` and `del milk`, on a new store, print `ok 1` and `ok 2` |
 
 <!-- end of the generated part -->
 
@@ -34,6 +35,8 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
   *Depends on:* [S1 v1](store.md#s1)
 * <a id="e3"></a>**E3 v1 Counting changes no answer.** On a store that exists, every command after a `count` answers as it would have without it. So no key or value changes, and the next write gets the number it would have got. A folder that belongs to a node can be counted while the node doesn't run, and the node starts again afterwards. Opening the store may tidy up its files after a crash, as every command does. A folder that can't be written to can't be counted, and gives exit code 3.
   *Depends on:* [S2 v1](store.md#s2), [N2 v1](node.md#n2)
+* <a id="e5"></a>**E5 v2 Which lines have a time.** Only a line with a value, one space, `ttl`, one space and the seconds has a time. With `TTL`, with two spaces before the seconds or with a space after them, the whole text is the value, and the key stays. If a value, `ttl` and one space stand there and nothing follows, the seconds are missing, and [E6](#e6) applies. An empty value is a value too: `put session`, two spaces, `ttl 1800` stores an empty value for 1800 seconds, like the command `put session "" ttl 1800`. But `put a ttl 5` with one space stores `ttl 5`, and `put a see ttl` stores `see ttl`. As a command, only the five words `put K V ttl SECONDS` give a time, so a value in quotes, like `"see ttl 5"`, is kept as it is.
+  *Depends on:* [S10 v1](store.md#s10)
 
 ## 4. Constraints
 
@@ -53,7 +56,9 @@ Wrong usage exits with 2, a store error with 3 and a message on stderr.
 
 * <a id="e4"></a>**E4 v1 No number instead of a wrong one.** When `count` can't count, it prints nothing on stdout, says why on stderr, and exits with 2 for wrong usage and with 3 for anything else: a damaged store, a disk that fails, or a folder that another process is using, such as a running node. For damage in one place, there is an error and never a wrong number.
   *Depends on:* [S6 v1](store.md#s6)
+* <a id="e6"></a>**E6 v1 A time that isn't understood.** If the word for `SECONDS` is anything but a whole number from 1 to 1000000000 in digits, `put` exits with 2, prints nothing on stdout and changes nothing. In `load`, such a line stops the program the same way. The lines before it stay done. Zeros in front don't matter: `0060` is 60 seconds. `0` and `000` are wrong.
+  *Depends on:* [S14 v1](store.md#s14)
 
 ## 6. Out of scope
 
-Options and settings. Counting the values, their size, or the keys between two others. A line `count` for a running [node](node.md): it gets `error`, like any other wrong line. Clients on other machines talk to a [node](node.md).
+Options and settings, and showing which keys have a time. What `scan` prints can't be loaded as it is, and it doesn't show times. If you turn it into `put` lines, the keys never end. A value that ends in `ttl` and one more word is then read as a time, or stops `load`. Store such a value with the command `put` and quotes. Counting the values, their size, or the keys between two others. A line `count` for a running [node](node.md): it gets `error`, like any other wrong line. Clients on other machines talk to a [node](node.md).

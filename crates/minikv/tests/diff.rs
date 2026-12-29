@@ -2,14 +2,14 @@
 //! Rule S1 for the store, C1 to C5 for the bytes on disk. No crashes and no faults here.
 use minikv::codec::{self, Op, Record};
 use minikv::store::{Error, Store};
-use testkit::{store_sim::random_op, to_ref, Rng, SimDisk};
+use testkit::{store_sim::{random_op, random_op_at}, to_ref, Rng, SimClock, SimDisk};
 
 // rule: C1 v1
 #[test]
 fn the_same_bytes() {
     for seed in 0..3000 {
         let mut rng = Rng::new(seed);
-        let ops: Vec<Op> = (0..rng.below(5)).map(|_| random_op(&mut rng)).collect();
+        let ops: Vec<Op> = (0..rng.below(5)).map(|_| random_op_at(&mut rng, 1_000_000)).collect();
         let theirs: Vec<_> = ops.iter().map(to_ref).collect();
         let len = rng.below(200);
         let data = rng.bytes(len);
@@ -57,6 +57,46 @@ fn the_same_answers() {
             }
             assert_eq!(mine.last_seq(), theirs.last_seq(), "{at}");
             let key = vec![b'a' + rng.below(6) as u8; 1 + rng.below(3)];
+            let to = vec![b'a' + rng.below(7) as u8; rng.below(3)];
+            let to = rng.percent(70).then_some(&to[..]);
+            assert_eq!(mine.get(&key).map(<[u8]>::to_vec), theirs.get(&key), "get {key:?}, {at}");
+            assert_eq!(mine.scan(&key, to), theirs.scan(&key, to), "scan {key:?}..{to:?}, {at}");
+        }
+    }
+}
+
+// rule: S1 v1, S2 v1, S8 v1, S10 v1, S11 v1, S12 v1
+#[test]
+fn the_same_answers_while_time_passes() {
+    for seed in 0..400 {
+        let mut rng = Rng::new(seed);
+        let (disk, clock) = (SimDisk::new(), SimClock::at(1_800_000_000_000));
+        let open = || Store::open_with_clock(disk.clone(), clock.for_store()).unwrap();
+        let (mut mine, mut theirs) = (open(), reference::Store::at(clock.now()));
+        for step in 0..60 {
+            let at = format!("seed {seed}, step {step}");
+            let key = vec![b'a' + rng.below(6) as u8; 1 + rng.below(3)];
+            match rng.below(20) {
+                0 => mine.compact().unwrap(),
+                1 => {
+                    drop(mine);
+                    mine = open();
+                }
+                2..=7 => {
+                    clock.wait(rng.below(1500) as u64);
+                    theirs.now = clock.now();
+                }
+                8..=10 => {
+                    let seconds = 1 + rng.below(4) as u64;
+                    let same = reference::Op::PutUntil(key.clone(), vec![step], clock.now() + 1000 * seconds);
+                    assert_eq!(mine.put_ttl(&key, &[step], seconds).ok(), theirs.write(vec![same]), "{at}");
+                }
+                _ => {
+                    let ops: Vec<Op> = (0..1 + rng.below(3)).map(|_| random_op_at(&mut rng, clock.now())).collect();
+                    assert_eq!(mine.write(ops.clone()).ok(), theirs.write(ops.iter().map(to_ref).collect()), "{at}");
+                }
+            }
+            assert_eq!(mine.last_seq(), theirs.last_seq(), "{at}");
             let to = vec![b'a' + rng.below(7) as u8; rng.below(3)];
             let to = rng.percent(70).then_some(&to[..]);
             assert_eq!(mine.get(&key).map(<[u8]>::to_vec), theirs.get(&key), "get {key:?}, {at}");

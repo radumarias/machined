@@ -55,3 +55,5 @@ Word for word, as speech recognition wrote it down, with its mistakes. The tool 
 * <a id="sim-always-risky"></a>**sim-always-risky**, 2026-12-29 06:25 UTC, this repository, human/always-risky.json: The files whose changes can never be rated low, and the two new lines in the review rules.
 * <a id="sim-change-7"></a>**sim-change-7**, 2026-12-29 07:05 UTC, this repository, human/changes/0007-flags.md: The brief, the corrections and the acceptance of flags.
 * <a id="sim-change-20"></a>**sim-change-20**, 2026-12-29 10:13 UTC, this repository, human/changes/0020-count.md: The corrections and the acceptance of counting, by the AI that plays the person.
+* <a id="sim-change-21"></a>**sim-change-21**, 2026-12-29 10:12 UTC, this repository, human/changes/0021-expiry.md: The brief, the answers, the corrections and the acceptance of keys that end by themselves.
+* <a id="sim-change-21-later"></a>**sim-change-21-later**, 2026-12-29 10:57 UTC, this repository, human/changes/0021-expiry.md: The correction of E5, after the code was written.

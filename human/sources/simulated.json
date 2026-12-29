@@ -142,5 +142,23 @@
   "at": "2026-12-29T10:13:00Z",
   "quote": "",
   "about": "The corrections and the acceptance of counting, by the AI that plays the person."
+ },
+ {
+  "id": "sim-change-21",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0021-expiry.md",
+  "at": "2026-12-29T10:12:00Z",
+  "quote": "",
+  "about": "The brief, the answers, the corrections and the acceptance of keys that end by themselves."
+ },
+ {
+  "id": "sim-change-21-later",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0021-expiry.md",
+  "at": "2026-12-29T10:57:00Z",
+  "quote": "",
+  "about": "The correction of E5, after the code was written."
  }
 ]

@@ -1,9 +1,9 @@
-//! S1 to S5, S8: the fuzzer picks the calls and the moments of the crashes.
+//! S1 to S5, S8, S10 to S12: the fuzzer picks the calls, the moments of the crashes and how time passes.
 #![no_main]
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
 use minikv::{codec::Op, store::{Error, Store}};
-use testkit::{store_sim::check_recovered, to_ref, Rng, SimDisk};
+use testkit::{store_sim::check_recovered, to_ref, Rng, SimClock, SimDisk};
 
 #[derive(Arbitrary, Debug)]
 enum Call {
@@ -15,16 +15,25 @@ enum Call {
     Reopen,
     PowerOffAfter(u8),
     Crash(u64),
+    PutUntil(u8, Vec<u8>, i16),
+    Wait(u16),
 }
 
-// rule: S1 v1, S2 v1, S3 v1, S4 v1, S5 v1, S8 v1
+// rule: S1 v1, S2 v1, S3 v1, S4 v1, S5 v1, S8 v1, S10 v1, S11 v1, S12 v1
 fuzz_target!(|calls: Vec<Call>| {
     let disk = SimDisk::new();
-    let mut store = Store::open(disk.clone()).unwrap();
-    let mut model = reference::Store::new();
+    let clock = SimClock::at(1_000_000);
+    let open = || Store::open_with_clock(disk.clone(), clock.for_store()).unwrap();
+    let mut store = open();
+    let mut model = reference::Store::at(clock.now());
     let (mut synced, mut down) = (0, false);
     for call in calls {
         let result = match call {
+            Call::Wait(millis) => {
+                clock.wait(millis.into());
+                model.now = clock.now();
+                continue;
+            }
             Call::PowerOffAfter(n) if !down => {
                 disk.power_off_after(n as u64 % 8);
                 continue;
@@ -32,7 +41,7 @@ fuzz_target!(|calls: Vec<Call>| {
             Call::Crash(seed) => {
                 drop(store);
                 disk.crash(&mut Rng::new(seed));
-                store = Store::open(disk.clone()).unwrap();
+                store = open();
                 check_recovered(&store, &mut model, synced).unwrap();
                 down = false;
                 continue;
@@ -41,16 +50,17 @@ fuzz_target!(|calls: Vec<Call>| {
             Call::Reopen => {
                 disk.clear_fault();
                 drop(store);
-                store = Store::open(disk.clone()).unwrap();
+                store = open();
                 let all = model.last_seq();
                 check_recovered(&store, &mut model, all).unwrap();
                 continue;
             }
             Call::Sync => store.sync().map(|_| synced = model.last_seq()),
             Call::Compact => store.compact().map(|_| synced = model.last_seq()),
-            Call::Put(..) | Call::Delete(_) | Call::Batch(_) => {
+            Call::Put(..) | Call::PutUntil(..) | Call::Delete(_) | Call::Batch(_) => {
                 let ops: Vec<Op> = match call {
                     Call::Put(k, value) => vec![Op::Put { key: vec![k], value }],
+                    Call::PutUntil(k, value, wait) => vec![Op::PutUntil { key: vec![k], value, ends: clock.now().saturating_add_signed(wait.into()) }],
                     Call::Delete(k) => vec![Op::Delete { key: vec![k] }],
                     Call::Batch(list) => list
                         .into_iter()
