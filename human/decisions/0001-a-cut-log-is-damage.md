@@ -17,8 +17,8 @@ Nobody noticed while writing them, because each looked fine alone.
 | Loosen S6 for the end of the log | Many real stores do this. It is cheaper by one disk sync per durable write, but a damaged last write would vanish without a word |
 | Let a short log open | Turns the test green by losing acknowledged data |
 
-**The price:** the store needs a second small file and a second sync for each durable write. That
-is a real cost, and it was chosen here with open eyes. If the benchmark phase shows it hurts, this is
+**The price:** the store needs a second small file and a second sync for each durable write. The first
+write after each `open` needs four, as the reviewing agent measured. That is a real cost, and it was chosen here with open eyes. If the benchmark phase shows it hurts, this is
 the decision to come back to.
 
 **Kind of mistake:** the test, written by an AI from the contract. The code was right.
