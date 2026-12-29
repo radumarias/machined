@@ -28,6 +28,16 @@ answer = "a line `K<tab>V` for each pair that hasn't ended, in order. Exit code 
 example = "with milk and eggs in the store, `minikv shop scan` prints a line for eggs, then one for milk"
 
 [[command]]
+say = "minikv <dir> count"
+answer = "how many keys there are, and nothing else. Exit code 0, also for `0`"
+example = "with milk, milkshake and eggs in the store, `minikv shop count` prints `3`"
+
+[[command]]
+say = "minikv <dir> count PREFIX"
+answer = "how many keys start with PREFIX, and nothing else. Exit code 0, also for `0`"
+example = "with the same three, `minikv shop count milk` prints `2`: milk itself and milkshake"
+
+[[command]]
 say = "minikv <dir> compact"
 answer = "`ok <last seq>`. Exit code 0"
 example = "after 1,000 writes, `minikv shop compact` prints `ok 1000`, and the log is empty"

@@ -721,3 +721,25 @@ fn n6_a_node_refuses_a_line_with_a_time() {
         }
     }
 }
+
+// rule: E3 v1, E4 v1
+#[test]
+fn e3_the_folder_of_a_node_can_be_counted_while_the_node_is_down() {
+    let mut c = Cluster::start("count");
+    c.write("put milk 2", FIRST);
+    let (_, last) = c.write("put eggs 12", AGAIN);
+    c.settled(last);
+    let count = |c: &Cluster| Command::new(env!("CARGO_BIN_EXE_minikv")).arg(c.dir.join("1")).arg("count").output().unwrap();
+    let refused = count(&c);
+    assert_eq!((refused.status.code(), refused.stdout.len()), (Some(3), 0), "E4: the node is running");
+    assert!(!refused.stderr.is_empty());
+    c.kill(1);
+    let out = count(&c);
+    assert_eq!((out.status.code(), &out.stdout[..]), (Some(0), &b"2\n"[..]), "{out:?}");
+    c.up(1);
+    let (_, last) = c.write("put bread 1", AGAIN);
+    c.settled(last);
+    for (key, value) in [("milk", 2), ("eggs", 12), ("bread", 1)] {
+        assert_eq!(c.ask(1, &format!("get {key}")), Some(format!("value {value}")), "E3: node 1, {key}");
+    }
+}
