@@ -1021,11 +1021,22 @@ fn e6_c7_a_wrong_time_stops_load() {
     d.load("put s 1\nput s 2\nput s 3\nput s 4\n");
     assert_eq!(d.load("put d 1\nput note see ttl below\nput e 1\n"), (2, "ok 5\n".into()));
     assert_eq!(d.ok(&["scan"]), "d\t1\ns\t4\n");
-    // Two spaces at the end would be a time without digits, but that line ends in a space, so it has none.
-    for seconds in WRONG.iter().filter(|s| !s.is_empty()) {
+    for seconds in WRONG {
         assert_eq!(d.load(&format!("put note 1 ttl {seconds}\nput e 1\n")), (2, String::new()), "ttl {seconds:?}");
     }
     assert_eq!(d.ok(&["put", "f", "1"]), "ok 6\n");
+}
+
+// rule: E6 v1, E5 v1
+#[test]
+fn e6_a_line_without_the_seconds_stops_load() {
+    // Decided by the person after the first version of this file: a space at the end, and no seconds after it.
+    let d = Dir::new("cut-off");
+    assert_eq!(d.load("put a 1\nput x 1 ttl \nput b 1\n"), (2, "ok 1\n".into()));
+    assert_eq!(d.ok(&["scan"]), "a\t1\n");
+    // Without that space there is no time in the line, and nothing to be wrong.
+    assert_eq!(d.load("put x 1 ttl\n"), (0, "ok 2\n".into()));
+    assert_eq!(d.ok(&["get", "x"]), "1 ttl\n");
 }
 
 // --- N6: a node refuses times -----------------------------------------------------------------
@@ -1108,7 +1119,7 @@ fn n6_c9_a_node_refuses_times() {
 #[test]
 fn n6_c9_all_other_lines_work_as_before() {
     let n = Lonely::start("others", 0);
-    let values = ["see ttl below", "ttl 5", "see ttl", "anna TTL 1800", "anna ttl  1800", "anna ttl 1800 ", "anna ttl +5", "anna ttl 1.5", "anna ttl -5", "5"];
+    let values = ["see ttl below", "ttl 5", "see ttl", "anna TTL 1800", "anna ttl  1800", "anna ttl 1800 ", "anna ttl ", "anna ttl +5", "anna ttl 1.5", "anna ttl -5", "5"];
     for value in values {
         n.write(&format!("put note {value}"));
         n.until("the value", "get note", |a| a == format!("value {value}"));
