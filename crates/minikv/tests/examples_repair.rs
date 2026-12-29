@@ -431,7 +431,7 @@ fn s19_a_write_after_a_repair_that_failed_is_durable() {
 }
 
 /// Whoever sees only the error has to learn that there are new files, and what to do. Also when the disk is
-/// gone after that and can't be asked any more.
+/// gone after that and can't be asked any more. While some copies are missing, it would say too much.
 // rule: S20 v2
 #[test]
 fn s20_an_error_after_files_were_set_aside_says_so() {
@@ -449,7 +449,7 @@ fn s20_an_error_after_files_were_set_aside_says_so() {
             let what = format!("S20: call {calls} failed, power off: {power_off}: {message}");
             assert!(message.contains("simulated"), "the cause is gone: {what}");
             let says = |words: &str| message.contains(words);
-            if disk.file("wal.damaged-1").is_some() {
+            if store.file_names().iter().all(|name| disk.file(&format!("{name}.damaged-1")).is_some()) {
                 assert!(says("set aside with the number 1") && says(words) && says("run repair again"), "{what}");
                 after += 1;
             } else {

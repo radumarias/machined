@@ -116,6 +116,19 @@ fn s18_a_good_store_and_one_with_a_damaged_compaction() {
     assert_eq!(d.read("snapshot.damaged-1"), snapshot);
 }
 
+// rule: S17 v1, S20 v2
+#[test]
+fn s17_a_file_that_cant_be_read_stops_repair_before_it_copies_anything() {
+    let d = the_brief("unreadable");
+    // Reading a folder as a file fails, for every user.
+    std::fs::create_dir(d.0.join("store.tmp")).unwrap();
+    let names = || std::fs::read_dir(&d.0).unwrap().count();
+    let before = names();
+    let (code, out, err) = d.run(&["repair"]);
+    assert_eq!((code, out.as_str(), names()), (3, "", before), "{err}");
+    assert!(!err.contains("set aside"), "{err}");
+}
+
 /// The repair is done, but nobody hears `ok`. That is an error too, and it says everything in one line.
 // rule: S20 v2
 #[test]
