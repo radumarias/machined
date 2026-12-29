@@ -72,7 +72,7 @@ fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
 }
 
 /// A node writes `raft` before its store, so a store without one is not a node's.
-// rule: N5 v1
+// rule: N5 v2
 fn refuse_plain_store(dir: &Path) -> io::Result<()> {
     let has = |name: &&str| dir.join(name).exists();
     if !has(&"raft") && ["wal", "wal.synced", "snapshot"].iter().any(has) {
