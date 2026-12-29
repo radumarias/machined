@@ -1,0 +1,61 @@
+# How work is done here
+
+This file is for every coding agent. It is the whole method in short; each step has a skill in `skills/` with the details.
+Use the skill when its step comes up, also when nobody names it. "Build this contract" or "I want keys to expire" is enough.
+
+**One rule carries the rest: whoever writes the code never decides what is correct.**
+
+| Step | Who | Skill |
+|---|---|---|
+| 1. A short brief: what is wanted, and a few examples | A person | `write-contract` |
+| 2. The full contract, with a list of guesses | An agent proposes | `write-contract` |
+| 3. Does it clash with anything we already have? | Another agent | `check-contract` |
+| 4. Correct and accept | **A person** | `write-contract` |
+| 5. Hidden tests from the examples | An agent in a session of its own | `write-hidden-tests` |
+| 6. Tests first, then code, until every check passes | The coding agent | `build-change` |
+| 7. Rate the risk and review | An agent that didn't write it | `review-change` |
+| 8. Merge if it is low, else ask | The agent, or **a person** | `review-change` |
+
+## When to come back to the person
+
+After step 4 you work alone, to the end, merge included. You come back only when
+
+* the reviewer's rating or `human/always-risky.json` asks for a person;
+* three attempts failed;
+* the contract would have to change, or a test would have to get weaker;
+* the brief and the contract disagree.
+
+Collect the questions and ask them in one short list. Go on with everything that doesn't depend on the answers. "It would be good to know" is no reason to stop: choose, and write the
+choice into `docs/CHOICES.md` with its reason.
+
+## What a person says counts, however it is said
+
+A person can write a brief, a contract or a decision, or just say it to you, here or in a chat that coordinates other sessions. You write the files. It counts as accepted only after you read back a short
+version with your guesses in it and they clearly said yes. A later "actually, make it 30 seconds" is a change of the contract: new version, new yes. Quote their key words apart from yours, and record
+where they said it (`human/sources/`). If you can't write to the repository, hand the text to a session that can.
+
+## Fixed rules
+
+* `human/` belongs to people. Only a commit with the trailer `Role: human` may touch it, and only with words a person accepted. In this sample an AI played the person, and every such text says so.
+* Never open hidden tests, their branch (`hidden/...`) or their run's output beyond the names of the rules that failed.
+* Never weaken, skip or delete a test to make a check pass. If a test is wrong, stop and say why.
+* Every commit has a trailer: `Role: author (AI)`, `tester (AI)`, `reviewer (AI)`, `attacker (AI)`, `scaffolding (AI)` or `human`.
+* Every function that carries out a rule, and every test, says so: `// rule: S4 v1`.
+* New behavior is off by default, behind a flag (`human/contracts/flags.md`), unless its contract says why not.
+
+## The checks
+
+| Command | What it runs |
+|---|---|
+| `scripts/check.sh quick` | complexity, rules and links, build, lint, all tests. About a minute |
+| `scripts/compare.sh` | this version against the one on `main`: answers, files, cost |
+| `scripts/check.sh deep` | long simulations, thread interleavings, Miri, fuzzing, the TLA+ trace. About five minutes |
+| `scripts/attempt.sh <part>` | the checks of one part, and counts the attempt |
+| `scripts/review-gate.py` | whether the right people looked |
+
+CI runs the same scripts. Nothing here depends on one tool's settings or hooks.
+
+## What the contracts cover
+
+[human/contracts/CONTRACTS.md](human/contracts/CONTRACTS.md) lists the parts. [docs/RULES.md](docs/RULES.md) leads from each rule to its code and tests. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+shows how the parts fit together.
