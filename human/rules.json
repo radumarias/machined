@@ -75,6 +75,52 @@
    "source": "sim-change-21"
   }
  },
+ "E7": {
+  "v1": {
+   "hash": "a3115b89e14b1336",
+   "source": "sim-change-47"
+  }
+ },
+ "E8": {
+  "v1": {
+   "hash": "b376266d9504b346",
+   "source": "sim-change-47"
+  }
+ },
+ "E9": {
+  "v1": {
+   "hash": "a888d87b21aa1391",
+   "source": "sim-change-47"
+  }
+ },
+ "E10": {
+  "v1": {
+   "hash": "416e0661761db9df",
+   "source": "sim-change-47"
+  }
+ },
+ "E11": {
+  "v1": {
+   "hash": "cb93bd3e3d758414",
+   "source": "sim-change-47"
+  },
+  "v2": {
+   "hash": "6bc95eb09d12dbe2",
+   "source": "sim-change-47-attack"
+  }
+ },
+ "E12": {
+  "v1": {
+   "hash": "6973f997df48ef95",
+   "source": "sim-change-47"
+  }
+ },
+ "E13": {
+  "v1": {
+   "hash": "693fd676f6566478",
+   "source": "sim-change-47-attack"
+  }
+ },
  "F1": {
   "v1": {
    "hash": "e7780d92b0741da3",
@@ -295,6 +341,10 @@
   "v1": {
    "hash": "9c36c0869835990b",
    "source": "sim-contracts"
+  },
+  "v2": {
+   "hash": "e1f80700dc1a7482",
+   "source": "sim-change-47"
   }
  },
  "S8": {
@@ -413,6 +463,40 @@
    "source": "sim-change-22-later"
   }
  },
+ "S22": {
+  "v1": {
+   "hash": "27b12e705bd9ae9a",
+   "source": "sim-change-47"
+  }
+ },
+ "S23": {
+  "v1": {
+   "hash": "fdd6de8763e52a80",
+   "source": "sim-change-47"
+  }
+ },
+ "S24": {
+  "v1": {
+   "hash": "d398708f2bd458a7",
+   "source": "sim-change-47"
+  }
+ },
+ "S25": {
+  "v1": {
+   "hash": "3da6e6f49061271c",
+   "source": "sim-change-47"
+  },
+  "v2": {
+   "hash": "2424041b1a943c20",
+   "source": "sim-change-47-later"
+  }
+ },
+ "S26": {
+  "v1": {
+   "hash": "6d9a35da7fd33720",
+   "source": "sim-change-47"
+  }
+ },
  "CONTRACTS.md": {
   "v1": {
    "hash": "852412264f1996c8",
@@ -437,6 +521,10 @@
   "v6": {
    "hash": "43007ac6ba9bf8e5",
    "source": "sim-change-18-later"
+  },
+  "v7": {
+   "hash": "e6aae5c6ceffdfbf",
+   "source": "sim-change-47"
   }
  },
  "cli.md": {
@@ -459,6 +547,14 @@
   "v5": {
    "hash": "ef1d028d7884ce8e",
    "source": "sim-change-42"
+  },
+  "v6": {
+   "hash": "44d4e1f02596203f",
+   "source": "sim-change-47"
+  },
+  "v7": {
+   "hash": "b52344e3666f9b91",
+   "source": "sim-change-47-attack"
   }
  },
  "codec.md": {
@@ -475,6 +571,10 @@
   "v1": {
    "hash": "59c1b0f3ca2ea818",
    "source": "sim-contracts"
+  },
+  "v2": {
+   "hash": "b7b13a1de6da27e0",
+   "source": "sim-change-47"
   }
  },
  "flags.md": {
@@ -561,6 +661,14 @@
   "v7": {
    "hash": "2f8558cb46357636",
    "source": "sim-change-42"
+  },
+  "v8": {
+   "hash": "511a99752e13425e",
+   "source": "sim-change-47"
+  },
+  "v9": {
+   "hash": "88cf426daee85d9e",
+   "source": "sim-change-47-later"
   }
  }
 }

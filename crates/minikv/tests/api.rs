@@ -207,6 +207,7 @@ mod store {
     fn _store_calls<D: Disk>() {
         let _: fn(D) -> Result<Store<D>, Error> = Store::<D>::open;
         let _: fn(D, Box<dyn Fn() -> u64 + Send>) -> Result<Store<D>, Error> = Store::<D>::open_with_clock;
+        let _: fn(&D) -> Result<bool, Error> = Store::<D>::is_fine;
         let _: fn(D) -> Result<(Store<D>, Option<SetAside>), Error> = Store::<D>::repair;
         let _: for<'a, 'b> fn(&'a Store<D>, &'b [u8]) -> Option<&'a [u8]> = Store::<D>::get;
         let _: fn(&mut Store<D>, &[u8], &[u8]) -> Result<u64, Error> = Store::<D>::put;
@@ -215,6 +216,7 @@ mod store {
         let _: fn(&mut Store<D>, Vec<Op>) -> Result<u64, Error> = Store::<D>::write;
         let _: fn(&mut Store<D>) -> Result<(), Error> = Store::<D>::sync;
         let _: fn(&mut Store<D>) -> Result<(), Error> = Store::<D>::compact;
+        let _: fn(&Store<D>, &mut D) -> Result<u64, Error> = Store::<D>::backup;
         let _: fn(&Store<D>, &[u8], Option<&[u8]>) -> Vec<(Vec<u8>, Vec<u8>)> = Store::<D>::scan;
         let _: fn(&Store<D>) -> u64 = Store::<D>::last_seq;
         let _: fn(Store<D>) -> D = Store::<D>::into_disk;

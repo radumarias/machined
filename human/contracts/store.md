@@ -3,7 +3,7 @@
 
 # Store
 
-Page version 7. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
+Page version 9. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -21,6 +21,7 @@ classDiagram
     the number of the last write
     open(a disk)
     open_with_clock(a disk, a clock)
+    is_fine(a disk)
     repair(a disk)
     get(a key)
     put(a key, a value)
@@ -29,6 +30,7 @@ classDiagram
     write(a list of puts, with or without an end, and deletes)
     sync()
     compact()
+    backup(another disk, without a store)
     scan(the first key, optionally the key to stop before)
     last_seq()
     into_disk()
@@ -70,7 +72,7 @@ classDiagram
 
 | One of | When |
 |---|---|
-| `Invalid` | The caller asked for something that can't be stored, or wants to repair a store that isn't there. Nothing changed. |
+| `Invalid` | The caller asked for something that can't be stored, wants to repair a store that isn't there, or wants a copy on a disk that has a store already. Nothing changed. |
 | `Corrupt` | What is on the disk is not what was written. |
 | `Io` | The disk failed. A write may or may not be there. |
 | `Poisoned` | The disk failed before this call. Open the store again. |
@@ -83,6 +85,7 @@ classDiagram
 |---|---|---|---|---|
 | `Store.open` | a disk | the store as its files have it | Corrupt, Io | on an empty disk: a store with no pairs, last write 0 |
 | `Store.open_with_clock` | a disk, a clock | the same as `open`, but this clock says what time it is. `open` asks the computer's clock | Corrupt, Io | a test opens a store with a clock that it can move, and doesn't have to wait for half an hour |
+| `Store.is_fine` | a disk | yes or no: whether the store there is fine, so that `repair` would set no file aside. No if there is no store. It changes nothing | Io | ten writes, and the seventh is damaged: no. After `repair`: yes. An empty disk: no |
 | `Store.repair` | a disk | the store with every write up to the first one that can't be read, also when `open` answers Corrupt. And what was set aside, or nothing if the store was fine | Invalid, Io | ten writes, and the seventh is damaged: a store with writes 1 to 6, files set aside with the number 1, at least 4 writes given up |
 | `Store.get` | a key | its value, or nothing if the key isn't there or has ended | none | after `put milk 2`, `get milk` gives `2` |
 | `Store.put` | a key, a value | the number of this write | Invalid, Poisoned, Io | the first `put milk 2` gives 1 |
@@ -91,6 +94,7 @@ classDiagram
 | `Store.write` | a list of puts, with or without an end, and deletes | one number for the whole list | Invalid, Poisoned, Io | `[put milk 3, delete eggs]` gives 3, and both happened |
 | `Store.sync` | nothing | nothing. Every write so far is now durable | Poisoned, Io | `put milk 2`, `sync`, power cut, `open`: milk is there |
 | `Store.compact` | nothing | nothing. Every write so far is now durable, the log is empty, and keys that have ended are gone from the files | Poisoned, Io | 1,000 writes to `milk`, then `compact`: the files hold one pair |
+| `Store.backup` | another disk, without a store | the number of the last write in the copy. The other disk now has a store of its own with the same pairs. It is durable, and it was read back and compared | Invalid, Corrupt, Poisoned, Io | after ten writes, `backup` onto an empty disk gives 10, and `open` there gives a store with the same ten writes |
 | `Store.scan` | the first key, optionally the key to stop before | the pairs in between that haven't ended, in order | none | with a, b and c in the store, `scan a c` gives a and b |
 | `Store.last_seq` | nothing | the number of the last write, 0 when there is none | none | after two writes: 2 |
 | `Store.into_disk` | nothing | the disk. The store is gone | none | used by tests, to look at the files |
@@ -121,6 +125,10 @@ Keys and values are bytes. The examples show them as words. A clock answers with
 * <a id="s13"></a>**S13 v1 Room comes back.** After `compact`, the files that the store itself uses hold nothing of a key that had ended before `compact` began: not its name and not its value. Copies that somebody set aside are not meant.
   *Depends on:* [S8 v1](#s8), [S10 v1](#s10)
 * <a id="s15"></a>**S15 v1 Old files.** A store from before there were times opens as it is, and none of its keys ends. As long as nobody gives a key a time, the files are byte for byte what they were before this change.
+* <a id="s22"></a>**S22 v1 A backup is the same store.** `backup` makes a store of its own on another disk. What `open` finds there has the same pairs, the same moments at which keys end, and the same `last_seq` as the first store at the moment of the call, and its next write gets the number after that. Every write that the first store has accepted is in it, synced or not. The files of the copy hold nothing of a key that was deleted or had ended, and no value that was replaced. The first store doesn't change, neither its files nor its answers, and a later write to one of the two never shows up in the other.
+  *Depends on:* [S2 v1](#s2), [S10 v1](#s10), [S11 v1](#s11), [S12 v1](#s12)
+* <a id="s25"></a>**S25 v2 Fine or not.** `is_fine` says yes if the store is fine as [S18](#s18) means it, so that `repair` would set no file aside, and no in every other case. Where there is no store ([S21](#s21)), nothing is fine, so it says no there too. It changes no file. Like S6, this holds for damage in one place.
+  *Depends on:* [S6 v1](#s6), [S18 v3](#s18), [S21 v2](#s21)
 
 ## 4. Constraints
 
@@ -142,12 +150,21 @@ About `repair`:
 * On a store that is fine, `repair` only reports the last write it can read. This answer doesn't make that write any safer than it was. When `repair` did set files aside, its answer promises as much as a `sync`.
 * It is not behind a flag. Flags belong to a running node, and nothing changes until somebody calls it.
 
+About `backup`:
+
+* The files of the copy have the form that they have after a `compact`: all pairs in `snapshot`, an empty `wal`, and `wal.synced`. The order in which they are written is another one, so that `open` refuses a half copy ([S23](#s23)). No file gets a new form, so a program without `backup` can read the copy if it could read the first store. The bytes of the files differ from those of the first store.
+* Only the pairs are copied. Not `lock`, not `raft`, not `raft.synced`, and no files that a `repair` set aside.
+* It may take as much memory as the store has pairs, a few times over. The store is in memory anyway.
+* What it reads back ([S26](#s26)) may come from the computer's memory and not from the disk itself, because the system keeps there what was just written. So a wrong or missing file is noticed. A disk that says that everything is durable and then loses it can't be found out this way. Damage that comes later is noticed when the copy is opened, as in any store ([S6](#s6)).
+* `backup` copies what the store has. If `open` cut something off the log before, it isn't in the copy, and nobody can tell. So ask `is_fine` before `open`. If another command opened the store first, it is too late for that too, as with `repair`.
+* It is not behind a flag. Flags belong to a running node, and nothing changes until somebody calls it.
+
 ## 5. When things fail
 
 * <a id="s6"></a>**S6 v1 Damage is reported.** If any byte of the synced log was damaged, `open` returns `Corrupt`. It never drops synced writes silently. This holds for damage in one place: if two files are damaged at once, `open` may miss it.
   *Depends on:* [C4 v1](codec.md#c4)
   *Decided in:* [decision 1](../decisions/0001-a-cut-log-is-damage.md), [decision 6](../decisions/0006-one-fault-at-a-time.md)
-* <a id="s7"></a>**S7 v1 Failed disk.** After any disk call fails, every later `put`, `delete`, `write`, `sync` and `compact` returns `Poisoned` until the store is reopened. Reads may go on.
+* <a id="s7"></a>**S7 v2 Failed disk.** After any call of its own disk fails, every later `put`, `delete`, `write`, `sync`, `compact` and `backup` returns `Poisoned` until the store is reopened. Reads may go on. The other disk, onto which `backup` makes a copy, is not its own: if that one fails, the store goes on taking writes.
 * <a id="s9"></a>**S9 v1 Any log.** `open` never panics, whatever bytes the files hold.
   *Depends on:* [C2 v1](codec.md#c2)
 * <a id="s14"></a>**S14 v1 A time that can't be.** `put_ttl` with 0 seconds or more than `MAX_TTL` is `Invalid`. Nothing changes and no number is used.
@@ -163,9 +180,16 @@ About `repair`:
 * <a id="s20"></a>**S20 v3 Repair says what it gave up.** If `repair` set files aside or used an earlier set, it answers with their number `n`. If the note in `wal.synced`, as it was before, can be read and shows a higher number than the last write kept, the answer also has the difference: at least so many writes were given up. If not, it says that it can't tell whether writes are missing. On a store that is fine it says none of this. If `repair` fails after it set files aside, its error message says the same, and that `repair` should run again.
   *Depends on:* [S16 v2](#s16), [S18 v3](#s18)
 * <a id="s21"></a>**S21 v2 No store, no repair.** If none of the files `wal`, `wal.synced` and `snapshot` is there, `repair` returns `Invalid` and changes nothing. A `repair` that was stopped halfway never leads to this when it runs again. If the folder doesn't exist, `repair` doesn't make it. In a folder that exists, an empty file `lock` may stay behind. It is not a store.
+* <a id="s23"></a>**S23 v1 No half backup.** After `backup` returned a number, a crash of the other disk takes nothing away from the copy. If a crash or a failing disk call stops `backup` at any moment, `open` on the other disk afterwards returns `Corrupt`, or gives the whole copy with its `last_seq`. The one exception: as long as no file of the copy is there at all, `open` finds what it finds on any disk without a store. Once there is one, a half copy never opens as an empty store.
+  *Depends on:* [the disk's crash rules](disk.md), [S22 v1](#s22)
+* <a id="s24"></a>**S24 v1 Only where no store is.** If the other disk has any of the files `wal`, `wal.synced`, `snapshot` or `store.tmp`, `backup` returns `Invalid` and changes nothing there.
+* <a id="s26"></a>**S26 v1 Read back.** Before `backup` returns a number, it reads the files of the copy from the other disk, as `open` would, and compares what they say with the first store: every pair, every moment at which a key ends, and `last_seq`. If anything is missing, damaged or different, it returns `Corrupt`. If a file can't be read, it returns `Io`. The files stay there then, and whoever called `backup` removes them.
+  *Depends on:* [S22 v1](#s22)
 
 ## 6. Out of scope
 
 Asking how long a key still has, changing the time of a key without writing its value, and acting on the moment when a key ends. Several programs that open the same folder at once, transactions over more than one call, and encryption.
 
 For `repair`: saving single pairs from a damaged compaction, saving writes that come after the first unreadable one, files that the disk can't read at all (that is `Io`, and nothing changes), and damage in two places that `open` doesn't notice ([S6](#s6)).
+
+For `backup`: copying only what is new since the last copy, a copy of a store that another program writes to, and packing or encrypting the copy.

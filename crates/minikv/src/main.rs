@@ -1,14 +1,17 @@
 //! The command line. Sections 5 and 6 of `human/contracts/CONTRACTS.md`.
 
+mod backup;
+
 use minikv::disk::FsDisk;
 use minikv::flags::Flags;
 use minikv::store::{Error, Store, MAX_TTL};
-use std::fs::{File, TryLockError};
+use std::fmt::Display;
+use std::fs::{File, Metadata, TryLockError};
 use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: minikv <dir> put K V | put K V ttl SECONDS | del K | get K | scan | count [PREFIX] | compact | load | repair
+const USAGE: &str = "usage: minikv <dir> put K V | put K V ttl SECONDS | del K | get K | scan | count [PREFIX] | compact | load | repair | backup FOLDER
        minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)
 SECONDS is a whole number from 1 to 1000000000.";
 
@@ -38,6 +41,9 @@ fn main() -> ExitCode {
     if let [_, b"repair"] = bytes[..] {
         return repair(args[0].as_ref()).unwrap_or_else(store_error);
     }
+    if let [_, b"backup", _] = bytes[..] {
+        return backup::run(args[0].as_ref(), args[2].as_ref()).unwrap_or_else(store_error);
+    }
     let Some(command) = bytes.get(1..).and_then(parse_command) else { return wrong_usage(USAGE) };
     run(args[0].as_ref(), command).unwrap_or_else(store_error)
 }
@@ -66,7 +72,7 @@ fn put_ttl<'a>(key: &'a [u8], value: &'a [u8], seconds: &[u8]) -> Option<Command
     Some(Command::PutTtl(key, value, seconds))
 }
 
-fn store_error(e: Error) -> ExitCode {
+fn store_error(e: impl Display) -> ExitCode {
     eprintln!("minikv: {e}");
     ExitCode::from(3)
 }
@@ -108,10 +114,18 @@ fn refuse_plain_store(dir: &Path) -> io::Result<()> {
 /// A folder that can't be looked into is an error, and not one without a store.
 // rule: S21 v2
 fn has_store(dir: &Path) -> io::Result<bool> {
-    for name in ["wal", "wal.synced", "snapshot"] {
-        let exists = dir.join(name).try_exists();
-        if exists.map_err(|e| io::Error::new(e.kind(), format!("can't look for {name}: {e}")))? {
-            return Ok(true);
+    any_of(dir, &["wal", "wal.synced", "snapshot"], |_| true)
+}
+
+/// Whether one of these names is there and `counts`.
+fn any_of(dir: &Path, names: &[&str], counts: impl Fn(&Metadata) -> bool) -> io::Result<bool> {
+    for name in names {
+        match dir.join(name).metadata() {
+            Ok(found) if counts(&found) => return Ok(true),
+            Err(e) if e.kind() != io::ErrorKind::NotFound => {
+                return Err(io::Error::new(e.kind(), format!("can't look for {name}: {e}")));
+            }
+            _ => {}
         }
     }
     Ok(false)
@@ -131,7 +145,7 @@ fn lock(dir: &Path) -> io::Result<File> {
     let lock = File::options().write(true).create(true).truncate(false).open(path)?;
     lock.try_lock().map_err(|e| match e {
         TryLockError::Error(e) => e,
-        TryLockError::WouldBlock => io::Error::other("another process is using this store"),
+        TryLockError::WouldBlock => io::Error::new(io::ErrorKind::WouldBlock, "another process is using this store"),
     })?;
     Ok(lock)
 }

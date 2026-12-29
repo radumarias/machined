@@ -23,8 +23,8 @@ try "a name without a test under it" bash -c "echo '// rule: S5 v1' >>$tests"
 try "a part whose calls are no longer compared" sed -i '/^use = /d' $api
 try "something public and unsafe" bash -c "echo 'pub unsafe fn sneaky() {}' >>crates/minikv/src/store.rs"
 try "a rule that changed quietly" sed -i 's/It never drops synced writes silently/It may drop synced writes/' $store
-try "code that follows an old version" sed -i '0,/rule: S7 v1/s//rule: S7 v0/' crates/minikv/src/store.rs
-try "a rule without a test" sed -i '/rule: S7 v1/d' $tests crates/minikv/tests/adversary.rs crates/minikv/tests/dst.rs crates/minikv/tests/diff.rs
+try "code that follows an old version" sed -i -E '0,/rule: S7 v[0-9]+/s//rule: S7 v0/' crates/minikv/src/store.rs
+try "a rule without a test" sed -i '/rule: S7 v/d' $tests crates/minikv/tests/adversary.rs crates/minikv/tests/dst.rs crates/minikv/tests/diff.rs
 try "a dead link" bash -c "echo '[nowhere](nowhere.md)' >>README.md"
 try "a rule nobody asked for" sed -i '0,/sim-contracts/s//nobody/' human/rules.json
 # What main has recorded stays. These two change the text and the recorded hash together, which looks like a rule that was just accepted.

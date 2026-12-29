@@ -103,7 +103,7 @@ fn s6_damage_in_the_first_record_is_reported() {
     assert!(matches!(Store::open(disk), Err(Error::Corrupt(_))));
 }
 
-// rule: S7 v1
+// rule: S7 v2
 #[test]
 fn s7_a_failed_sync_poisons_the_store() {
     let disk = SimDisk::new();
@@ -370,7 +370,7 @@ fn s14_a_time_that_cant_be_changes_nothing() {
     assert_eq!(s.get(b"milk"), None);
 }
 
-// rule: S7 v1
+// rule: S7 v2
 #[test]
 fn s7_put_ttl_is_poisoned_too() {
     let disk = SimDisk::new();

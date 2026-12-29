@@ -639,7 +639,7 @@ fn s6_a_damaged_time_is_reported() {
     }
 }
 
-// rule: S7 v1
+// rule: S7 v2
 #[test]
 fn s7_after_a_failed_disk_put_ttl_is_refused() {
     let (disk, clock) = (MemDisk::default(), Clock::at(NOON));
