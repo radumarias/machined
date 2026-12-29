@@ -10,14 +10,19 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 part=${1:?usage: scripts/attempt.sh store|group|raft|node}
 t() { cargo test -p minikv --no-fail-fast "$@" 2>&1; }
+# 300 seeds let a bug through that 5,717 found (decision 9). The line looks like a test's.
+long() {
+  cargo build --release -q -p testkit && target/release/dst "$1" 0 20000 \
+    && echo "test simulated_$1 ... ok" || echo "test simulated_$1 ... FAILED"
+}
 run() {
   case $part in
     store) t --test examples_codec --test examples_store --test prop_codec --test prop_store --test diff --test e2e_cli
-           t --test dst stores ;;
+           long store ;;
     group) t --test examples_group
            RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom t --release --test loom_group ;;
-    raft)  t --test examples_raft; t --test dst clusters ;;
-    node)  t --test e2e_nodes ;;
+    raft)  t --test examples_raft; long cluster ;;
+    node)  t --test e2e_nodes --test adversary ;;
     *) echo "unknown part $part"; exit 2 ;;
   esac
 }

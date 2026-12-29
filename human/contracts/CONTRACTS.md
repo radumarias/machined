@@ -15,7 +15,7 @@ The code reaches storage only through `minikv::disk::Disk` (given, in `disk.rs`)
   torn: cut short, or with its tail turned into zeros or garbage.
 * Creating, renaming or removing a file is lost in a crash unless `sync_dir()` ran after it, even if
   the file's content was synced. `rename` replaces the target in one step.
-* Any call can return an I/O error. After a failed `sync` nobody knows what reached the disk.
+* Any call can return an I/O error. After a failed `sync` nobody knows what reached the disk, and a later `sync` of the same file may say `Ok` without repairing it. A later `sync_dir` does repair an earlier failed one.
 
 ## 1. Codec: `minikv::codec`
 
@@ -151,7 +151,7 @@ Wrong usage exits with 2, a store error with 3 and a message on stderr.
 
 * **E1 Acknowledged means durable.** What was printed as `ok` is there after `kill -9` or a power cut.
 
-## 6. A node: `minikv node <dir> <id> <addr>,<addr>,...`
+## 6. A node: `minikv <dir> node <id> <addr>,<addr>,...`
 
 One member of a replicated store, as a real process. `<id>` is its place in the list of addresses, from 0. It listens on its own address for the other nodes and for clients. It runs `raft` and, on top, a `Store` that gets the committed entries in order. The election timeout is random, 150 to 300 ms, and a leader sends a heartbeat every 50 ms.
 
@@ -159,13 +159,16 @@ A client connects over TCP and sends lines. Each gets one line back:
 
 | Line | Answer |
 |---|---|
-| `put K V`, `del K` | `ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now |
+| `put K V`, `del K` | `ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now. After `retry` the write may still happen, so sending it again can apply it twice |
 | `get K` | `value V` or `none`, from this node's own store, which may be behind |
 | `status` | `<role> <term> <commit index> <applied index>`, with the role as `leader`, `follower` or `candidate` |
 
-How nodes talk to each other is the author's choice.
+How nodes talk to each other is the author's choice. All nodes must be given the same list of addresses, letter by letter. While a folder belongs to a node, `put`, `del` and `load` on it are refused with exit code 3, because a write outside `raft` would break N2.
 
 * **N1 Acknowledged means replicated.** A write answered with `ok` is in the store of every later leader, even if any one node is killed at any moment and its files stay.
 * **N2 Same order.** All nodes apply the same writes in the same order, each exactly once, also after a restart.
 * **N3 Keeps working.** With a majority up, the cluster elects a leader and accepts writes again within 5 seconds.
 * **N4 Bad input.** A wrong line, a broken connection or garbage on the port never stops a node. A wrong line gets `error`.
+* **N5 Limits.** A node takes at most 64 incoming connections at once and closes any further one right away. The other nodes always have room, even if that means a few more. A client that sends no complete line for 10 seconds is closed. When few places are left, that time may be much shorter, so that idle clients can't lock others out. A leader holds at most 1 MiB or 1,024 entries that are not yet committed. Beyond that it answers `retry` at once and adds nothing to its log, except for the one empty entry a new leader needs. A folder that holds a plain store is refused with exit code 3, and nothing in it changes. When another node gives a different list of addresses, the node says so on stderr.
+
+**Out of scope for a node:** a cluster in which old and new versions of the program run together, links with a round trip above 10 ms, and forged messages between nodes. The port must only be reachable by trusted nodes and clients.

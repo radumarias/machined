@@ -91,7 +91,7 @@ const AGAIN: Duration = Duration::from_secs(5);
 fn n1_n2_no_acknowledged_write_is_lost_when_nodes_are_killed() {
     let mut c = Cluster::start("kill");
     let mut acked = Vec::new();
-    let mut last = c.write("put start 0", FIRST).1;
+    c.write("put start 0", FIRST);
     for round in 0..6 {
         let mut leader = 0;
         for i in 0..15 {
@@ -104,12 +104,12 @@ fn n1_n2_no_acknowledged_write_is_lost_when_nodes_are_killed() {
                 writeln!(conn, "put limbo {round}").unwrap();
                 c.kill(victim);
             }
-            (leader, last) = c.write(&format!("put {key} {value}"), AGAIN);
+            leader = c.write(&format!("put {key} {value}"), AGAIN).0;
             acked.push((key, value));
         }
         (0..3).filter(|i| c.nodes[*i].is_none()).collect::<Vec<_>>().into_iter().for_each(|i| c.up(i));
     }
-    (_, last) = c.write("del start", AGAIN);
+    let (_, last) = c.write("del start", AGAIN);
     c.settled(last);
     for id in 0..3 {
         assert_eq!(c.ask(id, "get start").as_deref(), Some("none"));
@@ -123,7 +123,7 @@ fn n1_n2_no_acknowledged_write_is_lost_when_nodes_are_killed() {
 fn n1_every_node_restarts_at_once() {
     let mut c = Cluster::start("restart");
     let (_, last) = c.write("put a 1", FIRST);
-    let (_, last) = (0..20).fold((0, last), |_, i| c.write(&format!("put n {i}"), AGAIN));
+    let last = (0..20).fold(last, |_, i| c.write(&format!("put n {i}"), AGAIN).1);
     (0..3).for_each(|i| c.kill(i));
     (0..3).for_each(|i| c.up(i));
     let (_, index) = c.write("put b 2", FIRST);
@@ -165,4 +165,33 @@ fn n3_a_minority_does_not_say_ok() {
     }
     c.up(0);
     c.write("put c 3", AGAIN);
+}
+
+#[test]
+fn n5_a_plain_store_is_refused_and_stays_as_it_was() {
+    let dir = std::env::temp_dir().join(format!("minikv-plain-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let run = |args: &[&str]| Command::new(env!("CARGO_BIN_EXE_minikv")).arg(&dir).args(args).output().unwrap();
+    assert!(run(&["put", "a", "1"]).status.success());
+    assert_eq!(run(&["node", "0", "127.0.0.1:0,127.0.0.1:1,127.0.0.1:2"]).status.code(), Some(3));
+    let put = run(&["put", "b", "2"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(put.status.success(), "N5: the store is locked now: {put:?}");
+}
+
+#[test]
+fn n5_connections_beyond_the_limit_are_closed_and_idle_ones_end() {
+    let c = Cluster::start("limits");
+    c.write("put a 1", FIRST);
+    let many: Vec<TcpStream> = (0..200).filter_map(|_| TcpStream::connect(&c.addrs[0]).ok()).collect();
+    std::thread::sleep(Duration::from_millis(300));
+    let open = |s: &TcpStream| {
+        s.set_nonblocking(true).unwrap();
+        matches!(s.peek(&mut [0]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock)
+    };
+    let still = many.iter().filter(|s| open(s)).count();
+    assert!((1..=64).contains(&still), "N5: {still} of 200 connections are open");
+    std::thread::sleep(Duration::from_secs(12));
+    assert_eq!(many.iter().filter(|s| open(s)).count(), 0, "N5: idle connections stay open");
+    assert_eq!(c.ask(0, "get a").as_deref(), Some("value 1"));
 }

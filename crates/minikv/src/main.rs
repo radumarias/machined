@@ -1,12 +1,14 @@
-//! The command line. Section 5 of `human/contracts/CONTRACTS.md`.
+//! The command line. Sections 5 and 6 of `human/contracts/CONTRACTS.md`.
 
 use minikv::disk::FsDisk;
 use minikv::store::{Error, Store};
 use std::fs::{File, TryLockError};
 use std::io::{self, BufRead, BufWriter, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load";
+const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load
+       minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)";
 
 enum Command<'a> {
     Put(&'a [u8], &'a [u8]),
@@ -27,12 +29,15 @@ fn main() -> ExitCode {
         [_, b"scan"] => Command::Scan,
         [_, b"compact"] => Command::Compact,
         [_, b"load"] => Command::Load,
+        [_, b"node", id, addrs] => return node(args[0].as_ref(), id, addrs),
         _ => return wrong_usage(USAGE),
     };
-    run(&args[0], command).unwrap_or_else(|e| {
-        eprintln!("minikv: {e}");
-        ExitCode::from(3)
-    })
+    run(args[0].as_ref(), command).unwrap_or_else(store_error)
+}
+
+fn store_error(e: Error) -> ExitCode {
+    eprintln!("minikv: {e}");
+    ExitCode::from(3)
 }
 
 fn wrong_usage(why: &str) -> ExitCode {
@@ -40,16 +45,55 @@ fn wrong_usage(why: &str) -> ExitCode {
     ExitCode::from(2)
 }
 
-fn run(dir: &std::ffi::OsStr, command: Command) -> Result<ExitCode, Error> {
-    let disk = FsDisk::open(dir)?;
-    // `open` may replace the log. Under another running process that would lose writes
+fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
+    let id = str::from_utf8(id).ok().and_then(|id| id.parse().ok());
+    let addrs: Option<Vec<String>> = str::from_utf8(addrs).ok().map(|a| a.split(',').map(String::from).collect());
+    let (Some(id), Some(addrs)) = (id, addrs) else { return wrong_usage(USAGE) };
+    let has_port = |a: &String| a.rsplit_once(':').is_some_and(|(_, port)| port.parse::<u16>().is_ok());
+    // Raft numbers its nodes with one byte.
+    if usize::from(id) >= addrs.len() || addrs.len() > 256 || !addrs.iter().all(has_port) {
+        return wrong_usage(USAGE);
+    }
+    let run = || {
+        // N5: before `lock` adds its file, and again when no other process can start a store.
+        refuse_plain_store(dir)?;
+        let _lock = lock(dir)?;
+        refuse_plain_store(dir)?;
+        minikv::node::run(dir, id, &addrs)
+    };
+    let Err(e) = run();
+    store_error(e)
+}
+
+/// A node writes `raft` before its store, so a store without one is not a node's.
+fn refuse_plain_store(dir: &Path) -> io::Result<()> {
+    let has = |name: &&str| dir.join(name).exists();
+    if !has(&"raft") && ["wal", "wal.synced", "snapshot"].iter().any(has) {
+        return Err(io::Error::other("this folder holds a store that belongs to no node"));
+    }
+    Ok(())
+}
+
+/// Takes the folder, and creates it if needed. The caller has it until the file is dropped.
+fn lock(dir: &Path) -> io::Result<File> {
+    FsDisk::open(dir)?;
+    // `Store::open` may replace the log. Under another running process that would lose writes
     // it goes on to acknowledge (E1). The system frees the lock when a process dies.
-    let lock = File::create(std::path::Path::new(dir).join("lock"))?;
+    let lock = File::create(dir.join("lock"))?;
     lock.try_lock().map_err(|e| match e {
         TryLockError::Error(e) => e,
         TryLockError::WouldBlock => io::Error::other("another process is using this store"),
     })?;
-    let mut store = Store::open(disk)?;
+    Ok(lock)
+}
+
+fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
+    let _lock = lock(dir)?;
+    // N2: a write of its own would shift every later one of a node.
+    if matches!(command, Command::Put(..) | Command::Del(_) | Command::Load) && dir.join("raft").exists() {
+        return Err(io::Error::other("this store belongs to a node, which takes the writes").into());
+    }
+    let mut store = Store::open(FsDisk::open(dir)?)?;
     let mut out = BufWriter::new(io::stdout().lock());
     match command {
         Command::Get(key) => {

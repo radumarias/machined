@@ -6,6 +6,7 @@
 pub mod codec;
 pub mod disk;
 pub mod group;
+pub mod node;
 #[cfg(kani)]
 mod proofs;
 pub mod raft;

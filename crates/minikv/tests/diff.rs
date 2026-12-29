@@ -14,7 +14,7 @@ fn the_same_bytes() {
         let data = rng.bytes(len);
         assert_eq!(codec::crc32(&data), reference::crc32(&data), "crc32, seed {seed}");
         assert_eq!(codec::encode_frame(&data).unwrap(), reference::encode_frame(&data), "frame, seed {seed}");
-        let seq = rng.next();
+        let seq = rng.draw();
         let mine = codec::encode_record(&Record { seq, ops: ops.clone() }).unwrap();
         assert_eq!(mine, reference::encode_record(seq, &theirs), "record, seed {seed}");
         assert_eq!(codec::decode_record(&reference::encode_record(seq, &theirs)), Ok(Record { seq, ops }), "decode, seed {seed}");
