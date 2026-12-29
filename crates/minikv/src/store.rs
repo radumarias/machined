@@ -76,7 +76,7 @@ pub struct Store<D> {
 /// What a crash left for `open` to do.
 enum Repair {
     Nothing,
-    /// `compact` had put its snapshot in place, but not emptied the log (S8).
+    /// A crash inside `compact`, after its snapshot was in place and before it was done (S8).
     FinishCompaction,
     /// These frames are the log now. More may be in the file, or they may not be durable.
     RewriteLog(Vec<u8>),

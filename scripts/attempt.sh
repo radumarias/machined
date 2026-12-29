@@ -41,12 +41,13 @@ log, part, start = open(sys.argv[1]).read(), sys.argv[2], int(sys.argv[3])
 failed = sorted(set(re.findall(r"^test (\S+) \.\.\. FAILED", log, re.M)))
 passed = len(re.findall(r"^test \S+ .*\.\.\. ok", log, re.M))
 built = not re.search(r"^error(\[E\d+\])?: (?!test failed|\d+ target)", log, re.M)
+highest = re.search(r"the highest has (\d+)", log)
 os.makedirs("timeline/attempts", exist_ok=True)
 path = f"timeline/attempts/{part}.jsonl"
 n = sum(1 for _ in open(path)) + 1 if os.path.exists(path) else 1
 entry = dict(part=part, attempt=n, at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
              seconds=int(time.time()) - start, built=built, passed=passed, failed=failed,
-             highest_complexity=int(re.search(r"the highest has (\d+)", log)[1]),
+             highest_complexity=int(highest[1]) if highest else None,
              ok=built and not failed and passed > 0)
 open(path, "a").write(json.dumps(entry) + "\n")
 print(f"\nattempt {n} on {part}: {'ok' if entry['ok'] else 'FAILED'}, {passed} passed, failed: {failed or 'none'}")

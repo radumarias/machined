@@ -8,8 +8,9 @@ Cyclomatic complexity counts the ways through a function: 1, plus 1 for each `if
 An agent that gets a red answer here simplifies the function and runs the tests again. After
 three failed tries it stops and asks a person.
 
-A function may stay over the limit only with a reason in scripts/complexity-exceptions.json, like
+A function may stay over the limit only with a reason in human/complexity-exceptions.json, like
 {"function": "parse", "file": "crates/minikv/src/x.rs", "up_to": 12, "reason": "..."}.
+The list is in human/, because a person decides about exceptions. Each entry covers one function.
 """
 import json, sys
 from pathlib import Path
@@ -28,12 +29,12 @@ def functions(folder):
 
 def main():
     found = sorted(functions(sys.argv[1] if len(sys.argv) > 1 else "crates/minikv/src"), key=lambda f: -f[3])
-    allowed = {(e["file"], e["function"]): e for e in json.loads((ROOT / "scripts/complexity-exceptions.json").read_text())}
+    allowed = {(e["file"], e["function"]): e for e in json.loads((ROOT / "human/complexity-exceptions.json").read_text())}
     bad = 0
     for file, name, line, ways in found:
         if ways <= LIMIT:
             continue
-        exception = allowed.get((file, name))
+        exception = allowed.pop((file, name), None)
         if exception and ways <= exception["up_to"] and exception.get("reason"):
             print(f"{file}:{line}: {name} has {ways}, allowed: {exception['reason']}")
             continue
