@@ -47,17 +47,36 @@ proptest! {
         prop_assert!(rest.is_empty());
     }
 
-    /// Cutting the log at any byte leaves the state after some whole write.
+    /// A crash can cut the log only after what was synced (decision 1). A cut there leaves
+    /// the state after some whole write, and no synced one is missing.
     #[test]
-    fn s3_s5_a_cut_log_is_a_whole_number_of_writes(batches in batches(), cut in any::<prop::sample::Index>()) {
+    fn s3_s5_a_log_cut_after_the_sync_is_a_whole_number_of_writes(synced in batches(), later in batches(), cut in any::<prop::sample::Index>()) {
         let disk = SimDisk::new();
-        let states = fill(&disk, &batches);
+        let mut states = fill(&disk, &synced);
+        let safe = disk.file("wal").unwrap().len();
+        let mut s = Store::open(disk.clone()).unwrap();
+        for ops in &later {
+            s.write(ops.clone()).unwrap();
+            states.push(s.scan(b"", None));
+        }
+        drop(s);
         let wal = disk.file("wal").unwrap();
-        let cut = cut.index(wal.len() + 1);
+        let cut = safe + cut.index(wal.len() - safe + 1);
         disk.set_file("wal", wal[..cut].to_vec());
         let s = Store::open(disk).unwrap();
+        prop_assert!(s.last_seq() >= synced.len() as u64);
         prop_assert_eq!(&s.scan(b"", None), &states[s.last_seq() as usize]);
-        prop_assert!(cut < wal.len() || s.last_seq() == batches.len() as u64);
+        prop_assert!(cut < wal.len() || s.last_seq() as usize == synced.len() + later.len());
+    }
+
+    /// A crash can't take away synced bytes, so a cut among them is damage (decision 1).
+    #[test]
+    fn s6_a_log_cut_before_the_sync_is_reported(batches in batches(), cut in any::<prop::sample::Index>()) {
+        let disk = SimDisk::new();
+        fill(&disk, &batches);
+        let wal = disk.file("wal").unwrap();
+        disk.set_file("wal", wal[..cut.index(wal.len())].to_vec());
+        prop_assert!(matches!(Store::open(disk), Err(Error::Corrupt(_))));
     }
 
     /// S6, as written: damage anywhere in the synced log is reported.
