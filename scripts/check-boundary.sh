@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Only a commit whose trailer says `Role: human ...` may change the human parts:
 # everything in human/, and the marked block of invariants in the TLA+ model.
+# One exception: the agent that writes hidden tests adds them to human/acceptance/.
 #
 #   scripts/check-boundary.sh [base]     checks the commits since base (default: all)
 set -euo pipefail
@@ -12,6 +13,7 @@ for commit in $(git rev-list --no-merges "$range"); do
   role=$(git log -1 --format='%(trailers:key=Role,valueonly)' "$commit" | head -1)
   [[ $role == human* ]] && continue
   touched=$(git show --format= --name-only "$commit" -- human)
+  [[ $role == "hidden tester"* ]] && touched=$(grep -v '^human/acceptance/' <<<"$touched" || true)
   if git show --format= --name-only "$commit" -- tla/RaftLite.tla | grep -q . && [[ "$(block "$commit")" != "$(block "$commit^")" ]]; then
     touched+=$'\n'"tla/RaftLite.tla (the invariants)"
   fi

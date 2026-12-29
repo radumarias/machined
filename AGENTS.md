@@ -39,9 +39,19 @@ where they said it (`human/sources/`). If you can't write to the repository, han
 * `human/` belongs to people. Only a commit with the trailer `Role: human` may touch it, and only with words a person accepted. In this sample an AI played the person, and every such text says so.
 * Never open hidden tests, their branch (`hidden/...`) or their run's output beyond the names of the rules that failed.
 * Never weaken, skip or delete a test to make a check pass. If a test is wrong, stop and say why.
-* Every commit has a trailer: `Role: author (AI)`, `tester (AI)`, `reviewer (AI)`, `attacker (AI)`, `scaffolding (AI)` or `human`.
+* Every commit has a trailer: `Role: author (AI)`, `tester (AI)`, `hidden tester (AI)`, `reviewer (AI)`, `attacker (AI)`, `scaffolding (AI)` or `human`.
 * Every function that carries out a rule, and every test, says so: `// rule: S4 v1`.
 * New behavior is off by default, behind a flag (`human/contracts/flags.md`), unless its contract says why not.
+
+## Two short ways
+
+* **A bug:** the contract is right and the code doesn't keep it. Open an issue, write a test that fails, then `build-change` and `review-change`. No new contract.
+* **Tooling, documents, checks:** open an issue that says how we know that it works. Then the same.
+
+## One agent, one role
+
+The steps that say "another agent" need another session, because one that knows the code can't write honest hidden tests for it. Start one if you can. If you can't, ask the person or the chat that
+coordinates to start it, and give the exact words to say. Never play two of these roles in one session.
 
 ## The checks
 
