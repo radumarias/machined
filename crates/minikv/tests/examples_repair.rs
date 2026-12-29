@@ -609,6 +609,7 @@ fn s17_repair_writes_under_names_that_say_unfinished() {
             let disk = damaged.fork();
             disk.power_off_after(calls);
             if Store::repair(disk.clone()).is_ok() {
+                assert!(!disk.file_names().contains(&"store.tmp".into()), "S17: store {which}: a repaired store needs none");
                 break;
             }
             for name in disk.file_names().iter().filter(|name| !before.contains(name)) {

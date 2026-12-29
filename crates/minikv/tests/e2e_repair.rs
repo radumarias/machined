@@ -266,6 +266,23 @@ fn s21_a_folder_that_cant_be_looked_into_is_an_error_of_its_own() {
     assert!(err.starts_with("minikv: I/O error: ") && err_of_scan.starts_with("minikv: I/O error: "), "{err}{err_of_scan}");
 }
 
+/// Two of the files, because the program looks for the first before the store does.
+// rule: S17 v3
+#[test]
+fn s17_a_file_that_is_a_link_to_itself_is_named() {
+    for name in ["wal", "snapshot"] {
+        let d = the_brief(&format!("loop-{name}"));
+        let path = d.0.join(name);
+        let _ = std::fs::remove_file(&path);
+        std::os::unix::fs::symlink(&path, &path).unwrap();
+        let count = || std::fs::read_dir(&d.0).unwrap().count();
+        let before = count();
+        let (code, out, err) = d.run(&["repair"]);
+        assert_eq!((code, out.as_str(), count()), (3, "", before), "{err}");
+        assert!(err.starts_with("minikv: I/O error: ") && err.contains(&format!(" {name}: ")), "{err}");
+    }
+}
+
 // rule: S16 v2
 #[test]
 fn s16_a_store_in_use_is_not_repaired() {
