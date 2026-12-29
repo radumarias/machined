@@ -1810,6 +1810,20 @@
    "total_tokens": 262750,
    "seconds": 810.6,
    "pr": 54
+  },
+  {
+   "role": "the person, played",
+   "what": "backup: the second yes",
+   "total_tokens": 153239,
+   "seconds": 40.1,
+   "pr": 54
+  },
+  {
+   "role": "reviewer",
+   "what": "the report on three ways",
+   "total_tokens": 244299,
+   "seconds": 351.5,
+   "pr": 56
   }
  ],
  "mutation": {
@@ -2121,7 +2135,7 @@
    ],
    "better": "The light way cost 10.02 dollars, against 3.78 for plain and 22.25 for the full method, and it was the only one without the serious bug. The attack on all three found that bug in the full build before the merge, so it never reached `main`.",
    "missed": "In the full build an agent had seen half of the bug before any code. The person's answer made it part of the contract, and after that nobody asked again.",
-   "person": "One brief, ten short answers for the light build and 27 for the full one. One approval, taken back after the attack, and one more after the fix."
+   "person": "One brief, ten short answers for the light build. For the full one 27, two more during the review, and five after the attack. One approval, taken back after the attack, and a new one after the fix."
   }
  ]
 }

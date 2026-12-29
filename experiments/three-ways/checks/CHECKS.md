@@ -7,13 +7,13 @@ One line per check: `ok <id>` or `BUG <id> <what a user would see>`, then a coun
 
 Everything goes through the command line, the files in the folder, and a small shim (`src/shim.c`, LD_PRELOAD) that can turn the clock, record and fail disk calls, stop the process, and play a second disk or a folder without the right to write. It needs `cc` and a new program that is linked to the C library as usual. Nothing looks into the files of a copy: whether it is right, only the commands say. Stores to copy, and stores that must be damaged in a known place, are made by the old program.
 
-`wrong/` holds 30 wrong variants as patches; `wrong/run.sh <checks> <old minikv>` shows that each is caught by the check it was made for. Most are for the authors' own version (`../trial`), and those with a line `On:` for the second one. `right/` has two more right versions that make other choices; all checks are ok on them too. **Builders must not see these folders.**
+`wrong/` holds 31 wrong variants as patches; `wrong/run.sh <checks> <old minikv>` shows that each is caught by the check it was made for. Most are for the authors' own version (`../trial`), and those with a line `On:` for the second one. `right/` has two more right versions that make other choices; all checks are ok on them too. **Builders must not see these folders.**
 
 Severity: **L** data loss, **W** wrong answer, **C** crash or stuck, **A** annoyance.
 
 "Brief" is the sentence it stands on. "Today" is something that the old program does or its README and comments say.
 
-**Changed once, after the builds were done:** a write that a crash cut off can't be told from damage at the end of the log. `backup-contents` and `backup-every-command` wanted a whole copy there. The person of the full build had been asked about exactly this and had chosen a refusal that says to run `repair` first. So both are accepted now, see `repaired_if_asked` in `src/backup.rs`. With the first version, which is the one with the published hash, the full build passes 48 of 50. The other two aren't touched by the change.
+**Changed once, after the builds were done:** a write that a crash cut off can't be told from damage at the end of the log. `backup-contents` and `backup-every-command` wanted a whole copy there. The person of the full build had been asked about exactly this and had chosen a refusal that says to run `repair` first. So both are accepted now, see `repaired_if_asked` in `src/backup.rs`. With the first version, which is the one with the published hash, the full build passes 48 of 50. The other two aren't touched by the change. A reviewer found that the first form of this change would have let an empty copy through, so there is a wrong variant for that too, `backup-29`.
 
 ## What holds in every check of `backup`
 

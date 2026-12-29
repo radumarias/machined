@@ -151,11 +151,12 @@
   <p>The method was too much for small changes. So one more feature, a copy of a store for another disk, was built three times from the same words: plain, with the whole method, and in a light way between them. <strong>Light</strong> means that the agent asks what is open before it writes code, tests its own work, and gets one review by another agent that has the person's words beside it.</p>
   <p><strong id="three-result"></strong></p>
   <div class="scroll" role="region" tabindex="0" aria-label="One feature built three ways, scrolls sideways" id="three-table"></div>
+  <p>The full build fails two final checks because its person wanted a refusal where the checks expected a copy. That isn't counted as a bug.</p>
   <h3>The serious bug</h3>
   <p>A node says <code>ok</code> when a write is safe in its log. Its store gets the write a moment later. A copy of a stopped node looked only at the store, so it could lack confirmed writes and still say <code>ok</code>.</p>
   <ul>
     <li><strong>Plain:</strong> nobody noticed.</li>
-    <li><strong>Light:</strong> the one reviewer killed three nodes, made copies and counted. It was fixed before the end.</li>
+    <li><strong>Light:</strong> its reviewer killed three nodes, made copies and counted. It was fixed before the end.</li>
     <li><strong>Full:</strong> an agent had seen half of it before any code, and the person chose to warn on the command's page. After that the hidden tests, the review and the approval all followed the contract. The attack at the end found it, and it is corrected in <a href="https://github.com/radumarias/machined/pull/54">the pull request</a>.</li>
   </ul>
   <h3>What else got through</h3>

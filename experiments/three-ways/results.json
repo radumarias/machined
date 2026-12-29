@@ -60,6 +60,10 @@
     {
      "severity": "annoyance",
      "what": "A name of nearly 255 bytes is refused as too long, because the working folder has a longer one"
+    },
+    {
+     "severity": "annoyance",
+     "what": "What a stopped `backup` left behind stays, however large, and the next one doesn't mention it"
     }
    ]
   },
@@ -106,6 +110,10 @@
     {
      "severity": "annoyance",
      "what": "If only the files of a store are private and not its folder, everybody can read the copy"
+    },
+    {
+     "severity": "annoyance",
+     "what": "What a stopped `backup` left behind stays, however large, and the next one doesn't mention it"
     }
    ]
   },
@@ -165,6 +173,10 @@
     {
      "severity": "annoyance",
      "what": "A name of nearly 255 bytes is refused as too long, because the working folder has a longer one"
+    },
+    {
+     "severity": "annoyance",
+     "what": "What a stopped `backup` left behind stays, however large, and the next one doesn't mention it"
     }
    ]
   }

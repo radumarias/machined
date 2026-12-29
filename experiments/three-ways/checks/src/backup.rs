@@ -268,7 +268,9 @@ fn repaired_if_asked<'a>(w: World<'a>, what: &str, files: &Files) -> Result<Worl
     }
     let out = run_to(w.cmd(), &w.at("out/try"));
     if out.code != Some(3) || !out.err.contains("repair") {
-        return Ok(w);
+        // Not refused, so the copy has to be whole. A new world, because this run may have mended the store.
+        w.done();
+        return Ok(world(w.t, files, &w.map, w.last));
     }
     if !out.out.is_empty() || w.at("out/try").exists() || read_files(&w.src()) != *files {
         return Err(format!("`backup` of {what} is refused, but it left something behind or printed something"));

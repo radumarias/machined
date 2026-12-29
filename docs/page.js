@@ -315,7 +315,7 @@ function threeWays() {
     row('Of these with data loss', b => count(serious(b))),
     row('Pull request', b => pull(b.pr)),
   ]));
-  $('three-bugs').append(...builds.flatMap(b => [h('h4', {}, b.title), h('ul', {}, b.blind.map(x => h('li', {}, h('strong', {}, `${sentence(x.severity).replace(/\.$/, '')}: `), rich(sentence(x.what)))))]));
+  $('three-bugs').append(...builds.flatMap(b => [h('h4', {}, b.title), h('ul', {}, b.blind.map(x => h('li', {}, h('strong', {}, `${upper(x.severity)}: `), rich(sentence(x.what)))))]));
 }
 
 /** The guesses that a reader can change, and what they do to the total. */
