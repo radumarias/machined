@@ -492,6 +492,23 @@ fn e9_what_cant_be_removed_is_named() {
     assert_eq!(fs::read(p.at("usb/monday.unfinished/mine")).unwrap(), b"mine");
 }
 
+/// Without the note, a `wal` that stays behind alone would open as an empty store.
+// rule: E9 v1
+#[test]
+fn e9_a_file_that_cant_be_removed_never_leaves_an_empty_store() {
+    let p = large("half-removed");
+    let child = halfway(&p);
+    let wal = p.at("usb/monday.unfinished/wal");
+    // A folder can't be removed as a file, by no user. Nothing can be written into it either.
+    let _ = fs::remove_file(&wal);
+    fs::create_dir(&wal).unwrap();
+    let (code, out, err) = go_on(child);
+    assert_eq!((code, out.as_str(), p.names("usb")), (Some(3), "", vec!["monday.unfinished".to_string()]), "{err}");
+    assert!(err.contains("usb/monday.unfinished"), "{err}");
+    assert!(p.at("usb/monday.unfinished/wal.synced").exists(), "nothing says any more that this copy is not whole");
+    assert_eq!(p.run(&["usb/monday.unfinished", "scan"]).0, Some(3));
+}
+
 /// The bytes change between writing and reading back.
 // rule: E9 v1
 #[test]
