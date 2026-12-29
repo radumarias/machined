@@ -1,0 +1,45 @@
+# The checks don't care who or what wrote the code. They run the same scripts as a person would.
+name: checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+# A new push makes the older run useless, so stop it and save the minutes.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: quick-${{ hashFiles('Cargo.lock') }}
+      - run: scripts/check.sh quick
+  deep:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/cargo-fuzz
+            target
+            fuzz/target
+            tools
+          key: deep-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+      - run: rustup toolchain install nightly --profile minimal -c miri,rust-src
+      - run: command -v cargo-fuzz || cargo install --locked cargo-fuzz
+      - run: scripts/check.sh deep

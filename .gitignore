@@ -11,3 +11,4 @@ tla/TraceData.tla
 tools/
 .work/
 __pycache__/
+tla/.mistake.cfg
