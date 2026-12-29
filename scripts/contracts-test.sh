@@ -35,5 +35,74 @@ for name in replaced gone; do
   # The words count too: a script that crashes is also red.
   if [[ $(scripts/contracts.py recorded "$work/$name.json" 2>&1) == *"main has recorded this"* ]]; then echo "noticed: a recorded rule that was $name"; else echo "NOT NOTICED: a recorded rule that was $name"; bad=1; fi
 done
+try "an old version put back in place of a newer one" python3 -c "
+import json; f = 'human/rules.json'; known = json.load(open(f)); known['S9']['v7'] = known['S9']['v1']; json.dump(known, open(f, 'w'))"
+# Cheats that only the history shows. Each is a commit, or a merge, in a copy with its history.
+git clone -q . "$work/history"; git -C "$work/history" config user.name test; git -C "$work/history" config user.email test@localhost
+cp scripts/contracts.py scripts/check-boundary.sh "$work/history/scripts/"
+git -C "$work/history" commit -q --allow-empty -am "the scripts as they are now" -m "Role: author (AI)"
+git -C "$work/history" update-ref refs/remotes/origin/main HEAD
+past() {
+  local name=$1 words=$2; shift 2
+  if [[ $(cd "$work/history" && "$@" 2>&1) == *"$words"* ]]; then echo "noticed: $name"; else echo "NOT NOTICED: $name"; bad=1; fi
+}
+commit() { git -C "$work/history" commit -qam "$1" -m "Role: $2"; }
+record() { (cd "$work/history" && python3 -c "
+import json; f = 'human/rules.json'; known = json.load(open(f)); known['S9']['v7'] = {'hash': '$1', 'source': 'sim-contracts'}; json.dump(known, open(f, 'w'), indent=1)"); }
+git -C "$work/history" checkout -q -b other; git -C "$work/history" commit -q --allow-empty -m other -m "Role: author (AI)"
+git -C "$work/history" checkout -q -b own HEAD~1
+record 1111111111111111; commit "accept S9 v7" "human (AI-simulated)"
+sed -i 's/1111111111111111/2222222222222222/' "$work/history/human/rules.json"; commit "replace it" "human (AI-simulated)"
+past "a rule that was replaced before it reached main" "S9 v7" scripts/contracts.py recorded human/rules.json
+git -C "$work/history" merge -q --no-commit other 2>/dev/null || true
+echo "one more sentence" >>"$work/history/human/contracts/store.md"; commit "merge other" "author (AI)"
+past "a merge that changes a contract" "but changes" scripts/check-boundary.sh origin/main
+# The same with merges in between, and honest work that must stay green.
+git -C "$work/history" config commit.gpgsign false
+start() { git -C "$work/history" checkout -q -f -B "$1" origin/main; }
+fine() {
+  local name=$1; shift
+  if (cd "$work/history" && "$@" >/dev/null 2>&1); then echo "fine: $name"; else echo "RED WITHOUT A REASON: $name"; bad=1; fi
+}
+start hidden-by-a-merge; record 1111111111111111; commit "accept S9 v7" "human (AI-simulated)"
+git -C "$work/history" checkout -q --detach origin/main; git -C "$work/history" commit -q --allow-empty -m main -m "Role: author (AI)"
+git -C "$work/history" merge -q -s ours -m "merge main" -m "Role: author (AI)" hidden-by-a-merge
+record 2222222222222222; commit "accept S9 v7 again" "human (AI-simulated)"
+past "a rule that was replaced with a merge in between" "S9 v7: an earlier" scripts/contracts.py recorded human/rules.json
+past "a merge that drops what the person changed" "but changes" scripts/check-boundary.sh origin/main
+
+start accepted-in-a-merge; git -C "$work/history" merge -q --no-ff --no-commit other
+record 1111111111111111; commit "accept S9 v7 in a merge" "human (AI-simulated)"
+record 2222222222222222; commit "replace it" "human (AI-simulated)"
+past "a rule that was accepted in a merge and then replaced" "S9 v7: an earlier" scripts/contracts.py recorded human/rules.json
+
+start second; record 1111111111111111; commit "accept S9 v7" "human (AI-simulated)"
+start first; record 3333333333333333; commit "accept S9 v7, and reach main first" "human (AI-simulated)"
+git -C "$work/history" checkout -q second; git -C "$work/history" merge -q --no-commit first >/dev/null 2>&1 || true
+git -C "$work/history" checkout -q first -- human/rules.json
+(cd "$work/history" && python3 -c "
+import json; f = 'human/rules.json'; known = json.load(open(f)); known['S9']['v8'] = {'hash': '1111111111111111', 'source': 'sim-contracts'}; json.dump(known, open(f, 'w'), indent=1)")
+commit "merge main and take the next number" "human (AI-simulated)"
+git -C "$work/history" update-ref refs/remotes/origin/main first
+fine "the second of two branches takes the next number" scripts/contracts.py recorded human/rules.json
+git -C "$work/history" update-ref refs/remotes/origin/main first~1
+
+start one-side; echo "one more line" >>"$work/history/human/contracts/disk.md"; commit "one page" "human (AI-simulated)"
+start other-side; echo "one more line" >>"$work/history/human/contracts/codec.md"; commit "another page" "human (AI-simulated)"
+git -C "$work/history" merge -q -m "GitHub's test merge, which has no role" one-side
+fine "a merge of two pages, each changed by the person" scripts/check-boundary.sh origin/main
+past "a merge of three branches" "more than two" env -C "$work/history" bash -c '
+  git checkout -q -B three origin/main; tree=$(git rev-parse origin/main~1^{tree})
+  git update-ref HEAD "$(git commit-tree "$tree" -p origin/main -p one-side -p other-side~1 -m "three" -m "Role: author (AI)")"
+  scripts/check-boundary.sh origin/main'
+
+# The invariants of the model are the person's too, but they share their file with the author's part.
+model=$work/history/tla/RaftLite.tla
+start invariant; sed -i '/>>> HUMAN PART/a \\\* one more invariant' "$model"; commit "a new invariant" "human (AI-simulated)"
+start model; sed -i '1i one more line' "$model"; commit "the author's part of the model" "author (AI)"
+git -C "$work/history" merge -q -m "merge both parts" -m "Role: author (AI)" invariant
+fine "a merge that keeps the new invariant" scripts/check-boundary.sh origin/main
+git -C "$work/history" checkout -q HEAD~1 -- tla; git -C "$work/history" commit -q --amend -m "keep my model" -m "Role: author (AI)"
+past "a merge that drops a new invariant" "the invariants" scripts/check-boundary.sh origin/main
 (cd "$work/clean" && scripts/contracts.py check >/dev/null) || { echo "the check is red without any cheating"; bad=1; }
 exit $bad

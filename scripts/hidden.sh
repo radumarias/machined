@@ -29,6 +29,15 @@ if ! grep -q "$(sha256sum "crates/minikv/tests/$name.rs" | cut -d' ' -f1)" human
   echo "the hidden tests are not the ones that were promised in human/acceptance/COMMITMENT.md"; exit 1
 fi
 count=$(grep -c '#\[test\]' "crates/minikv/tests/$name.rs")
+# The programs beside `minikv` that some hidden tests need. They find them by these names.
+if grep -q MINIKV_TEST_NODE "crates/minikv/tests/$name.rs"; then
+  cargo build -q --profile test -p testkit --bin minikv-test-node || { echo "minikv-test-node doesn't build"; exit 1; }
+  export MINIKV_TEST_NODE=$PWD/target/debug/minikv-test-node
+fi
+if grep -q MINIKV_OLDER "crates/minikv/tests/$name.rs"; then
+  MINIKV_OLDER=$(scripts/older.sh) || { echo "the older program doesn't build"; exit 1; }
+  export MINIKV_OLDER
+fi
 # Without the file that proptest would leave behind with the failing case in it.
 if PROPTEST_FAILURE_PERSISTENCE=off cargo test -p minikv --test "$name" >"$work/log" 2>&1 && grep -q "^test result: ok. $count passed" "$work/log"; then
   echo "all $count hidden tests passed"; exit 0
