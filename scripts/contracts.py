@@ -331,6 +331,9 @@ def sources_page(found):
         entries = [s for s in found.values() if s["who"] == who]
         if entries:
             out += ["", f"## {title}", ""]
+            if who == "person":
+                out += ["Word for word, as speech recognition wrote it down, with its mistakes. The tool has no links to single messages, so the message's ID stands here.",
+                        "**Before this project becomes public, the person reads this list and strikes what shouldn't be in it.**", ""]
         for s in entries:
             place = f"[{s['tool']}]({s['link']})" if s.get("link") else s["tool"]
             quote = f'<br>"{s["quote"]}"' if s.get("quote") else ""

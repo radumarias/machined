@@ -17,6 +17,9 @@ Read the proposal, then everything it could touch: `human/contracts/`, `human/de
 * **Against the code:** files, messages or limits that exist already and wouldn't fit. Can the version before this one read what the new one writes?
 * **Holes:** a case that the rules leave open and that will come up.
 
+You may run the code to see what it does today. Two things go into lists of their own: faults that the code has already, and guesses that are
+in the proposal's own list, unless one of them collides with something.
+
 For each finding: the two places, linked, the case that shows it, how sure you are, and the choice the person has. **You don't choose.** Don't pad the list: "no contradiction found, I read these files" is a
 good answer. Put the result into the issue.
 
