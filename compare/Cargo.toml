@@ -1,0 +1,19 @@
+[package]
+name = "compare"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Runs this version of the code and the previous one side by side: same answers, readable files, cost."
+
+# On its own, because the previous version is only there after scripts/prev.sh.
+[workspace]
+
+[dependencies]
+minikv = { path = "../crates/minikv" }
+minikv-prev = { path = "../.prev" }
+testkit = { path = "../crates/testkit" }
+reference = { path = "../crates/reference" }
+
+[profile.release]
+debug = 1

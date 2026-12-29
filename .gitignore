@@ -12,3 +12,5 @@ tools/
 .work/
 __pycache__/
 tla/.mistake.cfg
+.prev/
+compare/target/
