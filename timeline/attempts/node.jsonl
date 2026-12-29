@@ -1,0 +1,1 @@
+{"part": "node", "attempt": 1, "at": "2026-12-29T04:28:37Z", "seconds": 17, "built": true, "passed": 0, "failed": ["n1_every_node_restarts_at_once", "n1_n2_no_acknowledged_write_is_lost_when_nodes_are_killed", "n3_a_minority_does_not_say_ok", "n4_bad_input_stops_nothing"], "ok": false}
