@@ -1,0 +1,374 @@
+{
+ "note": "Recorded as the phases ran. `total_tokens` is the one number the tool reports for a helper agent; it has no split into input, output and cache.",
+ "findings": [
+  {
+   "id": "F1",
+   "staged": false,
+   "mistake_in": "test",
+   "rules": [
+    "S3",
+    "S6"
+   ],
+   "title": "Two tests from one contract contradicted each other",
+   "case": "One synced write, log cut to 0 bytes: one test wanted an empty store, the other an error",
+   "found_by": "property tests",
+   "missed_by": [],
+   "outcome": "The test was wrong and changed",
+   "pr": 1,
+   "decision": 1,
+   "fix": "1bebc2a"
+  },
+  {
+   "id": "F2",
+   "staged": false,
+   "mistake_in": "harness",
+   "rules": [
+    "R3"
+   ],
+   "title": "The simulator called a healthy cluster stuck",
+   "case": "Seed 9: a node that still leads an old term ignores the call to campaign",
+   "found_by": "simulation",
+   "missed_by": [],
+   "outcome": "The simulator was wrong and changed",
+   "pr": 3,
+   "decision": 2,
+   "fix": "52e8f5b"
+  },
+  {
+   "id": "F3",
+   "staged": false,
+   "mistake_in": "harness",
+   "rules": [],
+   "title": "The attempt counter crashed in a fresh clone",
+   "case": "Git keeps no empty folders",
+   "found_by": "the author agents",
+   "missed_by": [],
+   "outcome": "Fixed. The first run of three agents wasn't recorded",
+   "pr": null,
+   "decision": null,
+   "fix": "34884c2"
+  },
+  {
+   "id": "F4",
+   "staged": false,
+   "mistake_in": "contract",
+   "rules": [
+    "G4"
+   ],
+   "title": "The rule for a failed group didn't say what an error means",
+   "case": "72 of 102 interleavings told a thread that its safe data had failed",
+   "found_by": "the author agent's question, then the review",
+   "missed_by": [
+    "thread interleavings",
+    "example tests"
+   ],
+   "outcome": "The rule changed twice, then two lines of code",
+   "pr": 2,
+   "decision": 3,
+   "fix": "e4ec6ea"
+  },
+  {
+   "id": "F5",
+   "staged": false,
+   "mistake_in": "code",
+   "rules": [
+    "R3",
+    "R4"
+   ],
+   "title": "A node could lose an entry it had acknowledged",
+   "case": "A sync fails, only the process restarts, then the power goes",
+   "found_by": "review",
+   "missed_by": [
+    "example tests",
+    "simulation",
+    "TLA+ trace check",
+    "hidden tests"
+   ],
+   "outcome": "Fixed. The simulator learned the missing case and finds the bug at seed 0",
+   "pr": 3,
+   "decision": 5,
+   "fix": "8798cb0"
+  },
+  {
+   "id": "F6",
+   "staged": false,
+   "mistake_in": "contract",
+   "rules": [],
+   "title": "Two sections disagreed on the order of the arguments",
+   "case": "No node ever started",
+   "found_by": "end-to-end tests",
+   "missed_by": [],
+   "outcome": "The contract changed",
+   "pr": 4,
+   "decision": 4,
+   "fix": "be73479"
+  },
+  {
+   "id": "F7",
+   "staged": false,
+   "mistake_in": "code",
+   "rules": [
+    "E1"
+   ],
+   "title": "Two stores that create their folder at once: one fails",
+   "case": "Six stores under one new folder",
+   "found_by": "the node's author, in scratch runs",
+   "missed_by": [
+    "end-to-end tests",
+    "review"
+   ],
+   "outcome": "Fixed, with a test",
+   "pr": 1,
+   "decision": null,
+   "fix": "c141bc8"
+  },
+  {
+   "id": "F8",
+   "staged": false,
+   "mistake_in": "contract",
+   "rules": [
+    "S6"
+   ],
+   "title": "The rule promised more than anyone can keep",
+   "case": "Two files damaged at the same time",
+   "found_by": "review",
+   "missed_by": [
+    "property tests"
+   ],
+   "outcome": "The rule now covers damage in one place",
+   "pr": 1,
+   "decision": 6,
+   "fix": "fcc1d09"
+  },
+  {
+   "id": "F9",
+   "staged": false,
+   "mistake_in": "code",
+   "rules": [
+    "S6"
+   ],
+   "title": "The store trusted a note that wasn't on the disk",
+   "case": "The note's own sync fails, the process restarts, the power goes, one byte is damaged",
+   "found_by": "attack",
+   "missed_by": [
+    "example tests",
+    "property tests",
+    "simulation",
+    "fuzzing",
+    "review",
+    "hidden tests"
+   ],
+   "outcome": "Fixed. The same mistake as F5, in another file",
+   "pr": 4,
+   "decision": 7,
+   "fix": "353e022"
+  },
+  {
+   "id": "F10",
+   "staged": false,
+   "mistake_in": "contract",
+   "rules": [
+    "N3",
+    "N4"
+   ],
+   "title": "Connections that stay open stop a node or make it deaf",
+   "case": "About 1,100 idle connections, or 128 with a lower limit",
+   "found_by": "attack, and the review at the same time",
+   "missed_by": [
+    "end-to-end tests"
+   ],
+   "outcome": "The contract got limits (N5), the code follows",
+   "pr": 4,
+   "decision": 8,
+   "fix": "353e022"
+  },
+  {
+   "id": "F11",
+   "staged": false,
+   "mistake_in": "contract",
+   "rules": [
+    "N3"
+   ],
+   "title": "Writes piled up during an outage block new ones",
+   "case": "600 clients, 18 seconds without a majority: 8.7 s for one small write",
+   "found_by": "attack",
+   "missed_by": [
+    "end-to-end tests",
+    "review"
+   ],
+   "outcome": "A leader now holds at most 1 MiB that isn't committed",
+   "pr": 4,
+   "decision": 8,
+   "fix": "353e022"
+  },
+  {
+   "id": "F12",
+   "staged": false,
+   "mistake_in": "code",
+   "rules": [
+    "N5"
+   ],
+   "title": "Starting a node on a plain store by mistake locked that store",
+   "case": "put, then node on the same folder, then put",
+   "found_by": "review, and the attack at the same time",
+   "missed_by": [
+    "end-to-end tests"
+   ],
+   "outcome": "The folder is refused before anything changes",
+   "pr": 4,
+   "decision": 8,
+   "fix": "353e022"
+  },
+  {
+   "id": "F13",
+   "staged": false,
+   "mistake_in": "code",
+   "rules": [
+    "S4"
+   ],
+   "title": "Two more places trusted an unfinished step",
+   "case": "A failed directory sync inside compact, or a first open that fails halfway",
+   "found_by": "the author agent, looking for the same mistake elsewhere",
+   "missed_by": [
+    "simulation",
+    "attack",
+    "review"
+   ],
+   "outcome": "Fixed",
+   "pr": 4,
+   "decision": 9,
+   "fix": "353e022"
+  },
+  {
+   "id": "F14",
+   "staged": false,
+   "mistake_in": "code",
+   "rules": [
+    "S4"
+   ],
+   "title": "The fix for F9 brought a new way to lose a write",
+   "case": "A needless sync fails and the next open trusts the file. Simulated life 5,717",
+   "found_by": "a longer simulation",
+   "missed_by": [
+    "example tests",
+    "property tests",
+    "a short simulation of 300 lives"
+   ],
+   "outcome": "Fixed. Every attempt now simulates 20,000 lives",
+   "pr": 4,
+   "decision": 9,
+   "fix": "224fcf8"
+  }
+ ],
+ "pull_requests": [
+  {
+   "n": 1,
+   "title": "Rewrite the store from its contract",
+   "part": "store",
+   "failed": 1,
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it changes a test",
+   "ci": "before CI, run by hand",
+   "state": "merged"
+  },
+  {
+   "n": 2,
+   "title": "Let many threads share one disk sync",
+   "part": "group",
+   "failed": 0,
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it changes a rule",
+   "ci": "before CI, run by hand",
+   "state": "merged"
+  },
+  {
+   "n": 3,
+   "title": "Replicate the log between nodes",
+   "part": "raft",
+   "failed": 1,
+   "risk": "high",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it changes the simulator",
+   "ci": "before CI, run by hand",
+   "state": "merged"
+  },
+  {
+   "n": 4,
+   "title": "Run real nodes that talk to each other",
+   "part": "node",
+   "failed": 1,
+   "risk": "high",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it changes the contract",
+   "ci": [
+    52453933835,
+    52456744792
+   ],
+   "state": "open"
+  }
+ ],
+ "agent_runs": [
+  {
+   "role": "author",
+   "what": "store",
+   "total_tokens": 216286,
+   "seconds": 1500.7,
+   "pr": 1
+  },
+  {
+   "role": "author",
+   "what": "group",
+   "total_tokens": 149685,
+   "seconds": 77.6,
+   "pr": 2
+  },
+  {
+   "role": "author",
+   "what": "raft",
+   "total_tokens": 205750,
+   "seconds": 285.1,
+   "pr": 3
+  },
+  {
+   "role": "author",
+   "what": "node",
+   "total_tokens": 210665,
+   "seconds": 918.8,
+   "pr": 4
+  },
+  {
+   "role": "reviewer",
+   "what": "pull requests 1 to 3",
+   "total_tokens": 223552,
+   "seconds": 362.5,
+   "pr": null
+  },
+  {
+   "role": "attacker",
+   "what": "all parts",
+   "total_tokens": 272042,
+   "seconds": 1140.8,
+   "pr": null
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 4",
+   "total_tokens": 199255,
+   "seconds": 290.4,
+   "pr": 4
+  },
+  {
+   "role": "author",
+   "what": "fixes after the attack",
+   "total_tokens": 237569,
+   "seconds": 650.5,
+   "pr": 4
+  }
+ ]
+}
