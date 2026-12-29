@@ -4,7 +4,7 @@
 #   scripts/check.sh quick    complexity, rules and links, what we ship, build, lint, every ordinary test, the role boundary
 #   scripts/check.sh deep     long simulations, thread interleavings, Miri, a short fuzz run, TLA+
 #
-# Slow ones stay commands to run by hand: mutation testing, the planted bugs (experiments/run.py), Kani, the whole TLA+ model.
+# Slow ones stay commands to run by hand: mutation testing, the planted bugs (experiments/run.py, which plants them in commit 8954b17), Kani, the whole TLA+ model.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 say() { printf '\n== %s\n' "$*"; }
