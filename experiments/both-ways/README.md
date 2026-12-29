@@ -12,7 +12,7 @@ The same three briefs were built once by an AI with its own tests, and once with
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | AI, at list price | $3.18 | $15.16 | $5.51 | $27.50 | $4.92 | $32.52 | $13.61 | **$75.17** |
 | AI time | 1.8 min | 15.0 min | 5.5 min | 30.2 min | 6.4 min | 42.3 min | 13.8 min | **87.5 min** |
-| CI | 2 min, $0.01 | 36 min, $0.22 | 4 min, $0.02 | 34 min, $0.20 | 2 min, $0.01 | 84 min, $0.50 | 8 min, $0.05 | **154 min, $0.92** |
+| CI | 2 min, $0.01 | 36 min, $0.22 | 4 min, $0.02 | 34 min, $0.20 | 2 min, $0.01 | 94 min, $0.56 | 8 min, $0.05 | **164 min, $0.98** |
 | Changed lines, product and tests | 20 and 50 | 31 and 168 | 219 and 232 | 333 and 475 | 279 and 446 | 350 and 1072 | 518 and 728 | **714 and 1715** |
 | Most complex function | 10 | 10 | 11 | 10 | 14 | 10 | 14 | **10** |
 | Final checks passed | 29 of 29 | 29 of 29 | 38 of 38 | 38 of 38 | 33 of 33 | 31 of 33 | 100 of 100 | **98 of 100** |
@@ -78,11 +78,13 @@ SmartBear's advice is to stay [under 500 lines an hour](https://smartbear.com/le
 
 ## What follows for the method
 
-For a small change with good tests around it, the full method is too much. Its price is mostly the second session. The review found bugs that the tests had missed, and the hidden tests one. The clash check found the most, before any code, and it is the cheapest of the three. And a contract needs one more look, back at the brief: does it promise less than the person asked for?
+For a small change with good tests around it, the full method is too much. About half of its price is the second session, and the contract, the pages and the extra tests are most of the rest. What paid off most was asking before the code. So a lighter way for small changes is worth trying: the brief, the guesses and the review, without hidden tests. That is an idea and not measured yet.
+
+And a contract needs one more look, back at the brief: does it promise less than the person asked for?
 
 ## Do it again
 
-[BRIEFS.md](BRIEFS.md) has the briefs. [plain-base.sh](plain-base.sh) makes the starting point of the plain side. The final checks are in [checks/](checks/CHECKS.md), with 40 wrong versions that they catch and a second right one that they accept. Their hash was published before the first build:
+[BRIEFS.md](BRIEFS.md) has the briefs. [plain-base.sh](plain-base.sh) makes the starting point of the plain side. The final checks are in [checks/](checks/CHECKS.md), with 36 wrong versions that they catch and a second right one that they accept. Their hash was published before the first build:
 
     find . -type f ! -name Cargo.lock | sort | xargs sha256sum | sha256sum
     70107062c2a1c00f652608001e4494482575e45312ba94d26becf739ef0875e6

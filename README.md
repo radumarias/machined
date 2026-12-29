@@ -59,6 +59,14 @@ flowchart TB
 11. **Easy undo.** New behavior ships [behind a flag](docs/RELEASE.md), and a bad release is switched off in place.
 12. **Test the tests.** Mutation testing breaks the code on purpose, and planted bugs show [which technique catches what](docs/RESULTS.md).
 
+## Is it worth it?
+
+We built [three features twice](experiments/both-ways/README.md), once by an AI with its own tests and once with the whole method. **Here it wasn't.** The method cost 5.5 times as much AI, 75.17 dollars against 13.61, and it didn't let fewer bugs
+through: four against two. The worst one came from a contract that promised less than the person had asked for, and everything built from it agreed.
+
+What it did bring: questions asked before the code and not after it, three bugs in `repair` that never got in, and simpler functions. The program already had very good tests, which the method had made, and that helped the plain side too.
+So the full method is for the parts where a mistake is expensive. For a small change with good tests, asking first and an independent review may be enough. That is a guess so far, and not measured.
+
 ## Where to look
 
 | | |
@@ -78,4 +86,10 @@ flowchart TB
 You need Rust, and for the checks also Python with `pip install lizard==1.26.2`.
 
     cargo run -p minikv -- mydir put milk 2
+    cargo run -p minikv -- mydir put session anna ttl 1800
+    cargo run -p minikv -- mydir count
+    cargo run -p minikv -- mydir repair
     scripts/check.sh quick
+
+* **Before your first key with a `ttl`:** a program from before this feature won't open that folder until such keys have ended and `compact` ran. Nothing is lost by going back, it just waits.
+* **`repair` gives up what comes after the damage,** and it says so. The old files stay in the folder as copies, but the program can't put them back.

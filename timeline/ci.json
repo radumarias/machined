@@ -2428,5 +2428,41 @@
     "seconds": 321
    }
   ]
+ },
+ {
+  "id": 52517588331,
+  "attempt": 1,
+  "at": "2026-12-29T12:10:13Z",
+  "branch": "repair-build",
+  "commit": "16c0ead",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 65
+   },
+   {
+    "name": "review",
+    "result": "success",
+    "seconds": 8
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 214
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 27
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 96
+   }
+  ]
  }
 ]
