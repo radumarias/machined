@@ -8,7 +8,7 @@ use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: minikv <dir> put K V | put K V ttl SECONDS | del K | get K | scan | count [PREFIX] | compact | load
+const USAGE: &str = "usage: minikv <dir> put K V | put K V ttl SECONDS | del K | get K | scan | count [PREFIX] | compact | load | repair
        minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)
 SECONDS is a whole number from 1 to 1000000000.";
 
@@ -34,6 +34,9 @@ fn main() -> ExitCode {
     let bytes: Vec<&[u8]> = args.iter().map(|a| a.as_encoded_bytes()).collect();
     if let [_, b"node", id, addrs] = bytes[..] {
         return node(args[0].as_ref(), id, addrs);
+    }
+    if let [_, b"repair"] = bytes[..] {
+        return repair(args[0].as_ref()).unwrap_or_else(store_error);
     }
     let Some(command) = bytes.get(1..).and_then(parse_command) else { return wrong_usage(USAGE) };
     run(args[0].as_ref(), command).unwrap_or_else(store_error)
@@ -96,11 +99,21 @@ fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
 /// A node writes `raft` before its store, so a store without one is not a node's.
 // rule: N5 v2
 fn refuse_plain_store(dir: &Path) -> io::Result<()> {
-    let has = |name: &&str| dir.join(name).exists();
-    if !has(&"raft") && ["wal", "wal.synced", "snapshot"].iter().any(has) {
+    if !dir.join("raft").try_exists()? && has_store(dir)? {
         return Err(io::Error::other("this folder holds a store that belongs to no node"));
     }
     Ok(())
+}
+
+/// A folder that can't be looked into is an error, and not one without a store.
+// rule: S21 v2
+fn has_store(dir: &Path) -> io::Result<bool> {
+    for name in ["wal", "wal.synced", "snapshot"] {
+        if dir.join(name).try_exists()? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Takes the folder, and creates it if needed. The caller has it until the file is dropped.
@@ -121,7 +134,7 @@ fn lock(dir: &Path) -> io::Result<File> {
 fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
     let _lock = lock(dir)?;
     // N2: a write of its own would shift every later one of a node.
-    if command.writes() && dir.join("raft").exists() {
+    if command.writes() && dir.join("raft").try_exists()? {
         return Err(io::Error::other("this store belongs to a node, which takes the writes").into());
     }
     let mut store = Store::open(FsDisk::open(dir)?)?;
@@ -138,6 +151,23 @@ fn carry_out(store: &mut Store<FsDisk>, command: Command, out: &mut impl Write) 
         Command::Load => load(store, out),
         change => acknowledge(store, change, out).map(|()| ExitCode::SUCCESS),
     }
+}
+
+/// Unlike the other commands it creates no folder, so that a mistyped name is no empty store.
+// rule: S20 v2, S21 v2
+fn repair(dir: &Path) -> Result<ExitCode, Error> {
+    if !has_store(dir)? {
+        return Err(Error::Invalid("there is no store in this folder to repair"));
+    }
+    let _lock = lock(dir)?;
+    let (store, set_aside) = Store::repair(FsDisk::open(dir)?)?;
+    let said = writeln!(io::stdout(), "ok {}", store.last_seq());
+    let Some(set_aside) = set_aside else { return Ok(said.map(|()| ExitCode::SUCCESS)?) };
+    // Like an error of the repair itself: one line that says everything.
+    said.map_err(|e| io::Error::new(e.kind(), format!("{e}; {set_aside}; run repair again")))?;
+    // The store is repaired either way, so a closed stderr is no reason to stop.
+    let _ = writeln!(io::stderr(), "minikv: {set_aside}");
+    Ok(ExitCode::SUCCESS)
 }
 
 fn get(store: &Store<FsDisk>, key: &[u8], out: &mut impl Write) -> Result<ExitCode, Error> {

@@ -3,7 +3,7 @@
 
 # A node
 
-Page version 4. Part of the [contracts](CONTRACTS.md). Builds on [Replication](raft.md), [Store](store.md) and [Command line](cli.md).
+Page version 5. Part of the [contracts](CONTRACTS.md). Builds on [Replication](raft.md), [Store](store.md) and [Command line](cli.md).
 
 ## 1. Goal
 
@@ -67,6 +67,7 @@ classDiagram
   1. Send `flag new-send on` to every node that has the older program. If one of them restarts before its turn, send it again there, because a restart switches it off.
   2. Stop one node and start it again on its folder with the new program. Then the next one. After the last one nothing is left to switch.
 * Taking out the flag `new-send` isn't behind a flag. The only way to undo it is the older program on each node. In the simulated release the flag was on for only 11 seconds without a planted bug.
+* After going back, the old weakness returns until the new way is switched on: a node that restarts under load may never catch up. So send `flag new-send on` to each node right after going back, and again after any restart there, because a restart switches it off.
 * Which commit the older program is stands in [change 18](../changes/0018-settle-new-send.md). [N7](#n7) is checked with it once, before that change is merged, and the result is kept. After that no older version is kept or tested. A later change that needs such a promise has to say so itself.
 * A leader doesn't slow down writes for a node that is far behind.
 * It listens on its own address for the other nodes and for clients. A client connects over TCP and sends lines. Each gets one line back.

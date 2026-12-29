@@ -24,7 +24,7 @@ is the one place where they are written down. From there this script makes:
 A name in the code looks like `// rule: S4 v1, S3 v1`, right above the function. When all tests of a file check
 the same rules, `//! rule: S4 v1` at its top says it once.
 """
-import hashlib, json, re, sys, tomllib
+import hashlib, json, re, subprocess, sys, tomllib
 from collections import defaultdict
 from pathlib import Path
 
@@ -112,6 +112,18 @@ def accept(found, source):
             print(f"accepted {id} v{rule['v']}: {rule['name']}")
     order = lambda id: (id.endswith(".md"), re.sub(r"\d", "", id), int(re.sub(r"\D", "", id) or 0))
     RULES_JSON.write_text(json.dumps({id: known[id] for id in sorted(known, key=order)}, indent=1) + "\n")
+
+
+def recorded(file):
+    """What `main` has recorded never changes and never goes away. A new text is a new version beside the old one."""
+    main = subprocess.run(["git", "show", "origin/main:human/rules.json"], capture_output=True, text=True, cwd=ROOT)
+    if main.returncode:
+        sys.exit("can't read origin/main, so nobody knows what it has recorded. Run git fetch origin main")
+    now = json.loads(file.read_text())
+    lost = [f"{id} {v}" for id, versions in json.loads(main.stdout).items() for v, entry in versions.items() if now.get(id, {}).get(v) != entry]
+    if lost:
+        sys.exit(f"{', '.join(lost)}: main has recorded this, and it says something else here or is gone")
+    print("ok: everything that main has recorded is still there")
 
 
 # --- where code and tests name rules --------------------------------------------------------
@@ -409,6 +421,8 @@ def table(found, named):
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "check"
     found = rules()
+    if what == "recorded":
+        return recorded(Path(sys.argv[2]))
     if what == "accept":
         if len(sys.argv) < 3:
             sys.exit("usage: scripts/contracts.py accept <source>     the ID of an entry in human/sources/")

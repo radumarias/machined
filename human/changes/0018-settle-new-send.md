@@ -85,9 +85,15 @@ With a copy of the code in which `new-send` is on from the start. That was befor
 
 Criteria 2 to 6 were tried once with this copy, and hold there. Criteria 1, 7 and 8 need code that doesn't exist yet.
 
+## Asked while the code was being tried
+
+**What happens on the way back?** After going back to the older program its flag `new-send` is off, because no flag survives a restart. Then the old way of sending is in use again, with its known weakness: the same entry can go out many times, and a node that restarts under load may never catch up. Should the page say so?
+
+"Yes, say it on the page, in plain words: after going back, the old weakness returns until you switch the new way on. Advise doing that right after going back, and again after any restart there, since restarting turns it off." By the simulated person, on 2026-12-29.
+
 ## Acceptance criteria
 
-"The older program" is `minikv` built from the last commit of `main` before this change: `66a254bf454b85dbcee4ef5e5d1276943ff3b89c`. If `main` gets another commit in `crates/minikv/src` before this one is merged, the person's side writes the new one here. Unless a criterion says otherwise, there are three running nodes, 0, 1 and 2, and a client sends a line again after `retry` or a broken connection.
+"The older program" is `minikv` built from the last commit of `main` before this change: `0b0a67b7c40b4b00942caef76b709a3b67436a33`, the one that brought `repair`. If `main` gets another commit in `crates/minikv/src` before this one is merged, the person's side writes the new one here. Unless a criterion says otherwise, there are three running nodes, 0, 1 and 2, and a client sends a line again after `retry` or a broken connection.
 
 **Criteria 4, 5 and 6 are checked once,** before the merge, and the result is kept (D). All others stay.
 

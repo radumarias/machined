@@ -25,5 +25,7 @@ description: Turn a wish into a contract a person can accept. Use when someone d
 9. **Read it back:** a few sentences, then the guesses, then the clashes. Ask for a yes or for corrections. Silence, "hm" or "looks interesting" is no yes.
 10. **When they accept:** write `human/changes/<issue>-<name>.md` with the brief, their key words as quotes, the guesses, the corrections, who accepted it and when, and the criteria. Add a source to `human/sources/`. Run
    `scripts/contracts.py accept <source>` and `scripts/contracts.py write`. Commit all of it with `Role: human`.
+   This is still the session that talked with the person. If you go on to write the code yourself, you no longer change these files: a later answer needs the person's own commit or another session.
+11. **A rule that has to change later** gets a new version next to the recorded one, and a note in the same page of `human/changes/`: what was open, what the person said. Code and tests that name the old version turn red until they follow.
 
 **Done when** the contract is on a branch, `scripts/contracts.py check` complains only about code and tests that don't exist yet, and the person said yes.

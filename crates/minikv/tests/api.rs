@@ -179,9 +179,18 @@ mod raft {
 mod store {
     use minikv::disk::Disk;
     use minikv::codec::Op;
-    use minikv::store::{Error, Store, MAX_TTL};
+    use minikv::store::{Error, SetAside, Store, MAX_TTL};
 
     const _: () = assert!(MAX_TTL == 1_000_000_000);
+    fn _setaside_can() {
+        fn needs<T: std::fmt::Debug>() {}
+        needs::<SetAside>();
+    }
+    fn _setaside_is(x: SetAside) {
+        let SetAside { number, given_up } = x;
+        let _: u64 = number;
+        let _: Option<u64> = given_up;
+    }
     fn _error_can() {
         fn needs<T: std::fmt::Debug + std::fmt::Display + std::error::Error>() {}
         needs::<Error>();
@@ -197,6 +206,7 @@ mod store {
     fn _store_calls<D: Disk>() {
         let _: fn(D) -> Result<Store<D>, Error> = Store::<D>::open;
         let _: fn(D, Box<dyn Fn() -> u64 + Send>) -> Result<Store<D>, Error> = Store::<D>::open_with_clock;
+        let _: fn(D) -> Result<(Store<D>, Option<SetAside>), Error> = Store::<D>::repair;
         let _: for<'a, 'b> fn(&'a Store<D>, &'b [u8]) -> Option<&'a [u8]> = Store::<D>::get;
         let _: fn(&mut Store<D>, &[u8], &[u8]) -> Result<u64, Error> = Store::<D>::put;
         let _: fn(&mut Store<D>, &[u8], &[u8], u64) -> Result<u64, Error> = Store::<D>::put_ttl;

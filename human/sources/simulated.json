@@ -169,5 +169,32 @@
   "at": "2026-12-29T11:21:00Z",
   "quote": "",
   "about": "The brief, the answers, the corrections and the acceptance of the new way of sending as the only one."
+ },
+ {
+  "id": "sim-change-18-later",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0018-settle-new-send.md",
+  "at": "2026-12-29T12:26:00Z",
+  "quote": "",
+  "about": "What to say about the way back, asked while the code was being tried, and the pages joined with repair."
+ },
+ {
+  "id": "sim-change-22",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0022-repair.md",
+  "at": "2026-12-29T10:16:00Z",
+  "quote": "",
+  "about": "The brief, the corrections and the acceptance of repair."
+ },
+ {
+  "id": "sim-change-22-later",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0022-repair.md",
+  "at": "2026-12-29T11:02:00Z",
+  "quote": "",
+  "about": "The corrections of S18, S20 and S21, after the code was written, and the pages joined with counting and with keys that end."
  }
 ]
