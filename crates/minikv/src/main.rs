@@ -108,7 +108,8 @@ fn refuse_plain_store(dir: &Path) -> io::Result<()> {
 // rule: S21 v2
 fn has_store(dir: &Path) -> io::Result<bool> {
     for name in ["wal", "wal.synced", "snapshot"] {
-        if dir.join(name).try_exists()? {
+        let exists = dir.join(name).try_exists();
+        if exists.map_err(|e| io::Error::new(e.kind(), format!("can't look for {name}: {e}")))? {
             return Ok(true);
         }
     }
@@ -153,7 +154,7 @@ fn carry_out(store: &mut Store<FsDisk>, command: Command, out: &mut impl Write) 
 }
 
 /// Unlike the other commands it creates no folder, so that a mistyped name is no empty store.
-// rule: S20 v2, S21 v2
+// rule: S20 v3, S21 v2
 fn repair(dir: &Path) -> Result<ExitCode, Error> {
     if !has_store(dir)? {
         return Err(Error::Invalid("there is no store in this folder to repair"));
