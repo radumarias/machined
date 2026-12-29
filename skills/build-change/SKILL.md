@@ -17,6 +17,6 @@ description: Build an accepted contract, tests first, until every check passes. 
 7. Red in CI, or a hidden test failed? You get only the rule's ID. Read the rule again, not the test. That is an attempt too.
 8. Hand over to `review-change` in another session. Its findings are yours to fix.
 
-**Never:** change `human/`, weaken a test, look at `hidden/` branches, raise a limit, or add an exception to a check.
+**Never:** change `human/`, also not to write down an answer of the person (the session that talked with them does it), weaken a test, look at `hidden/` branches, raise a limit, or add an exception to a check.
 
 **Done when** every check is green, the review is done and, if the review allows it, the change is merged and its issue closed.
