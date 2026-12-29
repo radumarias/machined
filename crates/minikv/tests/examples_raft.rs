@@ -227,6 +227,9 @@ fn r8_a_new_node_sends_all_that_is_not_confirmed() {
     n.send_new_only(true);
     n.send_new_only(false);
     assert_eq!(to_1(&propose(&mut n)), [(0, 4)]);
+    // All of it goes out with the next entry anyway, so an old no is no reason to send it now.
+    answer(&mut n, true, 1);
+    assert_eq!(to_1(&answer(&mut n, false, 0)), []);
 }
 
 // rule: R8 v1
@@ -268,6 +271,21 @@ fn r8_a_no_brings_what_is_missing_at_once() {
     answer(&mut n, true, 4);
     // All of it has arrived. A late copy of that no means nothing any more.
     assert_eq!(to_1(&answer(&mut n, false, 0)), []);
+}
+
+/// Entry 1 got lost, and node 1 refuses each of the five that came after it.
+// rule: R8 v1
+#[test]
+fn r8_one_gap_is_filled_once() {
+    let mut n = leader(0);
+    n.send_new_only(true);
+    (0..6).for_each(|_| drop(propose(&mut n)));
+    let sent: Vec<_> = (0..5).flat_map(|_| to_1(&answer(&mut n, false, 0))).collect();
+    assert_eq!(sent, [(0, 6)]);
+    // The next gap is another one.
+    answer(&mut n, true, 6);
+    (0..2).for_each(|_| drop(propose(&mut n)));
+    assert_eq!(to_1(&answer(&mut n, false, 0)), [(6, 2)]);
 }
 
 // rule: R8 v1

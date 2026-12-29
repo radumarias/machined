@@ -77,6 +77,11 @@ impl Cluster {
     fn deliver(&mut self, i: usize, keep: bool) -> Result<(), TestCaseError> {
         let env = if keep { self.mail[i].clone() } else { self.mail.remove(i) };
         let refused_by = matches!(env.msg, Msg::AppendReply { ok: false, .. }).then_some(env.from);
+        if let Msg::AppendReply { ok: true, match_index, .. } = env.msg {
+            // What it has confirmed is not missing, whatever it refused before.
+            let sent = &mut self.sent[env.from as usize];
+            *sent = match_index.max(*sent);
+        }
         let to = env.to;
         let out = self.nodes[to as usize].step(env).unwrap();
         if to == 0 {

@@ -269,27 +269,38 @@ impl Client {
 // rule: N3 v1, N5 v2
 #[test]
 fn n5_a_node_comes_back_when_clients_hold_every_place() {
-    comes_back("full", 0);
+    comes_back("full", 0, "");
 }
 
 /// The same, while others connect, say nothing, and connect again as soon as they are closed.
 // rule: N3 v1, N5 v2
 #[test]
 fn n5_a_node_comes_back_when_silent_connections_keep_coming() {
-    comes_back("full-silent", 200);
+    comes_back("full-silent", 200, "");
 }
 
-fn comes_back(name: &str, silent: usize) {
+/// The same, while others keep asking for the flags, which a full node has to answer too.
+// rule: N3 v1, N5 v2
+#[test]
+fn n5_a_node_comes_back_when_everybody_asks_for_flags() {
+    comes_back("full-flags", 200, "flags\n");
+}
+
+/// `others` connections come and go. Each says `line`.
+fn comes_back(name: &str, others: usize, line: &'static str) {
     let mut c = Cluster::start(name);
     let (full, _) = c.write("put a 1", FIRST);
     let (back, third) = ((full + 1) % 3, (full + 2) % 3);
     let mut writer = Client::connect(&c.addrs[full]).unwrap();
     let crowd = Crowd::hold(&c, full);
-    for _ in 0..silent {
+    for _ in 0..others {
         let (stop, addr) = (crowd.0.clone(), c.addrs[full].clone());
         std::thread::spawn(move || {
             while !stop.load(Ordering::SeqCst) {
-                let _ = TcpStream::connect(&addr).and_then(|mut conn| conn.read(&mut [0]));
+                let _ = TcpStream::connect(&addr).and_then(|mut conn| {
+                    conn.write_all(line.as_bytes())?;
+                    conn.read_to_end(&mut Vec::new())
+                });
                 std::thread::sleep(Duration::from_millis(5));
             }
         });
@@ -419,10 +430,10 @@ fn f6_the_leader_is_switched_off_in_the_middle_of_a_thousand_writes() {
         }
     }
     (0..3).for_each(|id| c.soon(id, "get k1000", "value 1000"));
-    for id in 0..3 {
-        let mut client = Client::connect(&c.addrs[id]).unwrap();
+    for addr in &c.addrs {
+        let mut client = Client::connect(addr).unwrap();
         for i in 1..=1000 {
-            assert_eq!(client.ask(&format!("get k{i}")), Some(format!("value {i}")), "F6: node {id}");
+            assert_eq!(client.ask(&format!("get k{i}")), Some(format!("value {i}")), "F6: node {addr}");
         }
     }
 }
