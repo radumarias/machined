@@ -69,9 +69,14 @@ pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, CodecError> {
     let len = (payload.len() as u32).to_le_bytes();
     let mut out = Vec::with_capacity(HEADER + payload.len());
     out.extend(len);
-    out.extend(frame_crc(len, payload).to_le_bytes());
+    let crc = frame_crc(len, payload);
+    out.extend(crc.to_le_bytes());
     out.extend(payload);
-    Ok(out)
+    // To be sure: read it back before anybody relies on it.
+    match decode_frame(&out) {
+        Ok((back, _)) if back == payload => Ok(out),
+        _ => Err(CodecError::Corrupt),
+    }
 }
 
 /// The payload of the first frame in `buf`, and the number of bytes the frame takes.
