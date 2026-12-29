@@ -24,7 +24,7 @@ run() {
     raft)  t -p minikv --test examples_raft; long cluster ;;
     node)  t -p minikv --test e2e_nodes --test adversary ;;
     # Change 7: the rules F1 to F8 and R8, version 2 of N5, and the tests of what they touch.
-    flags) t -p minikv --test examples_flags --test examples_raft --test prop_raft --test api --test dst --test e2e_nodes --test adversary
+    flags) t -p minikv --test examples_flags --test examples_raft --test prop_raft --test api --test dst --test e2e_nodes --test e2e_wire --test adversary
            long cluster ;;
     # A rewrite that must change nothing: every test, and the previous version next to this one.
     simplify) t --workspace; long store; long cluster
