@@ -77,4 +77,4 @@ Written by a separate agent from the [criteria](../changes/0042-repair-keeps-mor
 5470a50307e36b458409475823a815e88711cc31089c51d313c28461d7de6498  repair-keeps-more.rs
 ```
 
-The file joined `main` after the change was finished ([#48](https://github.com/radumarias/machined/issues/48)) and runs with every quick check. Only its first lines changed, which say now that anyone may read it, and two long types got a name, because the linter asked for it.
+The file joined `main` after the change was finished ([#48](https://github.com/radumarias/machined/issues/48)) and runs with every quick check. No test checks anything else than before. The first lines say now that anyone may read it, two long types got a name, because the linter asked for it, and `s19_a_second_stop_in_the_next_repair` checks the same cases side by side, to take less time.

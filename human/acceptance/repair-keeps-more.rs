@@ -1112,31 +1112,38 @@ fn s19_c5_a_stop_at_every_disk_call() {
 // rule: S19 v1
 #[test]
 fn s19_a_second_stop_in_the_next_repair() {
-    for case in damaged_cases() {
-        let p = case.readable();
-        let start = Sim::with(&case.files);
-        for (first, fault) in (0..calls_of_repair(&start)).flat_map(|at| [(at, Fault::Power), (at, Fault::Once)]) {
-            let disk = start.fork();
-            disk.fail_after(first, fault);
+    // The cases don't touch each other and run side by side.
+    std::thread::scope(|all| {
+        for case in damaged_cases() {
+            all.spawn(move || stopped_twice(&case));
+        }
+    });
+}
+
+fn stopped_twice(case: &Case) {
+    let p = case.readable();
+    let start = Sim::with(&case.files);
+    for (first, fault) in (0..calls_of_repair(&start)).flat_map(|at| [(at, Fault::Power), (at, Fault::Once)]) {
+        let disk = start.fork();
+        disk.fail_after(first, fault);
+        drop(Store::repair(disk.clone()));
+        let disk = if fault == Fault::Once { disk.restart() } else { disk.power_cut(None) };
+        let middle = disk.files();
+        for second in 0..calls_of_repair(&disk) {
+            let disk = disk.fork();
+            disk.fail_after(second, Fault::Power);
             drop(Store::repair(disk.clone()));
-            let disk = if fault == Fault::Once { disk.restart() } else { disk.power_cut(None) };
-            let middle = disk.files();
-            for second in 0..calls_of_repair(&disk) {
-                let disk = disk.fork();
-                disk.fail_after(second, Fault::Power);
-                drop(Store::repair(disk.clone()));
-                let disk = disk.power_cut(Some(Chance(second as u64)));
-                let what = format!("{}: {fault:?} at call {first}, then the power at call {second}", case.what);
-                nothing_lost(&case.files, &disk.files(), &what);
-                copies_are_whole(&[&case.files, &middle], &disk.files(), &what);
-                match Store::open(disk.fork()) {
-                    Ok(s) => assert!(is_exactly(&s, p), "S19: {what}: `open` gives {}", s.last_seq()),
-                    Err(Error::Corrupt(_)) => {}
-                    Err(e) => panic!("S19: {what}: `open` says {e}"),
-                }
-                let (s, _) = Store::repair(disk).unwrap_or_else(|e| panic!("S19: {what}: the third says {e}"));
-                assert!(is_exactly(&s, p), "S19: {what}: the third gives {}", s.last_seq());
+            let disk = disk.power_cut(Some(Chance(second as u64)));
+            let what = format!("{}: {fault:?} at call {first}, then the power at call {second}", case.what);
+            nothing_lost(&case.files, &disk.files(), &what);
+            copies_are_whole(&[&case.files, &middle], &disk.files(), &what);
+            match Store::open(disk.fork()) {
+                Ok(s) => assert!(is_exactly(&s, p), "S19: {what}: `open` gives {}", s.last_seq()),
+                Err(Error::Corrupt(_)) => {}
+                Err(e) => panic!("S19: {what}: `open` says {e}"),
             }
+            let (s, _) = Store::repair(disk).unwrap_or_else(|e| panic!("S19: {what}: the third says {e}"));
+            assert!(is_exactly(&s, p), "S19: {what}: the third gives {}", s.last_seq());
         }
     }
 }
