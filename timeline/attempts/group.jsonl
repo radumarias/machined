@@ -1,0 +1,3 @@
+{"part": "group", "attempt": 1, "at": "2026-12-29T03:46:53Z", "seconds": 0, "built": true, "passed": 6, "failed": [], "ok": true}
+{"part": "group", "attempt": 2, "at": "2026-12-29T04:13:32Z", "seconds": 12, "built": true, "passed": 6, "failed": [], "ok": true}
+{"part": "group", "attempt": 3, "at": "2026-12-29T04:31:28Z", "seconds": 2, "built": true, "passed": 6, "failed": [], "ok": true}
