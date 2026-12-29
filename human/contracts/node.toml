@@ -22,7 +22,7 @@ example = "`minikv shop0 node 0 10.0.0.1:7000,10.0.0.2:7000,10.0.0.3:7000` start
 [[command]]
 say = "put K V"
 answer = "`ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now. After `retry` the write may still happen, so sending it again can apply it twice"
-example = "`put milk 2` gives `ok 12`: it is the twelfth write of the cluster"
+example = "`put milk 2` gives `ok 12`: it is entry 12 of the log"
 
 [[command]]
 say = "del K"
@@ -37,4 +37,4 @@ example = "after `put milk 2`, `get milk` gives `value 2`"
 [[command]]
 say = "status"
 answer = "`<role> <term> <commit index> <applied index>`, with the role as `leader`, `follower` or `candidate`"
-example = "`leader 3 13 13`: it leads term 3, and all 13 writes are in its store"
+example = "`leader 3 13 13`: it leads term 3, and all 13 entries are committed and applied"

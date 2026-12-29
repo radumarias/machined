@@ -3,7 +3,7 @@
 
 # Group commit
 
-Part of the [contracts](CONTRACTS.md). In the code: `minikv::group`.
+Page version 1. Part of the [contracts](CONTRACTS.md). In the code: `minikv::group`.
 
 ## 1. Goal
 
@@ -73,7 +73,7 @@ None beyond the rules. The sink decides where the data goes.
 ## 5. When things fail
 
 * <a id="g4"></a>**G4 v1 Failure is shared.** After the sink fails once, the sink is not called again and every later `commit` returns `GroupError`. A `commit` that is still waiting returns `Ok` if a sync already made its data durable (G1), and `GroupError` if not. So `GroupError` means "maybe in the log", never "not in the log".
-  *Depends on:* [G1](#g1)
+  *Depends on:* [G1 v1](#g1)
   *Decided in:* [decision 3](../decisions/0003-what-an-error-promises.md)
 
 ## 6. Out of scope

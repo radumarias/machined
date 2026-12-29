@@ -3,7 +3,7 @@
 
 # Replication
 
-Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md), [Store](store.md) and [Disk](disk.md). In the code: `minikv::raft`.
+Page version 1. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md), [Store](store.md) and [Disk](disk.md). In the code: `minikv::raft`.
 
 ## 1. Goal
 
@@ -159,7 +159,7 @@ An entry's data is bytes. The examples show it as words, in a cluster of the nod
 ## 5. When things fail
 
 * <a id="r7"></a>**R7 v1 Damage and failure.** S6, S7 and S9 hold for the `raft` file and for `Node` too. Proposing data that does not fit in one frame is `Invalid` and changes nothing.
-  *Depends on:* [S6](store.md#s6), [S7](store.md#s7), [S9](store.md#s9), [C6](codec.md#c6)
+  *Depends on:* [S6 v1](store.md#s6), [S7 v1](store.md#s7), [S9 v1](store.md#s9), [C6 v1](codec.md#c6)
 
 ## 6. Out of scope
 
