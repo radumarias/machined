@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load
-       minikv node <dir> <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)";
+       minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)";
 
 enum Command<'a> {
     Put(&'a [u8], &'a [u8]),
@@ -29,7 +29,7 @@ fn main() -> ExitCode {
         [_, b"scan"] => Command::Scan,
         [_, b"compact"] => Command::Compact,
         [_, b"load"] => Command::Load,
-        [b"node", _, id, addrs] => return node(args[1].as_ref(), id, addrs),
+        [_, b"node", id, addrs] => return node(args[0].as_ref(), id, addrs),
         _ => return wrong_usage(USAGE),
     };
     run(args[0].as_ref(), command).unwrap_or_else(store_error)
@@ -64,14 +64,7 @@ fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
 
 /// Takes the folder, and creates it if needed. The caller has it until the file is dropped.
 fn lock(dir: &Path) -> io::Result<File> {
-    // Nodes that start together may create the folder above theirs at the same moment.
-    // All but one then fail, and find it there on the next try.
-    let mut tries = 0..10;
-    while let Err(e) = FsDisk::open(dir) {
-        if e.kind() != io::ErrorKind::AlreadyExists || tries.next().is_none() {
-            return Err(e);
-        }
-    }
+    FsDisk::open(dir)?;
     // `Store::open` may replace the log. Under another running process that would lose writes
     // it goes on to acknowledge (E1). The system frees the lock when a process dies.
     let lock = File::create(dir.join("lock"))?;
