@@ -1,0 +1,15 @@
+expiry-2-compact-forgets: compact keeps the pair but not its end
+Caught by: ttl-compact
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.880769435 +0000
+@@ -280,7 +280,7 @@
+             let (key, value) = (key.clone(), entry.0.clone());
+             let op = match entry.1 {
+                 None => Op::Put { key, value },
+-                Some(until) => Op::PutUntil { key, value, until },
++                Some(_) => Op::Put { key, value },
+             };
+             snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
+         }

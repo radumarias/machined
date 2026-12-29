@@ -1,0 +1,22 @@
+expiry-11-ack-early: says ok to a put with ttl before it is synced
+Caught by: ttl-crash
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:57.940600850 +0000
+@@ -183,13 +183,14 @@
+ 
+ /// Makes one change, and prints `ok` only once it is durable.
+ fn acknowledge(store: &mut Store<FsDisk>, change: Command, out: &mut impl Write) -> Result<(), Error> {
++    let ttl = matches!(change, Command::PutFor(..));
+     match change {
+         Command::Put(key, value) => store.put(key, value).map(drop)?,
+         Command::PutFor(key, value, seconds) => store.put_for(key, value, seconds).map(drop)?,
+         Command::Del(key) => store.delete(key).map(drop)?,
+         _ => store.compact()?,
+     }
+-    store.sync()?;
++    if !ttl { store.sync()?; }
+     writeln!(out, "ok {}", store.last_seq())?;
+     // Now, because whoever feeds `load` may be waiting for it.
+     Ok(out.flush()?)

@@ -1,0 +1,15 @@
+count-2-writes: adds up writes instead of keys: an overwritten key counts again
+Caught by: count-changes
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:57.818729066 +0000
+@@ -123,7 +123,7 @@
+         Command::Scan => scan(&store, &mut out),
+         Command::Load => load(&mut store, &mut out),
+         Command::Count(prefix) => {
+-            writeln!(out, "{}", store.count(prefix))?;
++            writeln!(out, "{}", if prefix.is_empty() { store.last_seq() as usize } else { store.count(prefix) })?;
+             out.flush()?;
+             Ok(ExitCode::SUCCESS)
+         }

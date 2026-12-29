@@ -1,0 +1,18 @@
+expiry-8-scan: scan still shows what is over
+Caught by: ttl-every-command
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.920856898 +0000
+@@ -293,11 +293,9 @@
+ 
+     /// The pairs with `from <= key < to`, in order.
+     pub fn scan(&self, from: &[u8], to: Option<&[u8]>) -> Vec<(Vec<u8>, Vec<u8>)> {
+-        let now = now();
+         self.map
+             .range::<[u8], _>((Bound::Included(from), Bound::Unbounded))
+             .take_while(|(key, _)| to.is_none_or(|to| key.as_slice() < to))
+-            .filter(|(_, e)| alive(e, now))
+             .map(|(key, e)| (key.clone(), e.0.clone()))
+             .collect()
+     }

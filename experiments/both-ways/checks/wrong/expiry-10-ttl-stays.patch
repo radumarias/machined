@@ -1,0 +1,15 @@
+expiry-10-ttl-stays: a put without ttl keeps the end of the value before
+Caught by: ttl-overwrite
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.934134966 +0000
+@@ -370,7 +370,7 @@
+ fn apply(map: &mut Map, ops: Vec<Op>) {
+     for op in ops {
+         match op {
+-            Op::Put { key, value } => map.insert(key, (value, None)),
++            Op::Put { key, value } => { let end = map.get(&key).and_then(|e| e.1); map.insert(key, (value, end)) }
+             Op::PutUntil { key, value, until } => map.insert(key, (value, Some(until))),
+             Op::Delete { key } => map.remove(&key),
+         };

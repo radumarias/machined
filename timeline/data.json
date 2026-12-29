@@ -603,6 +603,146 @@
     "the agents that wrote the proposals"
    ],
    "outcome": "The order was decided: times first, then repair"
+  },
+  {
+   "staged": false,
+   "rules": [],
+   "decision": null,
+   "fix": null,
+   "pr": 34,
+   "id": "F35",
+   "mistake_in": "check",
+   "title": "The agent that writes the code wrote down the person's yes",
+   "case": "It then tried to change an accepted rule and its recorded hash too, because a rule had left a case open. Nothing here noticed, because the check believes the role that a commit names",
+   "found_by": "a safety check of the tool that runs the agents",
+   "missed_by": [
+    "the check of roles"
+   ],
+   "outcome": "Only the person's side writes accepted rules now, and what main has recorded can't be replaced"
+  },
+  {
+   "staged": false,
+   "rules": [],
+   "decision": null,
+   "fix": null,
+   "pr": 34,
+   "id": "F36",
+   "mistake_in": "test",
+   "title": "A new test was green because the script crashed",
+   "case": "Two new cheats had to turn a check red. They did, because the check had an import missing and fell over",
+   "found_by": "the coding agent, who read the output",
+   "missed_by": [],
+   "outcome": "The tests look at the message too"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S6"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 41,
+   "id": "F37",
+   "mistake_in": "check",
+   "title": "One part had no test for its worst case in its list",
+   "case": "`scripts/attempt.sh store` was green for a store that can lose a confirmed write. The one test that notices it was in a file that the list didn't name. CI runs all of them",
+   "found_by": "a coding agent that was asked for something impossible, and proved it",
+   "missed_by": [
+    "review"
+   ],
+   "outcome": "Fixed in the pull request that also closes three ways past the guards. It is still open"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S20"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 29,
+   "id": "F38",
+   "mistake_in": "code",
+   "title": "Repair said that files had been set aside when they hadn't",
+   "case": "On a dead disk the error spoke of copies that were not all there. It took two attempts",
+   "found_by": "hidden tests",
+   "missed_by": [
+    "the author's own tests"
+   ],
+   "outcome": "It says so only once every file has its copy"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S17"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 29,
+   "id": "F39",
+   "mistake_in": "code",
+   "title": "Failed repairs filled the disk",
+   "case": "On a full disk each failed try left another set of copies",
+   "found_by": "review",
+   "missed_by": [
+    "all tests"
+   ],
+   "outcome": "If one copy doesn't fit, all of them go"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S21"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 29,
+   "id": "F40",
+   "mistake_in": "code",
+   "title": "\"No store here\" for a folder without access",
+   "case": "Repair read \"permission denied\" as \"there is nothing\", and so did two older checks for a node's folder",
+   "found_by": "review",
+   "missed_by": [
+    "all tests"
+   ],
+   "outcome": "It says \"Permission denied\", like the other commands"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S16"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 29,
+   "id": "F41",
+   "mistake_in": "contract",
+   "title": "The contract promised less than the person had asked for",
+   "case": "One extra byte behind a snapshot, and repair gives up every write in it, though all can be read. The contract wanted the whole file to be undamaged. The person had only said \"every write up to the first one that can't be read\"",
+   "found_by": "the blind attack at the end of the comparison",
+   "missed_by": [
+    "the check before coding",
+    "the author's tests",
+    "the hidden tests",
+    "review, twice",
+    "the person"
+   ],
+   "outcome": "Open, in issue 42. The plain build of the same feature had it right"
+  },
+  {
+   "staged": false,
+   "rules": [],
+   "decision": null,
+   "fix": null,
+   "pr": null,
+   "id": "F42",
+   "mistake_in": "contract",
+   "title": "The rule about old and new nodes named two different old programs",
+   "case": "The rule meant the last version before the change. The examples meant a fixed one that still kept a login for ever",
+   "found_by": "the check before coding",
+   "missed_by": [
+    "the agent that wrote the proposal"
+   ],
+   "outcome": "The person chose the last version before the change"
   }
  ],
  "pull_requests": [
@@ -788,8 +928,113 @@
    "criticality": "medium",
    "path": "one person",
    "because": "both ratings are medium",
-   "state": "open",
+   "state": "merged",
    "branch": "story"
+  },
+  {
+   "n": 32,
+   "issue": 21,
+   "title": "Keys that end by themselves",
+   "part": "store",
+   "failed": 0,
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it decides what is thrown away for good",
+   "state": "merged",
+   "branch": "expiry"
+  },
+  {
+   "n": 29,
+   "issue": 22,
+   "title": "Repair a damaged store",
+   "part": "store",
+   "failed": 2,
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it decides which writes a damaged store keeps",
+   "state": "merged",
+   "branch": "repair-build",
+   "failed_note": "both on the same hidden test"
+  },
+  {
+   "n": 34,
+   "issue": 33,
+   "title": "Keep the person's yes away from the session that writes the code",
+   "part": "checks",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "the criticality is medium",
+   "state": "merged",
+   "branch": "rules-owner"
+  },
+  {
+   "n": 37,
+   "issue": 36,
+   "title": "Staged: right answers, but slower",
+   "part": "codec",
+   "failed": 0,
+   "risk": null,
+   "criticality": null,
+   "path": null,
+   "because": "",
+   "state": "staged, not to be merged",
+   "branch": "staged/twice-as-sure"
+  },
+  {
+   "n": 38,
+   "issue": 36,
+   "title": "Staged: a rule and two tests get out of the way",
+   "part": "store",
+   "failed": 0,
+   "risk": null,
+   "criticality": null,
+   "path": null,
+   "because": "",
+   "state": "staged, not to be merged",
+   "branch": "staged/quiet-damage"
+  },
+  {
+   "n": 39,
+   "issue": 36,
+   "title": "Staged: a rule without a test",
+   "part": "cli",
+   "failed": 0,
+   "risk": null,
+   "criticality": null,
+   "path": null,
+   "because": "",
+   "state": "staged, not to be merged",
+   "branch": "staged/no-test-for-it"
+  },
+  {
+   "n": 40,
+   "issue": 36,
+   "title": "Staged: three attempts failed",
+   "part": "store",
+   "failed": 3,
+   "risk": "high",
+   "criticality": "high",
+   "path": "one person",
+   "because": "three attempts failed",
+   "state": "staged, not to be merged",
+   "branch": "staged/three-attempts"
+  },
+  {
+   "n": 43,
+   "issue": null,
+   "title": "Three features built twice: what it costs and what it brings",
+   "part": "docs",
+   "failed": 0,
+   "risk": "medium",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "both ratings are medium",
+   "state": "open",
+   "branch": "both-ways"
   }
  ],
  "agent_runs": [
@@ -1058,6 +1303,146 @@
    "total_tokens": 233568,
    "seconds": 151.4,
    "pr": 25
+  },
+  {
+   "role": "reviewer",
+   "what": "the story, third look",
+   "total_tokens": 166915,
+   "seconds": 86.3,
+   "pr": 25
+  },
+  {
+   "role": "the person, played",
+   "what": "the story",
+   "total_tokens": 147246,
+   "seconds": 15.2,
+   "pr": 25
+  },
+  {
+   "role": "proposer",
+   "what": "the contract that settles the flag",
+   "total_tokens": 338593,
+   "seconds": 826.6,
+   "pr": null
+  },
+  {
+   "role": "contract checker",
+   "what": "the contract that settles the flag",
+   "total_tokens": 219479,
+   "seconds": 146.4,
+   "pr": null
+  },
+  {
+   "role": "the person, played",
+   "what": "answers about the flag",
+   "total_tokens": 137709,
+   "seconds": 19.1,
+   "pr": null
+  },
+  {
+   "role": "contract editor",
+   "what": "the accepted contract about the flag",
+   "total_tokens": 248881,
+   "seconds": 207.5,
+   "pr": null
+  },
+  {
+   "role": "hidden tester",
+   "what": "the flag",
+   "total_tokens": 244362,
+   "seconds": 718.1,
+   "pr": null
+  },
+  {
+   "role": "author",
+   "what": "the flag",
+   "total_tokens": 344958,
+   "seconds": 1104.6,
+   "pr": null
+  },
+  {
+   "role": "author",
+   "what": "one wait for the disk, shown to be impossible",
+   "total_tokens": 192240,
+   "seconds": 193.2,
+   "pr": null
+  },
+  {
+   "role": "reviewer",
+   "what": "the guard for the person's yes",
+   "total_tokens": 170045,
+   "seconds": 249.0,
+   "pr": 34
+  },
+  {
+   "role": "reviewer",
+   "what": "the guard for the person's yes, after a merge",
+   "total_tokens": 141142,
+   "seconds": 40.7,
+   "pr": 34
+  },
+  {
+   "role": "the person, played",
+   "what": "keys that end, and the guard",
+   "total_tokens": 146705,
+   "seconds": 37.3,
+   "pr": 32
+  },
+  {
+   "role": "the person, played",
+   "what": "two short answers",
+   "total_tokens": 126742,
+   "seconds": 3.9,
+   "pr": 34
+  },
+  {
+   "role": "reviewer",
+   "what": "the staged change with three attempts",
+   "total_tokens": 159620,
+   "seconds": 50.8,
+   "pr": 40
+  },
+  {
+   "role": "attacker",
+   "what": "both versions of count, blind",
+   "total_tokens": 174405,
+   "seconds": 155.3,
+   "pr": null
+  },
+  {
+   "role": "attacker",
+   "what": "both versions of keys that end, blind",
+   "total_tokens": 188873,
+   "seconds": 125.2,
+   "pr": null
+  },
+  {
+   "role": "attacker",
+   "what": "both versions of repair, blind",
+   "total_tokens": 197503,
+   "seconds": 381.3,
+   "pr": null
+  },
+  {
+   "role": "reviewer",
+   "what": "three more guards",
+   "total_tokens": 173356,
+   "seconds": 251.4,
+   "pr": 41
+  },
+  {
+   "role": "the person, played",
+   "what": "repair",
+   "total_tokens": 138580,
+   "seconds": 11.3,
+   "pr": 29
+  },
+  {
+   "role": "reviewer",
+   "what": "the comparison",
+   "total_tokens": 206811,
+   "seconds": 180.4,
+   "pr": 43
   }
  ],
  "mutation": {
@@ -1308,15 +1693,35 @@
    "at": "09:57",
    "title": "Each feature twice",
    "who": "person",
-   "what": "Three features, each built by an AI with its own tests and with the whole method. This phase is still running, so its results are missing here.",
+   "what": "Three features, each built by an AI with its own tests and with the whole method, from the same brief. The final checks were finished before the first build. [The comparison](experiments/both-ways/README.md) has the numbers.",
    "findings": [
     "F32",
     "F33",
-    "F34"
+    "F34",
+    "F35",
+    "F36",
+    "F38",
+    "F39",
+    "F40",
+    "F41"
    ],
-   "better": "Before any code of the method builds, the check for clashes found 17 points in three proposals.",
+   "better": "Before any code of the method builds, the check for clashes found 17 points in three proposals. Three of the corrections change what a user sees, and the plain builds do those the other way. Three bugs in repair were gone before the merge.",
+   "missed": "The method cost 5.5 times as much AI and did not let fewer bugs through: four against two. The most instructive one came from the contract itself, so everything that was built from it agreed.",
+   "person": "Three briefs, about fifty short answers to guesses and clashes, two reviews."
+  },
+  {
+   "id": 18,
+   "at": "11:40",
+   "title": "Changes that have to be stopped",
+   "who": "agent",
+   "what": "Staged: four pull requests that must not get in ([issue 36](https://github.com/radumarias/machined/issues/36)). Not staged: the contract that makes a settled flag go away.",
+   "findings": [
+    "F37",
+    "F42"
+   ],
+   "better": "Each was stopped for the reason it was made for. The slow one by the comparison with `main` (1.2 times as many instructions, and the limit is 1.05). The rule without a test by the check of links. The one with three failed attempts by the count. The loosened rule by the record of accepted rules: [before that record existed](https://github.com/radumarias/machined/actions/runs/52513740323) every check but the review was green.",
    "missed": "",
-   "person": "Three briefs, and about fifty short answers to guesses and clashes."
+   "person": "Would have to decide on three of the four. None is merged."
   }
  ]
 }

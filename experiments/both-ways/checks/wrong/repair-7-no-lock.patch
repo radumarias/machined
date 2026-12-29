@@ -1,0 +1,15 @@
+repair-7-no-lock: doesn't take the lock
+Caught by: repair-lock
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:58.005110235 +0000
+@@ -105,7 +105,7 @@
+ }
+ 
+ fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
+-    let _lock = lock(dir)?;
++    let _lock = if matches!(command, Command::Repair) { None } else { Some(lock(dir)?) };
+     // a write of its own would shift every later one of a node.
+     if command.writes() && dir.join("raft").exists() {
+         return Err(io::Error::other("this store belongs to a node, which takes the writes").into());

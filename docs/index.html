@@ -51,6 +51,7 @@
     <li><a href="#planted">Which technique catches what</a></li>
     <li><a href="#pulls">The pull requests</a></li>
     <li><a href="#rollback">Switching a bad change off</a></li>
+    <li><a href="#twice">The same features without the method</a></li>
     <li><a href="#cost">What it cost</a></li>
     <li><a href="#limits">What this doesn't show</a></li>
     <li><a href="#try">How to try the method</a></li>
@@ -122,6 +123,28 @@
   <p><strong>What a flag can't undo:</strong> data that was already written to the disk. So the old code has to be able to read a new format before the flag goes on anywhere.</p>
 </section>
 
+<section id="twice" aria-labelledby="h-twice">
+  <h2 id="h-twice">The same features without the method</h2>
+  <p>Three features were built twice from the same words of a person: once by an AI with its own tests, once with the whole method. The final checks were finished before the first build, and neither side saw them. Then an agent attacked both versions without knowing which was which.</p>
+  <p><strong id="twice-result"></strong></p>
+  <div class="scroll" role="region" tabindex="0" aria-label="Each feature built twice, scrolls sideways" id="twice-table"></div>
+  <p>The method failed two final checks because its contract says something else than the checks expect. They are counted as another reading and not as bugs.</p>
+  <h3>What got through</h3>
+  <div id="twice-bugs"></div>
+  <p>The first bug in repair with the method is the one to learn from. The contract promised less than the person had asked for. After that the code, the tests, the hidden tests and two reviews all agreed with the contract, and all were wrong in the same place. The plain agent had only the person's words, and did better.</p>
+  <h3>What the method brought</h3>
+  <ul>
+    <li><strong>The questions came before the code.</strong> A login that a running node keeps for ever, with <code>ok</code> as the answer: the method asked about it first and refuses it now. The plain agent built it that way and said so afterwards.</li>
+    <li><strong>Three bugs in repair never got in.</strong> A hidden test found one, the review two.</li>
+    <li><strong>Simpler functions,</strong> because a limit stops the others.</li>
+  </ul>
+  <h3>What would a person's time change?</h3>
+  <p>Nobody measured that, because no person did this work. These are guesses. Change them, and the result below changes too.</p>
+  <form id="guesses" class="guesses" onsubmit="return false"></form>
+  <p id="guess-result" role="status"></p>
+  <p>Two of the guesses have a source: <a href="https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/">advice to review fewer than 500 lines an hour</a>, and <a href="https://www.bps.org.uk/research-digest/most-comprehensive-review-date-finds-average-persons-reading-speed-slower">238 words a minute as the average reading speed</a>. The whole comparison, with its limits, is in <a href="https://github.com/radumarias/machined/blob/main/experiments/both-ways/README.md">the repository</a>.</p>
+</section>
+
 <section id="cost" aria-labelledby="h-cost">
   <h2 id="h-cost">What it cost</h2>
   <p>These numbers are measured. The time that a person would need isn't measured, because no person did this work.</p>
@@ -145,7 +168,7 @@
     <li><strong>The same kind of AI had every role.</strong> It wrote the code, attacked it, reviewed it and played the person. Agents of the same kind can miss the same things.</li>
     <li><strong>The planted bugs are small.</strong> Each one is a few lines. One agent planted them, and an agent of the same kind reviewed them.</li>
     <li><strong>The hidden tests are hidden by a promise.</strong> They are on another branch, and the coding agent is told not to open it. It could.</li>
-    <li><strong>There is no comparison yet.</strong> These results don't say how the same project would have turned out without the method.</li>
+    <li><strong>Three features are examples.</strong> The comparison with plain building is one run, and it began with a program that already had very good tests. It could come out differently elsewhere.</li>
     <li><strong>No bugs left is not a result here.</strong> The checks and the reviews found what is on this page. There can be more.</li>
   </ul>
 </section>

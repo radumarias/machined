@@ -1,0 +1,17 @@
+{
+ "commit": "5556c171a3f7cbd2be4f42771fd43f1457808bad",
+ "risk": "medium",
+ "why_risk": "No product code changes, and all six points of the first look are closed. What is left are small gaps in the wording. Still medium: the page wasn't opened in a browser, and what counts as a bug is the author's own judgement.",
+ "criticality": "medium",
+ "why_criticality": "It changes scripts/, and outsiders will judge the method by these pages. No data on disk and no running node is touched.",
+ "findings": [
+  "NO MUST-FIX LEFT. Second look, at the changes since ee8bf9b. Closed: 1 the README gives the estimate with and without the bugs, like the page. 2 the words are the three change pages alone, and it says so. 3 the plain repair bug is described as rare, with its case. 4 'most instructive' and not 'worst'. 5 'didn't let fewer bugs through'. 6 hidden tests are counted once, as 2.",
+  "CHECKED, right: 5,774 words at 238 a minute are 24 minutes, with 51 answers 1.25 hours. 1,246 lines at 400 an hour are 3.1 hours. The method saves 1.86 hours, so 61.56 dollars are paid back from 33 dollars an hour on. With two more bugs at 4 hours and 60 dollars an hour it is 430 dollars more expensive. The page's calculator uses the same numbers and the same formula.",
+  "CHECKED by reading plain/repair: it takes the last entry of the note that is whole. So the case in the README is right as long as an older entry is still whole.",
+  "OPEN, small: if every entry of the note is ruined, plain repair does say so and keeps copies. The README says that only for 'less damage in the note'. Half a sentence would do.",
+  "OPEN, small: what the person also read isn't fully named. Besides the reviewers' records it was the contract page for expiry (2,788 words now). With both, about 17 minutes more: 1.6 hours saved, and paid back from about 39 dollars an hour on. The conclusion stays.",
+  "NOT CHECKED: nothing was built or run again, the page wasn't opened in a browser, and the tokens of the sessions can't be seen from here. timeline.py check and contracts.py check are green."
+ ],
+ "person_needed": true,
+ "why_person": "The pages now say plainly that on three small features the method cost 5.5 times as much AI and let four bugs through against two, and the numbers add up. To decide: is this what the project wants to say about itself, with the author's own judgement on what counts as a bug? I would say yes."
+}

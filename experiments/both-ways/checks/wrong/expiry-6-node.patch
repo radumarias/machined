@@ -1,0 +1,15 @@
+expiry-6-node: put with ttl is not in the list of writes, so it changes the store of a node
+Caught by: ttl-node
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:57.907403969 +0000
+@@ -25,7 +25,7 @@
+ 
+ impl Command<'_> {
+     fn writes(&self) -> bool {
+-        matches!(self, Command::Put(..) | Command::PutFor(..) | Command::Del(_) | Command::Load)
++        matches!(self, Command::Put(..) | Command::Del(_) | Command::Load)
+     }
+ }
+ 
