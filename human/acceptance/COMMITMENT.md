@@ -47,3 +47,12 @@ Written by a separate agent from the [criteria](../changes/0022-repair.md), with
 ```
 f007387c2f4567101cf0ccce0feacece5eed6d708559820d46a2b6bc51b73384  repair-build.rs
 ```
+
+## Change 18, the new way of sending is the only one
+
+Written by a separate agent from the [criteria](../changes/0018-settle-new-send.md), while the code was being written and without reading any of it, and kept on a branch of its own that the coding agent was told not to open. 16 tests that stay, and 5 for criteria 4 to 6 that run once, before the merge, with the program from before.
+
+```
+ffc1cf63df9b1ed4b75a9fbd0e9fb66c89f4f3e908abb542f75e5a3ab64efaf6  new-send-only.rs
+428c0ca501882c6dc236612b396cddfb9d060d27f92640dda9164026447ff07a  new-send-only-once.rs
+```

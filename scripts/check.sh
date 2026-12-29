@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The checks of one version, in two steps. scripts/compare.sh checks it against the previous one. CI runs exactly this script, so a red run can be repeated here.
 #
-#   scripts/check.sh quick    complexity, rules and links, build, lint, every ordinary test, the role boundary
+#   scripts/check.sh quick    complexity, rules and links, what we ship, build, lint, every ordinary test, the role boundary
 #   scripts/check.sh deep     long simulations, thread interleavings, Miri, a short fuzz run, TLA+
 #
 # Slow ones stay commands to run by hand: mutation testing, the planted bugs (experiments/run.py), Kani, the whole TLA+ model.
@@ -12,6 +12,7 @@ quick() {
   say "role boundary"; scripts/check-boundary.sh
   say "complexity"; scripts/complexity.py
   say "rules, links and sources"; scripts/contracts.py check; scripts/contracts.py recorded human/rules.json; scripts/contracts-test.sh; scripts/review-gate-test.sh; scripts/timeline.py check
+  say "what we ship"; scripts/shipped.py
   say "lint"; cargo clippy --workspace --all-targets -q -- -D warnings
   say "unit, integration, property, differential and end-to-end tests"; cargo test --workspace -q
 }

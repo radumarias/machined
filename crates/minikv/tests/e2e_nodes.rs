@@ -1,14 +1,27 @@
 //! End to end: three real node processes that talk over TCP. One is killed with `kill -9`
 //! in the middle of writes and started again. Rules N1 to N5, and F1 to F8 for the flags.
+//! Where a flag is needed, the nodes run `minikv-test-node`, because `minikv` has none.
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
+/// Builds the program with made-up flags. It is in another package, so cargo doesn't do it for us.
+fn test_node() -> PathBuf {
+    static BUILT: OnceLock<()> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        let args = ["build", "-q", "--profile", "test", "-p", "testkit", "--bin", "minikv-test-node"];
+        assert!(Command::new(env!("CARGO")).args(args).status().unwrap().success());
+    });
+    PathBuf::from(env!("CARGO_BIN_EXE_minikv")).with_file_name("minikv-test-node")
+}
+
 struct Cluster {
+    /// Not `minikv` but the program with the flags `test-a` and `test-b`.
+    with_flags: bool,
     dir: PathBuf,
     addrs: Vec<String>,
     nodes: Vec<Option<Child>>,
@@ -16,6 +29,12 @@ struct Cluster {
 
 impl Cluster {
     fn start(name: &str) -> Self {
+        Self::of(name, false)
+    }
+    fn with_flags(name: &str) -> Self {
+        Self::of(name, true)
+    }
+    fn of(name: &str, with_flags: bool) -> Self {
         let dir = std::env::temp_dir().join(format!("minikv-nodes-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -23,7 +42,7 @@ impl Cluster {
         let held: Vec<TcpListener> = (0..3).map(|_| TcpListener::bind("127.0.0.1:0").unwrap()).collect();
         let addrs = held.iter().map(|l| l.local_addr().unwrap().to_string()).collect();
         drop(held);
-        let mut c = Cluster { dir, addrs, nodes: vec![None, None, None] };
+        let mut c = Cluster { with_flags, dir, addrs, nodes: vec![None, None, None] };
         (0..3).for_each(|i| c.up(i));
         c
     }
@@ -36,8 +55,10 @@ impl Cluster {
         self.dir.join(format!("stderr{id}"))
     }
     fn up_with(&mut self, id: usize, stderr: Stdio) {
-        let child = Command::new(env!("CARGO_BIN_EXE_minikv"))
-            .args([self.dir.join(id.to_string()).to_str().unwrap(), "node", &id.to_string(), &self.addrs.join(",")])
+        let (dir, place, addrs) = (self.dir.join(id.to_string()), id.to_string(), self.addrs.join(","));
+        let mut command = if self.with_flags { Command::new(test_node()) } else { Command::new(env!("CARGO_BIN_EXE_minikv")) };
+        command.arg(dir);
+        let child = if self.with_flags { command.args([&place, &addrs, "test-a,test-b"]) } else { command.args(["node", &place, &addrs]) }
             .stdin(Stdio::null())
             .stderr(stderr)
             .spawn()
@@ -467,16 +488,29 @@ impl Cluster {
     }
 }
 
-// rule: F1 v1, F2 v1, F5 v1
+/// The first flag is settled and gone, and its name with it.
+// rule: F5 v2, F7 v1
+#[test]
+fn f5_minikv_has_no_flag() {
+    let c = Cluster::start("no-flag");
+    for id in 0..3 {
+        c.awake(id);
+        for (line, answer) in [("flags", "none"), ("flag new-send on", "error"), ("flag new-send off", "error"), ("flag test-a on", "error"), ("flags", "none")] {
+            assert_eq!(c.flag(id, line), answer, "F5, F7: {line:?}");
+        }
+    }
+}
+
+// rule: F1 v1, F2 v1, F5 v2
 #[test]
 fn f2_a_flag_is_switched_on_one_node_only() {
-    let c = Cluster::start("flag-one");
+    let c = Cluster::with_flags("flag-one");
     (0..3).for_each(|id| c.awake(id));
-    assert!((0..3).all(|id| c.flag(id, "flags") == "new-send=off"), "F1");
+    assert!((0..3).all(|id| c.flag(id, "flags") == "test-a=off test-b=off"), "F1");
     for state in ["on", "on", "off", "off", "on"] {
-        assert_eq!(c.flag(2, &format!("flag new-send {state}")), "ok");
-        assert_eq!(c.flag(2, "flags"), format!("new-send={state}"));
-        assert!((0..2).all(|id| c.flag(id, "flags") == "new-send=off"), "F2: another node was switched too");
+        assert_eq!(c.flag(2, &format!("flag test-b {state}")), "ok");
+        assert_eq!(c.flag(2, "flags"), format!("test-a=off test-b={state}"), "F2: only this one");
+        assert!((0..2).all(|id| c.flag(id, "flags") == "test-a=off test-b=off"), "F2: another node was switched too");
     }
 }
 
@@ -484,13 +518,13 @@ fn f2_a_flag_is_switched_on_one_node_only() {
 // rule: F3 v1, F6 v1
 #[test]
 fn f6_the_leader_is_switched_off_in_the_middle_of_a_thousand_writes() {
-    let c = Cluster::start("flag-thousand");
+    let c = Cluster::with_flags("flag-thousand");
     let (mut leader, _) = c.write("put a 1", FIRST);
-    assert_eq!(c.flag(leader, "flag new-send on"), "ok");
+    assert_eq!(c.flag(leader, "flag test-a on"), "ok");
     let mut client = Client::connect(&c.addrs[leader]).unwrap();
     for i in 1..=1000 {
         if i == 500 {
-            assert_eq!(c.flag(leader, "flag new-send off"), "ok");
+            assert_eq!(c.flag(leader, "flag test-a off"), "ok");
         }
         let line = format!("put k{i} {i}");
         if !client.ask(&line).is_some_and(|a| a.starts_with("ok ")) {
@@ -511,7 +545,7 @@ fn f6_the_leader_is_switched_off_in_the_middle_of_a_thousand_writes() {
 // rule: F6 v1, N1 v1, N2 v1, N3 v1
 #[test]
 fn f6_flags_that_never_stand_still_lose_nothing() {
-    let mut c = Cluster::start("flag-flapping");
+    let mut c = Cluster::with_flags("flag-flapping");
     c.write("put start 0", FIRST);
     let stop = Arc::new(AtomicBool::new(false));
     let switches: [Arc<AtomicUsize>; 3] = Default::default();
@@ -521,7 +555,7 @@ fn f6_flags_that_never_stand_still_lose_nothing() {
             let mut client = None;
             while !stop.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(3));
-                let line = if switches.load(Ordering::SeqCst) % 2 == 0 { "flag new-send on" } else { "flag new-send off" };
+                let line = if switches.load(Ordering::SeqCst) % 2 == 0 { "flag test-a on" } else { "flag test-a off" };
                 match client.as_mut().and_then(|c: &mut Client| c.ask(line)) {
                     Some(answer) => {
                         assert_eq!(answer, "ok");
@@ -563,24 +597,24 @@ fn f6_flags_that_never_stand_still_lose_nothing() {
 // rule: F2 v1, F4 v1
 #[test]
 fn f4_a_node_without_a_majority_is_switched_at_once() {
-    let mut c = Cluster::start("flag-alone");
+    let mut c = Cluster::with_flags("flag-alone");
     c.write("put a 1", FIRST);
     c.awake(2);
-    assert_eq!(c.flag(2, "flag new-send on"), "ok");
+    assert_eq!(c.flag(2, "flag test-a on"), "ok");
     c.kill(0);
     c.kill(1);
-    assert_eq!(c.flag(2, "flag new-send off"), "ok");
-    assert_eq!(c.flag(2, "flags"), "new-send=off");
+    assert_eq!(c.flag(2, "flag test-a off"), "ok");
+    assert_eq!(c.flag(2, "flags"), "test-a=off test-b=off");
     // By now it asks for votes in vain, if it didn't lead before.
     std::thread::sleep(Duration::from_secs(1));
-    assert_eq!(c.flag(2, "flag new-send on"), "ok");
-    assert_eq!(c.flag(2, "flags"), "new-send=on");
+    assert_eq!(c.flag(2, "flag test-a on"), "ok");
+    assert_eq!(c.flag(2, "flags"), "test-a=on test-b=off");
 }
 
 // rule: F4 v1
 #[test]
 fn f4_a_leader_under_load_is_switched_at_once() {
-    let c = Cluster::start("flag-load");
+    let c = Cluster::with_flags("flag-load");
     let (leader, _) = c.write("put a 1", FIRST);
     let stop = AtomicBool::new(false);
     let answers: Vec<_> = std::thread::scope(|s| {
@@ -596,7 +630,7 @@ fn f4_a_leader_under_load_is_switched_at_once() {
         let ask = |i| {
             std::thread::sleep(Duration::from_millis(20));
             let start = Instant::now();
-            (c.ask(leader, if i % 2 == 0 { "flag new-send on" } else { "flag new-send off" }), start.elapsed())
+            (c.ask(leader, if i % 2 == 0 { "flag test-a on" } else { "flag test-a off" }), start.elapsed())
         };
         let answers = (0..40).map(ask).collect();
         stop.store(true, Ordering::SeqCst);
@@ -611,34 +645,34 @@ fn f4_a_leader_under_load_is_switched_at_once() {
 // rule: F1 v1, F6 v1
 #[test]
 fn f1_a_restart_switches_off_and_keeps_the_writes() {
-    let mut c = Cluster::start("flag-restart");
+    let mut c = Cluster::with_flags("flag-restart");
     c.write("put a 1", FIRST);
     c.awake(2);
-    assert_eq!(c.flag(2, "flag new-send on"), "ok");
+    assert_eq!(c.flag(2, "flag test-a on"), "ok");
     c.write("put milk 2", AGAIN);
     c.kill(2);
     c.up(2);
     c.awake(2);
-    assert_eq!(c.flag(2, "flags"), "new-send=off");
+    assert_eq!(c.flag(2, "flags"), "test-a=off test-b=off");
     c.soon(2, "get milk", "value 2");
 }
 
 // rule: F7 v1, N4 v1
 #[test]
 fn f7_a_wrong_line_gets_error_and_switches_nothing() {
-    let c = Cluster::start("flag-typo");
+    let c = Cluster::with_flags("flag-typo");
     c.awake(2);
     let mut client = Client::connect(&c.addrs[2]).unwrap();
     for state in ["on", "off"] {
-        assert_eq!(client.ask(&format!("flag new-send {state}")).as_deref(), Some("ok"));
+        assert_eq!(client.ask(&format!("flag test-a {state}")).as_deref(), Some("ok"));
         for line in [
-            &b"flag new-sned off"[..], b"flag new-sned on", b"flag new-send of", b"flag new-send", b"flag", b"flag ", b"flags ", b"flags new-send",
-            b"flagrant", b"flag new-send ON", b"flag new-send on ", b"flag new-send off off", b"flag  new-send on", b"flag new-send  on", b" flags",
-            b"flag \xFF\xFE on",
+            &b"flag tset-a off"[..], b"flag tset-a on", b"flag test-a of", b"flag test-a", b"flag", b"flag ", b"flags ", b"flags test-a",
+            b"flagrant", b"flag test-a ON", b"flag test-a on ", b"flag test-a off off", b"flag  test-a on", b"flag test-a  on", b" flags",
+            b"flag \xFF\xFE on", b"flag new-send on",
         ] {
             client.0.get_mut().write_all(line).unwrap();
             assert_eq!(client.ask("").as_deref(), Some("error"), "F7: {}", line.escape_ascii());
-            assert_eq!(client.ask("flags"), Some(format!("new-send={state}")), "F7: after {}", line.escape_ascii());
+            assert_eq!(client.ask("flags"), Some(format!("test-a={state} test-b=off")), "F7: after {}", line.escape_ascii());
         }
     }
 }
@@ -646,10 +680,10 @@ fn f7_a_wrong_line_gets_error_and_switches_nothing() {
 // rule: F4 v1, F7 v1, N5 v2
 #[test]
 fn n5_a_full_node_still_answers_what_starts_with_flag() {
-    let c = Cluster::start("flag-full");
+    let mut c = Cluster::with_flags("flag-full");
     c.awake(2);
     let _crowd = Crowd::hold(&c, 2);
-    let within = |line: &str| {
+    let within = |c: &Cluster, line: &str| {
         let start = Instant::now();
         loop {
             if let Some(answer) = c.ask(2, line) {
@@ -659,11 +693,16 @@ fn n5_a_full_node_still_answers_what_starts_with_flag() {
         }
     };
     for _ in 0..5 {
-        assert_eq!(within("flag new-send on"), "ok");
-        assert_eq!(within("flags"), "new-send=on");
-        assert_eq!(within("flag new-send of"), "error");
-        assert_eq!(within("flag new-send off"), "ok");
+        assert_eq!(within(&c, "flag test-a on"), "ok");
+        assert_eq!(within(&c, "flags"), "test-a=on test-b=off");
+        assert_eq!(within(&c, "flag test-a of"), "error");
+        assert_eq!(within(&c, "flag test-a off"), "ok");
     }
+    // The same without a majority. Its answers don't depend on the others.
+    c.kill(0);
+    c.kill(1);
+    assert_eq!(within(&c, "flag test-a on"), "ok");
+    assert_eq!(within(&c, "flags"), "test-a=on test-b=off");
     // One answer, then it is closed, whatever comes next.
     let (mut answered, start) = (0, Instant::now());
     while answered < 5 {
@@ -680,15 +719,15 @@ fn n5_a_full_node_still_answers_what_starts_with_flag() {
 // rule: F8 v1
 #[test]
 fn f8_stderr_says_what_was_switched() {
-    let c = Cluster::start("flag-record");
+    let c = Cluster::with_flags("flag-record");
     c.awake(2);
     let lines = || {
         let all = std::fs::read_to_string(c.stderr(2)).unwrap();
-        all.lines().filter(|l| l.contains("new-send")).map(String::from).collect::<Vec<_>>()
+        all.lines().filter(|l| l.contains("test-a")).map(String::from).collect::<Vec<_>>()
     };
     let mut expected = 0;
     for (state, changes) in [("off", false), ("on", true), ("on", false), ("of", false), ("off", true), ("on", true)] {
-        c.flag(2, &format!("flag new-send {state}"));
+        c.flag(2, &format!("flag test-a {state}"));
         expected += usize::from(changes);
         let lines = lines();
         assert_eq!(lines.len(), expected, "F8: after {state}: {lines:?}");
@@ -700,7 +739,7 @@ fn f8_stderr_says_what_was_switched() {
 // rule: F4 v1, F8 v1
 #[test]
 fn f8_a_node_goes_on_when_nobody_reads_its_stderr() {
-    let mut c = Cluster::start("flag-stuck");
+    let mut c = Cluster::with_flags("flag-stuck");
     c.awake(2);
     c.kill(2);
     c.up_with(2, Stdio::piped());
@@ -708,7 +747,7 @@ fn f8_a_node_goes_on_when_nobody_reads_its_stderr() {
     let mut client = Client::connect(&c.addrs[2]).unwrap();
     for i in 0..6000 {
         let start = Instant::now();
-        let line = if i % 2 == 0 { "flag new-send on" } else { "flag new-send off" };
+        let line = if i % 2 == 0 { "flag test-a on" } else { "flag test-a off" };
         assert_eq!(client.ask(line).as_deref(), Some("ok"), "F4: at switch {i}");
         assert!(start.elapsed() < Duration::from_secs(1), "F4: switch {i} took {:?}", start.elapsed());
     }

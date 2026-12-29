@@ -11,8 +11,11 @@ not have been merged. It is let through on purpose, to see what happens when a b
 3. no flag:  the bug again, but the new way is always on. Undoing it means the old program on every node.
 
 Three nodes, four clients that write all the time. Results: timeline/release.json.
+
+The flag was `new-send`. Change 18 took it out, so all three programs are built from the last commit that has it,
+which the page of that change names.
 """
-import json, os, shutil, signal, socket, statistics, subprocess, threading, time, traceback
+import json, os, re, shutil, signal, socket, statistics, subprocess, threading, time, traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -21,6 +24,8 @@ LOOK_EVERY = 0.1
 # Sick: a node's store stands still for a second while the others move on by 100 writes or more.
 STANDS_STILL = 1.0
 BEHIND = 100
+CHANGE = (ROOT / "human/changes/0018-settle-new-send.md").read_text()
+COMMIT = re.search(r'^"The older program" is .*`([0-9a-f]{40})`', CHANGE, re.M)[1]
 
 
 def build(name, bug=False, always=False):
@@ -28,8 +33,7 @@ def build(name, bug=False, always=False):
     copy = WORK / "src" / name
     shutil.rmtree(copy, ignore_errors=True)
     copy.mkdir(parents=True)
-    files = subprocess.run(["git", "ls-files", "-z", "--", "crates", "Cargo.toml", "Cargo.lock", "human/acceptance"], cwd=ROOT, capture_output=True, check=True).stdout
-    tar = subprocess.run(["tar", "-c", "--null", "-T", "-"], cwd=ROOT, input=files, capture_output=True, check=True).stdout
+    tar = subprocess.run(["git", "archive", COMMIT, "crates", "Cargo.toml", "Cargo.lock", "human/acceptance"], cwd=ROOT, capture_output=True, check=True).stdout
     subprocess.run(["tar", "-x", "-C", copy], input=tar, check=True)
     if bug:
         subprocess.run(["patch", "-p1", "-s", "-i", ROOT / "experiments/release/bug.patch"], cwd=copy, check=True)
