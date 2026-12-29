@@ -49,6 +49,7 @@ fn setup(fail_from: Option<usize>) -> (Arc<Mutex<Log>>, Arc<AtomicUsize>, Arc<Gr
     (log, calls, group)
 }
 
+// rule: G1 v1, G2 v1
 #[test]
 fn g1_g2_many_threads_each_item_once_and_durable() {
     let (log, _, group) = setup(None);
@@ -71,6 +72,7 @@ fn g1_g2_many_threads_each_item_once_and_durable() {
     assert_eq!((items.len(), log.lock().unwrap().items.len()), (160, 160));
 }
 
+// rule: G5 v1
 #[test]
 fn g5_one_sync_serves_many() {
     let (log, _, group) = setup(None);
@@ -84,6 +86,7 @@ fn g5_one_sync_serves_many() {
     assert!(log.syncs < log.items.len() / 2, "{} syncs for {} items", log.syncs, log.items.len());
 }
 
+// rule: G4 v1
 #[test]
 fn g4_a_failure_is_final() {
     let (_, calls, group) = setup(Some(2));

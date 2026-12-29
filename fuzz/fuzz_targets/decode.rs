@@ -3,6 +3,7 @@
 use libfuzzer_sys::fuzz_target;
 use minikv::codec::*;
 
+// rule: C1 v1, C2 v1, C5 v1
 fuzz_target!(|data: &[u8]| {
     if let Ok(rec) = decode_record(data) {
         assert_eq!(encode_record(&rec).as_deref(), Ok(data));

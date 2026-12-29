@@ -7,6 +7,7 @@ fn open(disk: &SimDisk) -> Store<SimDisk> {
     Store::open(disk.clone()).unwrap()
 }
 
+// rule: S1 v1
 #[test]
 fn s1_put_get_delete_scan() {
     let mut s = open(&SimDisk::new());
@@ -22,6 +23,7 @@ fn s1_put_get_delete_scan() {
     assert!(s.scan(b"z", Some(b"a")).is_empty());
 }
 
+// rule: S2 v1
 #[test]
 fn s2_every_write_gets_the_next_number() {
     let disk = SimDisk::new();
@@ -35,6 +37,7 @@ fn s2_every_write_gets_the_next_number() {
     assert_eq!(open(&disk).put(b"b", b"2").unwrap(), 3);
 }
 
+// rule: S4 v1
 #[test]
 fn s4_synced_writes_survive_a_crash() {
     let disk = SimDisk::new();
@@ -50,6 +53,7 @@ fn s4_synced_writes_survive_a_crash() {
     assert_eq!(s.last_seq(), 1);
 }
 
+// rule: S3 v1, S4 v1
 #[test]
 fn s3_a_torn_tail_is_dropped_and_new_writes_follow() {
     let disk = SimDisk::new();
@@ -70,6 +74,7 @@ fn s3_a_torn_tail_is_dropped_and_new_writes_follow() {
     assert_eq!(open(&disk).get(b"c"), Some(&b"3"[..]));
 }
 
+// rule: S2 v1, S5 v1
 #[test]
 fn s5_a_bad_batch_changes_nothing() {
     let mut s = open(&SimDisk::new());
@@ -82,6 +87,7 @@ fn s5_a_bad_batch_changes_nothing() {
     assert_eq!(s.put(b"a", b"ok").unwrap(), 1);
 }
 
+// rule: S6 v1
 #[test]
 fn s6_damage_in_the_first_record_is_reported() {
     let disk = SimDisk::new();
@@ -96,6 +102,7 @@ fn s6_damage_in_the_first_record_is_reported() {
     assert!(matches!(Store::open(disk), Err(Error::Corrupt(_))));
 }
 
+// rule: S7 v1
 #[test]
 fn s7_a_failed_sync_poisons_the_store() {
     let disk = SimDisk::new();
@@ -111,6 +118,7 @@ fn s7_a_failed_sync_poisons_the_store() {
     assert_eq!(s.get(b"a"), Some(&b"1"[..]));
 }
 
+// rule: S8 v1
 #[test]
 fn s8_compaction_keeps_everything_and_empties_the_log() {
     let disk = SimDisk::new();
@@ -134,6 +142,7 @@ fn s8_compaction_keeps_everything_and_empties_the_log() {
     assert_eq!(open(&disk).last_seq(), 52);
 }
 
+// rule: S9 v1
 #[test]
 fn s9_garbage_does_not_panic() {
     for junk in [&b""[..], b"x", b"not a log at all, just some text", &[0; 64], &[0xFF; 64]] {
