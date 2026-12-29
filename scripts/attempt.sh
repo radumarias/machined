@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Runs the checks for one part and records the result as one attempt.
 #
-#   scripts/attempt.sh store|group|raft|node|simplify|all
+#   scripts/attempt.sh store|group|raft|node|flags|simplify|all
 #
 # The author agent runs this each time it believes the part is done. Every run is
 # added to timeline/attempts/<part>.jsonl, so the number of failed attempts in a pull
 # request is a count and not a memory.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-part=${1:?usage: scripts/attempt.sh store|group|raft|node|simplify|all}
+part=${1:?usage: scripts/attempt.sh store|group|raft|node|flags|simplify|all}
 t() { cargo test -p minikv --no-fail-fast "$@" 2>&1; }
 # 300 seeds let a bug through that 5,717 found (decision 9). The line looks like a test's.
 long() {
@@ -23,6 +23,9 @@ run() {
            RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom t -p minikv --release --test loom_group ;;
     raft)  t -p minikv --test examples_raft; long cluster ;;
     node)  t -p minikv --test e2e_nodes --test adversary ;;
+    # Change 7: the rules F1 to F8 and R8, version 2 of N5, and the tests of what they touch.
+    flags) t -p minikv --test examples_flags --test examples_raft --test prop_raft --test api --test dst --test e2e_nodes --test e2e_wire --test adversary
+           long cluster ;;
     # A change that fits none of the parts.
     all)   t --workspace ;;
     # A rewrite that must change nothing: every test, and the previous version next to this one.

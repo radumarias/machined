@@ -5,6 +5,7 @@
 
 pub mod codec;
 pub mod disk;
+pub mod flags;
 pub mod group;
 pub mod node;
 #[cfg(kani)]

@@ -1,5 +1,5 @@
 //! One member of a replicated store as a process: `raft` decides the order of the writes,
-//! the `Store` gets them in that order. Rules N1 to N5.
+//! the `Store` gets them in that order. Rules N1 to N5, and F1 to F8 for the lines `flag` and `flags`.
 //!
 //! One thread, `Member::run`, owns both and never waits for the network. Every connection
 //! has a thread that turns bytes into `Event`s, and every other node has one that sends to it.
@@ -13,6 +13,7 @@
 
 use crate::codec::{decode_frame, decode_record, encode_frame, encode_record, CodecError, Op, Record, MAX_KEY, MAX_PAYLOAD};
 use crate::disk::FsDisk;
+use crate::flags::{Flag, Flags};
 use crate::raft::{Entry, Envelope, Msg, Node, NodeId, Role};
 use crate::store::{Error, Store};
 use std::collections::{HashMap, VecDeque};
@@ -47,8 +48,9 @@ const LINE_WAIT: Duration = Duration::from_secs(10);
 const QUICK_PLACES: usize = 4;
 const QUICK_LINE_WAIT: Duration = Duration::from_millis(100);
 /// Beyond the limit, for a node that comes back: who it is shows only in its first line. Any
-/// other first line ends the connection, and so does none within `QUICK_LINE_WAIT`. With all
-/// of them taken the oldest has to go, or silent connections could keep the node out.
+/// other first line ends the connection, after an answer if it is about flags, and so does none
+/// within `QUICK_LINE_WAIT`. With all of them taken the oldest has to go, or silent connections
+/// could keep the node out.
 const HELLO_PLACES: usize = 3;
 /// A cluster that is set up wrong stays wrong for a while. Say so, but not 20 times a second.
 const WARN_AGAIN: Duration = Duration::from_secs(10);
@@ -64,7 +66,13 @@ const MAX_UNSENT: usize = 16;
 /// fits in a frame, on disk and on the way to the other nodes.
 const MAX_LINE: usize = MAX_PAYLOAD - 128;
 
+/// How long to wait for a line on stderr, and how many may wait there if nobody reads it.
+const STDERR_WAIT: Duration = Duration::from_millis(50);
+const MAX_UNWRITTEN: usize = 1024;
+
 const HELLO: &str = "minikv-node ";
+/// A line that starts like this is answered even beyond the limit of connections (N5).
+const FLAG: &[u8] = b"flag";
 const ACK: u8 = 6;
 /// No client can name this key, because a line can't contain it.
 const NO_KEY: &[u8] = b"\n";
@@ -72,12 +80,28 @@ const NO_KEY: &[u8] = b"\n";
 enum Event {
     Peer(Envelope),
     Client(Request, Sender<Vec<u8>>),
+    /// Something is waiting in the queue for flags.
+    Flags,
 }
 
 enum Request {
     Write(Op),
     Get(Vec<u8>),
     Status,
+}
+
+enum FlagRequest {
+    /// The name, and on or off.
+    Switch(String, bool),
+    List,
+}
+
+/// Where the connections put what they read.
+#[derive(Clone)]
+struct Inbox {
+    events: SyncSender<Event>,
+    /// Goes before all events, which may take a while each on a slow disk (F4).
+    flags: Sender<(FlagRequest, Sender<Vec<u8>>)>,
 }
 
 /// A client's write that is in our log but not known to be committed.
@@ -93,6 +117,9 @@ struct Member {
     store: Store<FsDisk>,
     peers: HashMap<NodeId, SyncSender<Envelope>>,
     waiting: Vec<Waiting>,
+    flags: Flags,
+    flag_requests: Receiver<(FlagRequest, Sender<Vec<u8>>)>,
+    stderr: Stderr,
     /// The next heartbeat of a leader, the next election of any other node.
     deadline: Instant,
 }
@@ -117,18 +144,21 @@ pub fn run(dir: &Path, id: NodeId, addrs: &[String]) -> Result<Infallible, Error
         nodes: Mutex::new(peer_ids.iter().map(|p| (*p, None)).collect()),
         warned: Mutex::new(None),
     });
-    let hello = format!("{HELLO}{id} {}", door.addrs);
-    let mut peers = HashMap::new();
-    for peer in peer_ids {
-        let (queue, unsent) = sync_channel(MAX_UNSENT);
-        let (addr, hello) = (addrs[usize::from(peer)].clone(), hello.clone());
-        thread::Builder::new().spawn(move || send_all(&addr, &hello, unsent))?;
-        peers.insert(peer, queue);
-    }
+    let peers = start_senders(&peer_ids, addrs, &format!("{HELLO}{id} {}", door.addrs))?;
     let (events, inbox) = sync_channel(MAX_EVENTS);
-    thread::Builder::new().spawn(move || accept(listener, &door, events))?;
+    let (flags, flag_requests) = channel();
+    thread::Builder::new().spawn(move || accept(listener, &door, &Inbox { events, flags }))?;
 
-    let mut member = Member { raft, store, peers, waiting: Vec::new(), deadline: Instant::now() };
+    let mut member = Member {
+        raft,
+        store,
+        peers,
+        waiting: Vec::new(),
+        flags: Flags::new(),
+        flag_requests,
+        stderr: Stderr::start()?,
+        deadline: Instant::now(),
+    };
     member.restart_timer();
     member.run(&inbox)
 }
@@ -140,17 +170,23 @@ impl Member {
             // Everything that already arrived comes before the timer: after a slow disk
             // call, the heartbeat that should stop an election may be waiting there.
             for event in first.into_iter().chain(inbox.try_iter().take(MAX_EVENTS)) {
-                match event {
-                    Event::Peer(env) => self.step(env)?,
-                    Event::Client(request, client) => self.serve(request, client)?,
-                }
-                self.settle()?;
+                self.serve_flags();
+                self.handle(event)?;
             }
             if Instant::now() >= self.deadline {
                 self.timer_fired()?;
                 self.settle()?;
             }
         }
+    }
+
+    fn handle(&mut self, event: Event) -> Result<(), Error> {
+        match event {
+            Event::Peer(env) => self.step(env)?,
+            Event::Client(request, client) => self.serve(request, client)?,
+            Event::Flags => {}
+        }
+        self.settle()
     }
 
     // rule: N3 v1
@@ -217,7 +253,7 @@ impl Member {
     }
 
     /// N5: whether a leader may add this record to what isn't committed yet.
-    // rule: N3 v1, N5 v1
+    // rule: N3 v1, N5 v2
     fn has_room(&self, record: &[u8]) -> bool {
         let (commit, last) = (self.raft.commit_index(), self.raft.last_index());
         let bytes = || (commit + 1..=last).filter_map(|i| self.raft.entry(i)).map(|e| e.data.len()).sum::<usize>();
@@ -250,6 +286,39 @@ impl Member {
         // The client may be gone. That is its business.
         let _ = client.send(answer);
         Ok(())
+    }
+
+    /// Runs between two pieces of work, so none of them sees a flag change (F3).
+    // rule: F3 v1, F4 v1
+    fn serve_flags(&mut self) {
+        // As many as there are, but not those that arrive meanwhile, or raft would have to wait.
+        let requests: Vec<_> = self.flag_requests.try_iter().take(MAX_EVENTS).collect();
+        for (request, client) in requests {
+            let answer = match request {
+                FlagRequest::Switch(name, on) => self.switch(&name, on).into(),
+                FlagRequest::List => self.list_flags(),
+            };
+            let _ = client.send(answer.into_bytes());
+        }
+    }
+
+    // rule: F3 v1, F7 v1, F8 v1
+    fn switch(&mut self, name: &str, on: bool) -> &'static str {
+        let before = self.flags.list();
+        if self.flags.switch(name, on).is_err() {
+            return "error";
+        }
+        if self.flags.list() != before {
+            self.stderr.write(format!("minikv: flag {name} {}\n", on_or_off(on)));
+        }
+        self.raft.send_new_only(self.flags.is_on(Flag::NewSend));
+        "ok"
+    }
+
+    // rule: F5 v1
+    fn list_flags(&self) -> String {
+        let flags: Vec<String> = self.flags.list().iter().map(|(name, on)| format!("{name}={}", on_or_off(*on))).collect();
+        flags.join(" ")
     }
 
     fn status(&self) -> String {
@@ -294,6 +363,47 @@ impl Member {
     }
 }
 
+fn on_or_off(on: bool) -> &'static str {
+    if on { "on" } else { "off" }
+}
+
+/// Writes lines to stderr, from a thread of its own: when nobody reads a full pipe, or a
+/// terminal is stopped, a write there never ends.
+struct Stderr {
+    lines: SyncSender<String>,
+    written: Receiver<()>,
+    /// Lines that are not known to be written.
+    unwritten: usize,
+}
+
+impl Stderr {
+    fn start() -> io::Result<Self> {
+        let (lines, queue) = sync_channel::<String>(MAX_UNWRITTEN);
+        let (done, written) = channel();
+        thread::Builder::new().spawn(move || {
+            for line in queue {
+                let _ = io::stderr().write_all(line.as_bytes());
+                let _ = done.send(());
+            }
+        })?;
+        Ok(Stderr { lines, written, unwritten: 0 })
+    }
+
+    /// The line should be there before what it speaks of happens, in case that ends the node. So
+    /// this waits for it, but not long, and not at all while an older line is stuck.
+    // rule: F4 v1, F8 v1
+    fn write(&mut self, line: String) {
+        self.unwritten -= self.written.try_iter().count();
+        // Full: nobody has read stderr for a long time, and this line is lost.
+        if self.lines.try_send(line).is_ok() {
+            self.unwritten += 1;
+        }
+        if self.unwritten == 1 && self.written.recv_timeout(STDERR_WAIT).is_ok() {
+            self.unwritten = 0;
+        }
+    }
+}
+
 fn bind(addr: &str) -> io::Result<TcpListener> {
     let start = Instant::now();
     loop {
@@ -324,13 +434,16 @@ struct Door {
 struct Place {
     door: Arc<Door>,
     line_wait: Duration,
-    /// Beyond the limit only a node may stay. This is what `make_room` closes it with.
+    /// Beyond the limit only a node may stay. This is what `make_room` closes it with, until its
+    /// first line has come.
     only_for_nodes: Option<Arc<TcpStream>>,
+    /// Which of the two counts it is part of.
+    beyond: bool,
 }
 
 impl Place {
     /// Only called by the one thread that accepts, so nobody can take a place in between.
-    // rule: N3 v1, N5 v1
+    // rule: N3 v1, N5 v2
     fn take(door: &Arc<Door>, conn: &TcpStream, unknown: &mut VecDeque<Weak<TcpStream>>) -> Option<Place> {
         let taken = door.taken.load(Ordering::SeqCst);
         let only_for_nodes = if taken < door.places {
@@ -345,12 +458,12 @@ impl Place {
             return None;
         };
         let line_wait = if taken + QUICK_PLACES < door.places { LINE_WAIT } else { QUICK_LINE_WAIT };
-        Some(Place { door: door.clone(), line_wait, only_for_nodes })
+        Some(Place { door: door.clone(), line_wait, beyond: only_for_nodes.is_some(), only_for_nodes })
     }
 }
 
 /// Adds a connection to those beyond the limit that haven't said yet who they are.
-// rule: N5 v1
+// rule: N5 v2
 fn make_room(conn: &TcpStream, unknown: &mut VecDeque<Weak<TcpStream>>) -> Option<Arc<TcpStream>> {
     unknown.retain(|other| other.strong_count() > 0);
     if unknown.len() >= HELLO_PLACES {
@@ -366,14 +479,15 @@ fn make_room(conn: &TcpStream, unknown: &mut VecDeque<Weak<TcpStream>>) -> Optio
 impl Drop for Place {
     fn drop(&mut self) {
         // First the connection, then the place, or for a moment there is one too many.
-        let count = if self.only_for_nodes.take().is_some() { &self.door.beyond } else { &self.door.taken };
+        self.only_for_nodes = None;
+        let count = if self.beyond { &self.door.beyond } else { &self.door.taken };
         count.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
 impl Door {
     /// Registers the connection of another node. `None` if it isn't one of our cluster.
-    // rule: N5 v1
+    // rule: N5 v2
     fn let_in(&self, hello: &[u8], conn: &TcpStream) -> Option<()> {
         let (id, addrs) = str::from_utf8(hello).ok()?.split_once(' ')?;
         // Ports get reused. The list keeps out nodes that belong to another cluster.
@@ -392,7 +506,7 @@ impl Door {
         Some(())
     }
 
-    // rule: N5 v1
+    // rule: N5 v2
     fn warn(&self, addrs: &str) {
         let mut warned = self.warned.lock().unwrap();
         if warned.is_some_and(|at| at.elapsed() < WARN_AGAIN) {
@@ -406,15 +520,15 @@ impl Door {
 }
 
 // rule: N4 v1
-fn accept(listener: TcpListener, door: &Arc<Door>, events: SyncSender<Event>) {
+fn accept(listener: TcpListener, door: &Arc<Door>, inbox: &Inbox) {
     let mut unknown = VecDeque::new();
     for conn in listener.incoming() {
         // Out of files or threads: only this connection is lost, not the node (N4).
         let started = conn.and_then(|conn| {
             // N5: with no place left, this closes it.
             let Some(place) = Place::take(door, &conn, &mut unknown) else { return Ok(()) };
-            let events = events.clone();
-            thread::Builder::new().spawn(move || receive(conn, place, &events)).map(drop)
+            let inbox = inbox.clone();
+            thread::Builder::new().spawn(move || receive(conn, place, &inbox)).map(drop)
         });
         if started.is_err() {
             thread::sleep(Duration::from_millis(10));
@@ -423,28 +537,38 @@ fn accept(listener: TcpListener, door: &Arc<Door>, events: SyncSender<Event>) {
 }
 
 /// Serves one connection until it ends or breaks. Either way only this thread cares (N4).
-// rule: N4 v1, N5 v1
-fn receive(conn: TcpStream, place: Place, events: &SyncSender<Event>) -> Option<()> {
+// rule: N4 v1, N5 v2
+fn receive(conn: TcpStream, mut place: Place, inbox: &Inbox) -> Option<()> {
     conn.set_nodelay(true).ok()?;
     // A client that never reads its answers would keep its place forever.
     conn.set_write_timeout(Some(LINE_WAIT)).ok()?;
     let mut conn = BufReader::new(conn);
-    loop {
+    let mut more = true;
+    while more {
         let line = read_line(&mut conn, place.line_wait).ok()??;
         if let Some(hello) = line.strip_prefix(HELLO.as_bytes()) {
-            return receive_from_node(place, conn, hello, events);
+            return receive_from_node(place, conn, hello, &inbox.events);
         }
-        if place.only_for_nodes.is_some() {
+        // Beyond the limit there is one answer, and only for flags. It comes soon, so from here on
+        // `make_room` leaves this connection alone, or others that keep coming could end it first (F4).
+        more = place.only_for_nodes.take().is_none();
+        if !more && !line.starts_with(FLAG) {
             return None;
         }
-        let mut answer = answer(&line, events)?;
-        answer.push(b'\n');
-        conn.get_mut().write_all(&answer).ok()?;
+        reply(&mut conn, &line, inbox)?;
     }
+    None
+}
+
+/// Writes what a client hears back for its line. `None` if one of them is gone.
+fn reply(conn: &mut BufReader<TcpStream>, line: &[u8], inbox: &Inbox) -> Option<()> {
+    let mut answer = answer(line, inbox)?;
+    answer.push(b'\n');
+    conn.get_mut().write_all(&answer).ok()
 }
 
 /// The rest of a connection that said it is another node's. That one needs no place.
-// rule: N5 v1
+// rule: N5 v2
 fn receive_from_node(place: Place, mut conn: BufReader<TcpStream>, hello: &[u8], events: &SyncSender<Event>) -> Option<()> {
     place.door.let_in(hello, conn.get_ref())?;
     drop(place);
@@ -454,14 +578,28 @@ fn receive_from_node(place: Place, mut conn: BufReader<TcpStream>, hello: &[u8],
 }
 
 /// What a client hears back for its line. `None` if the node has stopped.
-fn answer(line: &[u8], events: &SyncSender<Event>) -> Option<Vec<u8>> {
-    let Some(request) = parse(line) else { return Some(b"error".to_vec()) };
+fn answer(line: &[u8], inbox: &Inbox) -> Option<Vec<u8>> {
     let (client, answer) = channel();
-    events.send(Event::Client(request, client)).ok()?;
+    let asked = if line.starts_with(FLAG) {
+        parse_flag(line).map(|request| ask_flag(request, client, inbox))
+    } else {
+        parse(line).map(|request| inbox.events.send(Event::Client(request, client)).ok())
+    };
+    let Some(sent) = asked else { return Some(b"error".to_vec()) };
+    sent?;
     answer.recv().ok()
 }
 
-// rule: N4 v1, N5 v1
+// rule: F4 v1
+fn ask_flag(request: FlagRequest, client: Sender<Vec<u8>>, inbox: &Inbox) -> Option<()> {
+    inbox.flags.send((request, client)).ok()?;
+    // Only to wake a node that waits for something to do. With 64 events before it, it has
+    // enough, and it looks for flags before each of them.
+    let _ = inbox.events.try_send(Event::Flags);
+    Some(())
+}
+
+// rule: N4 v1, N5 v2
 /// The next line, `None` at the end. A last line without its newline may have been cut
 /// short, so it doesn't count. A line that is too long comes back as an empty, wrong one.
 /// `wait` is for the whole line, or one byte now and then would keep a connection open (N5).
@@ -512,6 +650,17 @@ fn parse(line: &[u8]) -> Option<Request> {
     }
 }
 
+// rule: F7 v1
+fn parse_flag(line: &[u8]) -> Option<FlagRequest> {
+    let words: Vec<&str> = str::from_utf8(line).ok()?.splitn(4, ' ').collect();
+    match words[..] {
+        ["flags"] => Some(FlagRequest::List),
+        ["flag", name, "on"] => Some(FlagRequest::Switch(name.into(), true)),
+        ["flag", name, "off"] => Some(FlagRequest::Switch(name.into(), false)),
+        _ => None,
+    }
+}
+
 fn receive_messages(conn: &mut BufReader<TcpStream>, events: &SyncSender<Event>) -> Option<()> {
     let mut bytes = Vec::new();
     loop {
@@ -530,6 +679,18 @@ fn receive_messages(conn: &mut BufReader<TcpStream>, events: &SyncSender<Event>)
             Err(_) => return None,
         }
     }
+}
+
+/// A thread for each other node, with a queue of what it has to send.
+fn start_senders(peer_ids: &[NodeId], addrs: &[String], hello: &str) -> io::Result<HashMap<NodeId, SyncSender<Envelope>>> {
+    let mut queues = HashMap::new();
+    for peer in peer_ids {
+        let (queue, unsent) = sync_channel(MAX_UNSENT);
+        let (addr, hello) = (addrs[usize::from(*peer)].clone(), hello.to_string());
+        thread::Builder::new().spawn(move || send_all(&addr, &hello, unsent))?;
+        queues.insert(*peer, queue);
+    }
+    Ok(queues)
 }
 
 /// Sends messages to one peer, one at a time. While the peer is away they are dropped, so

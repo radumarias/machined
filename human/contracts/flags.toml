@@ -1,0 +1,57 @@
+# The models and the calls of the flags. This is the one place where they are written down.
+# `scripts/contracts.py write` makes the diagram and the tables in flags.md from it, and a test
+# that doesn't compile when the code differs. `rust` is for that test; people can skip it.
+part = "flags"
+use = ["minikv::flags::{Flag, Flags, Unknown}"]
+
+[[type]]
+name = "Flags"
+says = "The switches of one running node. Each flag that exists is on or off."
+rust_fields = false
+field = [{ name = "switches", says = "every flag that exists, each on or off" }]
+uses = [{ name = "Flag", says = "has one switch for each" }, { name = "Unknown", says = "can answer with" }]
+
+[[type]]
+name = "Flag"
+kind = "enum"
+says = "The flags that exist. Each stands for one new behavior. A new flag is a new line here, so a person agrees to it first."
+can = ["std::fmt::Debug", "Copy", "PartialEq"]
+variant = [
+  { name = "NewSend", says = "A person writes it `new-send`. On: a leader sends each entry once instead of again with every new one. See rule [R8](raft.md#r8)." },
+]
+
+[[type]]
+name = "Unknown"
+says = "Why a switch was refused: no flag has this name. Nothing changed."
+can = ["std::fmt::Debug"]
+
+[[call]]
+on = "Flags"
+name = "new"
+returns = "the switches, with every flag off"
+example = "a node starts: `new-send` is off"
+rust = "fn() -> Flags"
+
+[[call]]
+on = "Flags"
+name = "switch"
+takes = ["the name of a flag", "on or off"]
+returns = "nothing. The flag is now as asked, also if it was so before"
+errors = "Unknown"
+example = "`switch new-send on`: it is on. `switch new-sned on`: Unknown"
+rust = "fn(&mut Flags, &str, bool) -> Result<(), Unknown>"
+
+[[call]]
+on = "Flags"
+name = "is_on"
+takes = ["a flag"]
+returns = "yes or no"
+example = "the node asks this before it sends entries: `new-send` is off, so it sends them the old way"
+rust = "fn(&Flags, Flag) -> bool"
+
+[[call]]
+on = "Flags"
+name = "list"
+returns = "the name of every flag that exists and whether it is on, sorted by name"
+example = "after `switch new-send on`: `new-send`, on"
+rust = "fn(&Flags) -> Vec<(&'static str, bool)>"

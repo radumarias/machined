@@ -9,7 +9,7 @@ fn stores_survive_their_simulated_lives() {
     }
 }
 
-// rule: R1 v1, R2 v1, R3 v1, R4 v1, R7 v1
+// rule: R1 v1, R2 v1, R3 v1, R4 v1, R7 v1, R8 v1
 #[test]
 fn clusters_keep_what_they_committed() {
     for seed in 0..150 {

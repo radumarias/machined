@@ -74,6 +74,31 @@ mod disk {
     }
 }
 
+mod flags {
+    use minikv::disk::Disk;
+    use minikv::flags::{Flag, Flags, Unknown};
+
+    fn _flag_can() {
+        fn needs<T: std::fmt::Debug + Copy + PartialEq>() {}
+        needs::<Flag>();
+    }
+    fn _flag_is_one_of(x: Flag) {
+        match x {
+            Flag::NewSend => {}
+        }
+    }
+    fn _unknown_can() {
+        fn needs<T: std::fmt::Debug>() {}
+        needs::<Unknown>();
+    }
+    fn _flags_calls() {
+        let _: fn() -> Flags = Flags::new;
+        let _: fn(&mut Flags, &str, bool) -> Result<(), Unknown> = Flags::switch;
+        let _: fn(&Flags, Flag) -> bool = Flags::is_on;
+        let _: fn(&Flags) -> Vec<(&'static str, bool)> = Flags::list;
+    }
+}
+
 mod group {
     use minikv::disk::Disk;
     use minikv::group::{GroupCommit, GroupError, LogSink};
@@ -145,6 +170,7 @@ mod raft {
         let _: fn(u8, Vec<u8>, D) -> Result<Node<D>, Error> = Node::<D>::open;
         let _: fn(&mut Node<D>) -> Result<Vec<Envelope>, Error> = Node::<D>::campaign;
         let _: fn(&mut Node<D>) -> Result<Vec<Envelope>, Error> = Node::<D>::heartbeat;
+        let _: fn(&mut Node<D>, bool) = Node::<D>::send_new_only;
         let _: fn(&mut Node<D>, Vec<u8>) -> Result<(u64, Vec<Envelope>), Error> = Node::<D>::propose;
         let _: fn(&mut Node<D>, Envelope) -> Result<Vec<Envelope>, Error> = Node::<D>::step;
         let _: fn(&Node<D>) -> Role = Node::<D>::role;

@@ -24,6 +24,7 @@ flowchart TB
 | `store` | Log, recovery and compaction | Power can go at any moment |
 | `group` | Many threads share one disk sync | Every interleaving of threads |
 | `raft` | Elections and log replication | Lost, late and repeated messages |
+| `flags` | Which new behavior is on, for one running node | A switch may come at any moment |
 | `Disk` | The only door to storage | In tests, a simulated disk stands behind it |
 
 `raft` has no clock, no network and no threads inside. That is what lets the simulator,
