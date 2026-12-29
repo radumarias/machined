@@ -5,23 +5,37 @@
 
 It reads timeline/reviews/<branch>.json, which the reviewing agent writes, and
 human/reviews/<branch>.md, which only the human role can write. A person has to look when
-* the agent rates risk or criticality as medium or high;
-* a file from human/always-risky.json changed;
+* the agent rates risk or criticality as medium or high, or says so;
+* a file from human/always-risky.json changed, moved or went away;
 * three attempts failed;
-* a contract, decision, invariant or limit changed, or a test got weaker.
+* a decision or a limit changed, or a test got weaker.
+
+A contract that was accepted with this change needs no second yes: the page in human/changes/ is the yes.
+What was built from it still goes through all of the above.
+
+In CI the copy of this script and of the list come from the base, so that a change can't loosen its own gate.
 """
 import fnmatch, json, re, subprocess, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip())
 NOT_PRODUCT = ("timeline/", "human/reviews/")
 # A test loses something when one of these goes away, or when one of those comes in.
 CHECKING = re.compile(r"assert|ensure!|#\[test\]|panic!|prop_assert|\.expect\(|matches!")
 SKIPPING = re.compile(r"#\[ignore|\bif false\b|should_panic")
 
 
+# Part of an accepted contract, if the change brings a page in human/changes/ that says so.
+ACCEPTED_WITH = ("human/contracts/", "human/changes/", "human/sources/", "human/acceptance/", "human/rules.json")
+
+
 def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
+def from_base(base, file):
+    found = subprocess.run(["git", "show", f"{base}:{file}"], cwd=ROOT, capture_output=True, text=True)
+    return found.stdout if found.returncode == 0 else (ROOT / file).read_text()
 
 
 def failed_attempts(base):
@@ -33,7 +47,7 @@ def failed_attempts(base):
 def weaker_tests(base):
     paths = ["crates/minikv/tests", "crates/testkit", "human/acceptance", "fuzz/fuzz_targets"]
     lost, name = [], ""
-    for line in git("diff", "-U0", "-M", f"{base}...HEAD", "--", *paths).splitlines():
+    for line in git("diff", "--text", "--no-renames", "-U0", f"{base}...HEAD", "--", *paths).splitlines():
         if line.startswith("--- "):
             name = line[6:]
         elif line.startswith("-") and CHECKING.search(line) or line.startswith("+") and SKIPPING.search(line):
@@ -42,15 +56,19 @@ def weaker_tests(base):
 
 
 def reasons(base, record):
-    changed = git("diff", "--name-only", f"{base}...HEAD").split()
+    changed = git("diff", "--no-renames", "--name-only", f"{base}...HEAD").split()
+    new = git("diff", "--no-renames", "--name-only", "--diff-filter=A", f"{base}...HEAD").split()
+    accepted = any(f.startswith("human/changes/") and "\n## Accepted" in (ROOT / f).read_text() for f in new)
+    if record.get("person_needed"):
+        yield f"the reviewing agent asks for one: {record.get('why_person', '')}"
     for what in ("risk", "criticality"):
         if record[what] != "low":
             yield f"the {what} is {record[what]}: {record['why_' + what]}"
-    for rule in json.loads((ROOT / "human/always-risky.json").read_text())["paths"]:
+    for rule in json.loads(from_base(base, "human/always-risky.json"))["paths"]:
         for file in fnmatch.filter(changed, rule["glob"]):
             yield f"{file} changed: {rule['why']}"
     for file in changed:
-        if file.startswith("human/") and not file.startswith("human/reviews/"):
+        if file.startswith("human/") and not file.startswith("human/reviews/") and not (accepted and file.startswith(ACCEPTED_WITH)):
             yield f"{file} changed, and that is a person's"
     if (n := failed_attempts(base)) >= 3:
         yield f"{n} attempts failed"
@@ -69,7 +87,9 @@ def main():
     for what in ("risk", "criticality"):
         if record.get(what) not in ("low", "medium", "high") or not record.get(f"why_{what}"):
             sys.exit(f"The review gives no {what} with a reason")
-    later = [f for f in git("diff", "--name-only", record["commit"], "HEAD").split() if not f.startswith(NOT_PRODUCT)]
+    if not re.fullmatch(r"[0-9a-f]{40}", record.get("commit", "")) or record["commit"] not in git("rev-list", "HEAD").split():
+        sys.exit("The review has to name the full ID of the commit that was read, and it has to be part of this branch")
+    later = [f for f in git("diff", "--no-renames", "--name-only", record["commit"], "HEAD").split() if not f.startswith(NOT_PRODUCT)]
     if later:
         sys.exit(f"Changed after the review of {record['commit'][:7]}: {', '.join(later[:6])}. It has to be looked at again.")
     print(f"Risk {record['risk']}, criticality {record['criticality']}, reviewed at {record['commit'][:7]}")
@@ -79,9 +99,12 @@ def main():
     print("A person has to look, because")
     for w in why[:12]:
         print(f"  * {w}")
-    if not (ROOT / f"human/reviews/{name}.md").exists():
+    answer = ROOT / f"human/reviews/{name}.md"
+    if not answer.exists():
         sys.exit(f"No person has looked yet: there is no human/reviews/{name}.md")
-    print(f"and one did: human/reviews/{name}.md")
+    if not re.search(r"^\*\*Approved\*\*", answer.read_text(), re.M):
+        sys.exit(f"A person looked and didn't approve it. A yes is a line that starts with **Approved** in human/reviews/{name}.md")
+    print(f"and one approved it: human/reviews/{name}.md")
 
 
 main()

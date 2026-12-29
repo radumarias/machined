@@ -9,14 +9,15 @@ You owe the author nothing. The rules are in `human/REVIEW-RULES.md`. Read them 
 
 1. **Look for what the checks can't say:** a rule that is met by luck, code that names a rule and doesn't follow it, a design that will hurt later, a comment that is wrong, something nobody asked for. Look for bugs too, also the kind from
    `human/decisions/` in other places. Show the case that breaks and say how sure you are. "I found nothing" is a fine result.
-2. **Rate** risk and criticality as low, medium or high, each with its reason. Medium counts as risky. `human/always-risky.json` sets a floor that you can't go under.
+2. **Rate** risk and criticality as low, medium or high, each with its reason. Risk: how likely it breaks something. Criticality: how bad that is, going by what the changed
+   file protects and not by the file itself. Medium counts as risky. For the files in `human/always-risky.json` criticality is at least medium.
 3. **Write it down** in `timeline/reviews/<branch>.json`, with slashes in the branch's name as dashes, and commit it with `Role: reviewer (AI)`:
 
    ```json
    {"commit": "<the commit you read>", "risk": "low", "why_risk": "...", "criticality": "low", "why_criticality": "...", "findings": ["..."], "person_needed": false, "why_person": "..."}
    ```
 
-4. **Bugs go back to the author.** After a fix you look again, and the record names the new commit.
+4. **Bugs go back to the author.** Write the record anyway. After the fix you look again, and the record names the new commit.
 5. **Low and no person needed:** when every check is green, merge it, close the issue, delete the branch.
 6. **A person is needed:** put what they have to decide on top, in two or three sentences that need no code: what changes for users, what could go wrong, what you would do. Their answer goes into `human/reviews/<branch>.md` with `Role: human`.
 

@@ -30,9 +30,9 @@ run() {
     simplify) t --workspace; long store; long cluster
            scripts/prev.sh && cargo build --release -q --manifest-path compare/Cargo.toml && compare/target/release/versions 100000 \
              && echo "test same_as_before ... ok" || echo "test same_as_before ... FAILED" ;;
-    *) echo "unknown part $part"; exit 2 ;;
   esac
 }
+case $part in store|group|raft|node|simplify) ;; *) echo "unknown part $part. Add it to run() first"; exit 2 ;; esac
 log=$(mktemp)
 start=$(date +%s)
 # The first gate. The tests run all the same, so that one attempt shows everything that is wrong.

@@ -1,0 +1,17 @@
+{
+ "commit": "e280fd6d9fc4a181e10448cbdf34d227783fae49",
+ "risk": "medium",
+ "why_risk": "It changes how every incoming connection is let in, with threads, a shared counter and connections closed from another thread, and no flag switches it off. The new tests fail on the old code and all quick checks pass here.",
+ "criticality": "high",
+ "why_criticality": "This is the port open to the network, and the way a node gets back into replication. A mistake could keep a node or all clients out. It touches no bytes on disk and can be undone by going back a version.",
+ "findings": [
+  "Bug, small, sure (measured): connections beyond the limit are counted in the same number as clients' places (`taken` in `Place::take`), so they block places that are free. Case: 58 busy clients, 4 places free, 6 silent connections that keep reconnecting. 0 to 1 of 200 new clients got an answer in five runs, against 9 to 16 of 200 before this change. With 60 busy clients and 3 silent ones: 0 to 3, against 7 to 11. N5 says only connections beyond 64 are closed. Counting the two apart gave 17 to 30 of 200 in a trial, and the N5 tests stayed green. Goes back to the author, with a test.",
+  "Test gap, sure: no test needs the hard cap `door.places + 2 * HELLO_PLACES`. With it removed, all six n5 tests pass in two of two runs. 500 connections at once didn't show a difference either (at most 68 held with it, 67 without), so it is a safety net that nothing checks.",
+  "Test gap, sure: `n5_one_more_client_than_places_is_closed_right_away` allows 1 second, but docs/CHOICES.md promises 100 ms.",
+  "Answered, no bug: the author hadn't tried more than 200 silent connections that keep coming. With 1,000 and 3,000, without a pause, the node was back in 17 to 511 ms in 8 of 8 tries. The slowest try of all, 1.3 s, was with 200. The limit is 5 s.",
+  "Looked for the same mistake elsewhere in node.rs, that clients crowd out nodes: the event queue is shared, but each client has at most one request in it. Nothing found.",
+  "Record: the commit e280fd6 says that the test of 1,000 connections failed once. timeline/attempts/node.jsonl doesn't show it. It makes no difference to the rating, one or two failed attempts are under three."
+ ],
+ "person_needed": true,
+ "why_person": "node.rs is on the always-risky list, and both ratings are above low. To decide: N5 says a connection beyond the limit is closed right away. Now it stays until its first line, or up to 100 ms if it says nothing, and up to 6 such connections are held beyond the 64. Is that what 'right away' and 'a few more' mean? It can't be avoided on one port, because only the first line shows who is a node. I would accept it and write the 100 ms and the 6 into N5, after the counting bug is fixed."
+}
