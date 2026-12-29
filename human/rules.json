@@ -557,6 +557,10 @@
   "v6": {
    "hash": "aac6317f23027248",
    "source": "sim-change-42"
+  },
+  "v7": {
+   "hash": "2f8558cb46357636",
+   "source": "sim-change-42"
   }
  }
 }

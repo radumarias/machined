@@ -34,7 +34,7 @@ It read the new rules against every other one and the code, before anybody wrote
 | 5 | Criterion 6 damaged write 3, which is in the snapshot and not in the log | Write 6 |
 | 6 | "The newest set" isn't always the one with the highest number, because somebody can delete one | Any earlier set counts, and S20 names it |
 
-And one more after the code was written: the contract of the command line had no line for "it may only be a power cut". The agent that writes the code asked, and didn't make one up. It is the third line there now, for the case in which nothing but the note was broken.
+And one more after the code was written: the contract of the command line had no line for "it may only be a power cut". The agent that writes the code asked, and didn't make one up. It is the third line there now, for the case in which nothing but the note was broken. The review found that the text promised it also when every entry of the note is broken, which no power cut can do. The person: "Correct the sentence and leave the program alone. If a power cut can't break every entry, it would be false comfort."
 
 The first text of the rules was recorded already, so S17 and S20 have a new version again.
 

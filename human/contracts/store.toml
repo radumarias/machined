@@ -28,7 +28,7 @@ can = ["std::fmt::Debug"]
 field = [
   { name = "number", rust = "u64", says = "the number at the end of the names of the files that were set aside" },
   { name = "given_up", rust = "Option<u64>", says = "how many writes at least were given up, or nothing if it can't tell whether writes are missing" },
-  { name = "perhaps_power_cut", rust = "bool", says = "whether it may only have been a power cut: nothing but the note in `wal.synced` was broken" },
+  { name = "perhaps_power_cut", rust = "bool", says = "whether it may only have been a power cut: nothing was broken but some entries of the note in `wal.synced`, and not all of them" },
 ]
 
 [[type]]
