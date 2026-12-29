@@ -2,7 +2,7 @@
 # `scripts/contracts.py write` makes the diagram and the tables in store.md from it, and a test
 # that doesn't compile when the code differs. `rust` is for that test; people can skip it.
 part = "store"
-use = ["minikv::codec::Op", "minikv::store::{Error, Store}"]
+use = ["minikv::codec::Op", "minikv::store::{Error, SetAside, Store}"]
 
 [[type]]
 name = "Store"
@@ -13,7 +13,16 @@ field = [
   { name = "pairs", says = "keys and values, sorted by key" },
   { name = "last write", says = "the number of the last write" },
 ]
-uses = [{ name = "Disk", says = "keeps its files on" }, { name = "Error", says = "can answer with" }]
+uses = [{ name = "Disk", says = "keeps its files on" }, { name = "Error", says = "can answer with" }, { name = "SetAside", says = "repair can answer with" }]
+
+[[type]]
+name = "SetAside"
+says = "What `repair` did to a store that was not fine."
+can = ["std::fmt::Debug"]
+field = [
+  { name = "number", rust = "u64", says = "the number at the end of the names of the files that were set aside" },
+  { name = "given_up", rust = "Option<u64>", says = "how many writes at least were given up, or nothing if it can't tell whether writes are missing" },
+]
 
 [[type]]
 name = "Error"
@@ -21,7 +30,7 @@ kind = "enum"
 says = "Why a call was refused."
 can = ["std::fmt::Debug", "std::fmt::Display", "std::error::Error"]
 variant = [
-  { name = "Invalid", rust = ["&'static str"], says = "The caller asked for something that can't be stored. Nothing changed." },
+  { name = "Invalid", rust = ["&'static str"], says = "The caller asked for something that can't be stored, or wants to repair a store that isn't there. Nothing changed." },
   { name = "Corrupt", rust = ["String"], says = "What is on the disk is not what was written." },
   { name = "Io", rust = ["std::io::Error"], says = "The disk failed. A write may or may not be there." },
   { name = "Poisoned", says = "The disk failed before this call. Open the store again." },
@@ -35,6 +44,15 @@ returns = "the store as its files have it"
 errors = "Corrupt, Io"
 example = "on an empty disk: a store with no pairs, last write 0"
 rust = "fn(D) -> Result<Store<D>, Error>"
+
+[[call]]
+on = "Store"
+name = "repair"
+takes = ["a disk"]
+returns = "the store with every write up to the first one that can't be read, also when `open` answers Corrupt. And what was set aside, or nothing if the store was fine"
+errors = "Invalid, Io"
+example = "ten writes, and the seventh is damaged: a store with writes 1 to 6, files set aside with the number 1, at least 4 writes given up"
+rust = "fn(D) -> Result<(Store<D>, Option<SetAside>), Error>"
 
 [[call]]
 on = "Store"

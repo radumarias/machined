@@ -255,6 +255,42 @@
    "source": "sim-contracts"
   }
  },
+ "S16": {
+  "v1": {
+   "hash": "8a1f227096f114b7",
+   "source": "sim-change-22"
+  }
+ },
+ "S17": {
+  "v1": {
+   "hash": "5d0bf186603d1ba3",
+   "source": "sim-change-22"
+  }
+ },
+ "S18": {
+  "v1": {
+   "hash": "d95c70502472f1a1",
+   "source": "sim-change-22"
+  }
+ },
+ "S19": {
+  "v1": {
+   "hash": "33845654980e0d63",
+   "source": "sim-change-22"
+  }
+ },
+ "S20": {
+  "v1": {
+   "hash": "b1a6547f8085d64f",
+   "source": "sim-change-22"
+  }
+ },
+ "S21": {
+  "v1": {
+   "hash": "38231878b44644fe",
+   "source": "sim-change-22"
+  }
+ },
  "CONTRACTS.md": {
   "v1": {
    "hash": "852412264f1996c8",
@@ -263,12 +299,20 @@
   "v2": {
    "hash": "dc204daecdd87734",
    "source": "sim-change-7"
+  },
+  "v3": {
+   "hash": "fe27aee8ca7161bd",
+   "source": "sim-change-22"
   }
  },
  "cli.md": {
   "v1": {
    "hash": "9bf8f7323ea66e1f",
    "source": "sim-contracts"
+  },
+  "v2": {
+   "hash": "62da9f59ad4bbc12",
+   "source": "sim-change-22"
   }
  },
  "codec.md": {
@@ -319,6 +363,10 @@
   "v1": {
    "hash": "8e3b1e51bda78b7e",
    "source": "sim-contracts"
+  },
+  "v2": {
+   "hash": "e143b1ff6f363437",
+   "source": "sim-change-22"
   }
  }
 }
