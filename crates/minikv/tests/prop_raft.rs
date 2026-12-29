@@ -1,6 +1,5 @@
 //! Property test for rule R8: a leader and two other nodes, entries of any size, a network that
-//! loses, repeats and reorders, and `send_new_only` switched at any moment. The simulated clusters
-//! in `testkit` have elections and crashes too, but only entries so small that all fit in one message.
+//! loses, repeats and reorders. The simulated clusters in `testkit` have elections and crashes too, but only entries so small that all fit in one message.
 use minikv::raft::{Envelope, Msg, Node, Role};
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -10,7 +9,6 @@ use testkit::SimDisk;
 enum Step {
     Propose(usize),
     Heartbeat,
-    Switch(bool),
     /// Which message, whether it stays to arrive again.
     Deliver(usize, bool),
     Lose(usize),
@@ -20,7 +18,6 @@ fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
         6 => prop_oneof![4 => 0..50usize, 1 => 10_000..70_000usize].prop_map(Step::Propose),
         1 => Just(Step::Heartbeat),
-        1 => any::<bool>().prop_map(Step::Switch),
         10 => (prop_oneof![3 => Just(0), 1 => any::<usize>()], prop::bool::weighted(0.1)).prop_map(|(i, keep)| Step::Deliver(i, keep)),
         2 => any::<usize>().prop_map(Step::Lose),
     ]
@@ -30,7 +27,6 @@ fn step() -> impl Strategy<Value = Step> {
 struct Cluster {
     nodes: Vec<Node<SimDisk>>,
     mail: Vec<Envelope>,
-    new_only: bool,
     /// The last entry that node 0 sent to each node.
     sent: [u64; 3],
 }
@@ -38,7 +34,7 @@ struct Cluster {
 impl Cluster {
     fn new() -> Self {
         let open = |id: u8| Node::open(id, (0..3).filter(|p| *p != id).collect(), SimDisk::new()).unwrap();
-        let mut c = Cluster { nodes: (0..3).map(open).collect(), mail: vec![], new_only: false, sent: [0; 3] };
+        let mut c = Cluster { nodes: (0..3).map(open).collect(), mail: vec![], sent: [0; 3] };
         c.mail = c.nodes[0].campaign().unwrap();
         while !c.mail.is_empty() {
             c.deliver(0, false).unwrap();
@@ -57,7 +53,7 @@ impl Cluster {
                 continue;
             }
             let again = !entries.is_empty() && prev_index < sent;
-            prop_assert!(!again || heartbeat || !self.new_only, "R8: {} was sent up to {sent} and gets {} on again", env.to, prev_index + 1);
+            prop_assert!(!again || heartbeat, "R8: {} was sent up to {sent} and gets {} on again", env.to, prev_index + 1);
             *sent = end.max(*sent);
         }
         self.mail.extend(out);
@@ -96,11 +92,6 @@ impl Cluster {
         match step {
             Step::Propose(size) => self.propose(size),
             Step::Heartbeat => self.heartbeat(),
-            Step::Switch(on) => {
-                self.new_only = on;
-                self.nodes[0].send_new_only(on);
-                Ok(())
-            }
             Step::Deliver(i, keep) if len > 0 => self.deliver(i % len, keep),
             Step::Lose(i) if len > 0 => {
                 self.mail.remove(i % len);
@@ -114,7 +105,7 @@ impl Cluster {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
 
-    // rule: R2 v1, R6 v1, R8 v1
+    // rule: R2 v1, R6 v1, R8 v2
     #[test]
     fn r8_nothing_is_sent_again_without_a_reason_and_nothing_stays_missing(steps in vec(step(), 1..120)) {
         let mut c = Cluster::new();

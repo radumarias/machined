@@ -169,13 +169,6 @@ impl<D: Disk> Node<D> {
         Ok(self.append_to_all(false))
     }
 
-    /// Whether a leader sends each entry once, or again with every new one. Nothing else changes
-    /// here: `sent` is right either way, so it can be switched at any moment.
-    // rule: F6 v1, R8 v1
-    pub fn send_new_only(&mut self, yes: bool) {
-        self.new_only = yes;
-    }
-
     // rule: R7 v1
     pub fn propose(&mut self, data: Vec<u8>) -> Result<(u64, Vec<Envelope>), Error> {
         self.check_disk()?;

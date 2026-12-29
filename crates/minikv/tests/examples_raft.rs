@@ -202,11 +202,10 @@ fn answer(n: &mut Node<SimDisk>, ok: bool, match_index: u64) -> Vec<Envelope> {
     n.step(msg(1, 0, Msg::AppendReply { term: n.term(), ok, match_index })).unwrap()
 }
 
-// rule: R8 v1
+// rule: R8 v2
 #[test]
 fn r8_each_entry_goes_out_once_and_again_with_a_heartbeat() {
     let mut n = leader(0);
-    n.send_new_only(true);
     for i in 0..3 {
         let out = propose(&mut n);
         assert_eq!(out.len(), 2, "one message for each node");
@@ -220,38 +219,20 @@ fn r8_each_entry_goes_out_once_and_again_with_a_heartbeat() {
     assert_eq!(to_1(&propose(&mut n)), [(3, 1)], "R8: a heartbeat changes nothing for the next entry");
 }
 
-// rule: R8 v1
+// rule: R8 v2
 #[test]
-fn r8_a_new_node_sends_all_that_is_not_confirmed() {
-    let mut n = leader(0);
-    assert_eq!([1, 2, 3].map(|_| to_1(&propose(&mut n))), [[(0, 1)], [(0, 2)], [(0, 3)]]);
-    n.send_new_only(true);
-    n.send_new_only(false);
-    assert_eq!(to_1(&propose(&mut n)), [(0, 4)]);
-    // All of it goes out with the next entry anyway, so an old no is no reason to send it now.
-    answer(&mut n, true, 1);
-    assert_eq!(to_1(&answer(&mut n, false, 0)), []);
+fn r8_a_new_leader_sends_only_the_new_entry_from_the_start() {
+    // The entries of an earlier leader don't go out by themselves either.
+    for older in [0, 5] {
+        let mut n = leader(older as usize);
+        assert_eq!([1, 2, 3].map(|_| to_1(&propose(&mut n))), [0, 1, 2].map(|i| [(older + i, 1)]), "after {older} older ones");
+    }
 }
 
-// rule: R8 v1
-#[test]
-fn r8_it_may_be_switched_between_two_entries() {
-    let mut n = leader(0);
-    propose(&mut n);
-    propose(&mut n);
-    n.send_new_only(true);
-    assert_eq!(to_1(&propose(&mut n)), [(2, 1)], "R8: entries 1 and 2 were sent before the switch");
-    n.send_new_only(false);
-    assert_eq!(to_1(&propose(&mut n)), [(0, 4)]);
-    n.send_new_only(true);
-    assert_eq!(to_1(&propose(&mut n)), [(4, 1)]);
-}
-
-// rule: R6 v1, R8 v1
+// rule: R6 v1, R8 v2
 #[test]
 fn r8_a_yes_to_an_early_entry_does_not_send_the_later_ones_again() {
     let mut n = leader(0);
-    n.send_new_only(true);
     (0..3).for_each(|_| drop(propose(&mut n)));
     let again = to_1(&answer(&mut n, true, 1));
     assert!(again.iter().all(|(_, entries)| *entries == 0), "R8: entries 2 and 3 may still be on their way: {again:?}");
@@ -259,11 +240,10 @@ fn r8_a_yes_to_an_early_entry_does_not_send_the_later_ones_again() {
     assert_eq!(to_1(&n.heartbeat().unwrap()), [(1, 2)]);
 }
 
-// rule: R6 v1, R8 v1
+// rule: R6 v1, R8 v2
 #[test]
 fn r8_a_no_brings_what_is_missing_at_once() {
     let mut n = leader(0);
-    n.send_new_only(true);
     (0..3).for_each(|_| drop(propose(&mut n)));
     answer(&mut n, true, 1);
     // Entry 2 got lost, so node 1 can't take entry 3.
@@ -275,11 +255,10 @@ fn r8_a_no_brings_what_is_missing_at_once() {
 }
 
 /// Entry 1 got lost, and node 1 refuses each of the five that came after it.
-// rule: R8 v1
+// rule: R8 v2
 #[test]
 fn r8_one_gap_is_filled_once() {
     let mut n = leader(0);
-    n.send_new_only(true);
     (0..6).for_each(|_| drop(propose(&mut n)));
     let sent: Vec<_> = (0..5).flat_map(|_| to_1(&answer(&mut n, false, 0))).collect();
     assert_eq!(sent, [(0, 6)]);
@@ -289,12 +268,11 @@ fn r8_one_gap_is_filled_once() {
     assert_eq!(to_1(&answer(&mut n, false, 0)), [(6, 2)]);
 }
 
-// rule: R8 v1
+// rule: R8 v2
 #[test]
 fn r8_a_node_that_lacks_older_entries_gets_them() {
     let disks = [SimDisk::new(), SimDisk::new(), SimDisk::new()];
     let mut nodes = vec![leader(20), node(1, &disks[1]), node(2, &disks[2])];
-    nodes[0].send_new_only(true);
     let first = propose(&mut nodes[0]);
     let second = propose(&mut nodes[0]);
     settle(&mut nodes, [second, first].concat());
@@ -304,31 +282,60 @@ fn r8_a_node_that_lacks_older_entries_gets_them() {
 
 /// More than one message holds was sent to a node that was down. It is back, nobody writes, and the
 /// heartbeat can't carry all of it. The rest may not wait for one heartbeat after the other.
-// rule: R8 v1, N3 v1
+// rule: R8 v2, N3 v1
 #[test]
 fn r8_one_heartbeat_is_enough_for_a_node_that_is_far_behind() {
-    for new_only in [false, true] {
-        let disks = [SimDisk::new(), SimDisk::new(), SimDisk::new()];
-        let mut nodes = vec![leader(0), node(1, &disks[1]), node(2, &disks[2])];
-        nodes[0].send_new_only(new_only);
-        (0..100).for_each(|i| drop(nodes[0].propose(vec![i; 10_000]).unwrap()));
-        let mail = nodes[0].heartbeat().unwrap();
-        settle(&mut nodes, mail);
-        assert!(nodes.iter().all(|n| n.last_index() == 100), "{:?}", nodes.iter().map(Node::last_index).collect::<Vec<_>>());
-    }
+    let disks = [SimDisk::new(), SimDisk::new(), SimDisk::new()];
+    let mut nodes = vec![leader(0), node(1, &disks[1]), node(2, &disks[2])];
+    (0..100).for_each(|i| drop(nodes[0].propose(vec![i; 10_000]).unwrap()));
+    let mail = nodes[0].heartbeat().unwrap();
+    settle(&mut nodes, mail);
+    assert!(nodes.iter().all(|n| n.last_index() == 100), "{:?}", nodes.iter().map(Node::last_index).collect::<Vec<_>>());
 }
 
-// rule: R8 v1
+// rule: R8 v2
 #[test]
-fn r8_a_restart_goes_back_to_the_old_way() {
+fn r8_a_restart_changes_nothing() {
     let disk = SimDisk::new();
-    let mut n = Node::open(0, vec![1], disk.clone()).unwrap();
-    n.send_new_only(true);
+    let elect = |n: &mut Node<SimDisk>| {
+        n.campaign().unwrap();
+        n.step(msg(1, 0, Msg::Vote { term: n.term(), granted: true })).unwrap();
+    };
+    let mut n = node(0, &disk);
+    elect(&mut n);
+    assert_eq!([1, 2].map(|_| to_1(&propose(&mut n))), [[(0, 1)], [(1, 1)]]);
     drop(n);
-    let mut n = Node::open(0, vec![1], disk).unwrap();
+    let mut n = node(0, &disk);
+    elect(&mut n);
+    assert_eq!([1, 2].map(|_| to_1(&propose(&mut n))), [[(2, 1)], [(3, 1)]]);
+}
+
+/// Until change 18 a leader sent everything unconfirmed again with each new entry, and nodes with the program
+/// from before still do. Here the answers are late, so each message holds all entries so far.
+// rule: N7 v1, R6 v1
+#[test]
+fn n7_an_older_leader_that_sends_everything_again_changes_nothing_twice() {
+    let disk = SimDisk::new();
+    let mut n = node(1, &disk);
+    let mut sizes = vec![];
+    // The third message overtakes the second.
+    for (sent, has) in [(1, 1), (3, 3), (2, 3), (4, 4), (4, 4)] {
+        let yes = Msg::AppendReply { term: 1, ok: true, match_index: sent as u64 };
+        assert_eq!(reply(n.step(append(1, (0, 0), &vec![1; sent], 0)).unwrap()), yes);
+        assert_eq!(n.last_index(), has);
+        sizes.push(disk.file("raft").unwrap().len());
+    }
+    assert!(sizes[1] == sizes[2] && sizes[3] == sizes[4], "it wrote entries that it had: {sizes:?}");
+    // The node with the new program leads now. The older one that led answers as ever.
     n.campaign().unwrap();
-    n.step(msg(1, 0, Msg::Vote { term: n.term(), granted: true })).unwrap();
-    assert_eq!([1, 2].map(|_| to_1(&propose(&mut n))), [[(0, 1)], [(0, 2)]]);
+    n.step(msg(0, 1, Msg::Vote { term: 2, granted: true })).unwrap();
+    for i in 4..6 {
+        for e in propose(&mut n) {
+            assert!(matches!(&e.msg, Msg::Append { prev_index, entries, .. } if *prev_index == i && entries.len() == 1), "R8: {e:?}");
+        }
+    }
+    n.step(msg(0, 1, Msg::AppendReply { term: 2, ok: true, match_index: 6 })).unwrap();
+    assert_eq!(n.commit_index(), 6);
 }
 
 /// Node 0 of `size` nodes, in its first election.

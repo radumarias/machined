@@ -13,7 +13,7 @@
 
 use crate::codec::{decode_frame, decode_record, encode_frame, encode_record, CodecError, Op, Record, MAX_KEY, MAX_PAYLOAD};
 use crate::disk::FsDisk;
-use crate::flags::{Flag, Flags};
+use crate::flags::Flags;
 use crate::raft::{Entry, Envelope, Msg, Node, NodeId, Role};
 use crate::store::{Error, Store};
 use std::collections::{HashMap, VecDeque};
@@ -125,7 +125,7 @@ struct Member {
 }
 
 /// Runs node `id` of the cluster at `addrs`. Returns only if its disk or its port fails.
-pub fn run(dir: &Path, id: NodeId, addrs: &[String]) -> Result<Infallible, Error> {
+pub fn run(dir: &Path, id: NodeId, addrs: &[String], flags: Flags) -> Result<Infallible, Error> {
     let peer_ids: Vec<NodeId> = (0..=NodeId::MAX).take(addrs.len()).filter(|p| *p != id).collect();
     let raft = Node::open(id, peer_ids.clone(), FsDisk::open(dir)?)?;
     let store = Store::open(FsDisk::open(dir)?)?;
@@ -146,15 +146,15 @@ pub fn run(dir: &Path, id: NodeId, addrs: &[String]) -> Result<Infallible, Error
     });
     let peers = start_senders(&peer_ids, addrs, &format!("{HELLO}{id} {}", door.addrs))?;
     let (events, inbox) = sync_channel(MAX_EVENTS);
-    let (flags, flag_requests) = channel();
-    thread::Builder::new().spawn(move || accept(listener, &door, &Inbox { events, flags }))?;
+    let (ask, flag_requests) = channel();
+    thread::Builder::new().spawn(move || accept(listener, &door, &Inbox { events, flags: ask }))?;
 
     let mut member = Member {
         raft,
         store,
         peers,
         waiting: Vec::new(),
-        flags: Flags::new(),
+        flags,
         flag_requests,
         stderr: Stderr::start()?,
         deadline: Instant::now(),
@@ -311,7 +311,6 @@ impl Member {
         if self.flags.list() != before {
             self.stderr.write(format!("minikv: flag {name} {}\n", on_or_off(on)));
         }
-        self.raft.send_new_only(self.flags.is_on(Flag::NewSend));
         "ok"
     }
 
