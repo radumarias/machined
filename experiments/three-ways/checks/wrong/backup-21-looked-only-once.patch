@@ -1,0 +1,26 @@
+Nobody notices what another process puts into the folder of the copy in the meantime.
+Caught by: backup-target-in-use
+On: right/other-design
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -179,8 +179,6 @@
+     let mut disk = FsDisk::open(target)?;
+     // Makes the name of the folder durable, also if it was there.
+     File::open(target.join(".."))?.sync_all()?;
+-    let _target_lock = lock(target)?;
+-    refuse_used(target)?;
+     if let Err(e) = store.copy_files(&mut disk) {
+         let _ = Store::<FsDisk>::remove_files(&mut disk);
+         return Err(e);
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -321,8 +321,7 @@
+         }
+         files.push((WAL, read_file(&self.disk, WAL)?.unwrap_or_default()));
+         for (name, bytes) in files {
+-            to.append(name, &bytes)?;
+-            to.sync(name)?;
++            replace(to, name, &bytes)?;
+             to.sync_dir()?;
+         }
+         Ok(())

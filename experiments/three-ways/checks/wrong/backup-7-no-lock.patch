@@ -1,0 +1,12 @@
+It copies a store that another process is writing to.
+Caught by: backup-beside-load
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -172,7 +172,6 @@
+     if !has_store(dir)? {
+         return Err(Error::Invalid("there is no store in this folder to copy"));
+     }
+-    let _lock = lock(dir)?;
+     if dir.join("raft").try_exists()? {
+         return Err(io::Error::other("this store belongs to a node").into());
+     }

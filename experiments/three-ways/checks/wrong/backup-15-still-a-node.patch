@@ -1,0 +1,15 @@
+The copy of a node's folder has the file `raft` too, so it takes no writes.
+Caught by: backup-node
+On: right/other-design
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -181,6 +181,9 @@
+     File::open(target.join(".."))?.sync_all()?;
+     let _target_lock = lock(target)?;
+     refuse_used(target)?;
++    if dir.join("raft").exists() {
++        std::fs::copy(dir.join("raft"), target.join("raft"))?;
++    }
+     if let Err(e) = store.copy_files(&mut disk) {
+         let _ = Store::<FsDisk>::remove_files(&mut disk);
+         return Err(e);

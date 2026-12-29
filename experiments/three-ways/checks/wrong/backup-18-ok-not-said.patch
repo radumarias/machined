@@ -1,0 +1,13 @@
+It ignores that `ok` can't be printed.
+Caught by: backup-full-stdout
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -193,7 +193,7 @@
+     }
+     copied?;
+     File::open(parent)?.sync_all()?;
+-    writeln!(io::stdout(), "ok {}", store.last_seq())?;
++    let _ = writeln!(io::stdout(), "ok {}", store.last_seq());
+     Ok(ExitCode::SUCCESS)
+ }
+ 

@@ -1,0 +1,28 @@
+{
+ "commit": "810386f66c93abb8d431b34894724e9eced1e13c",
+ "risk": "low",
+ "why_risk": "A report, its numbers, a new part of the page and the final checks of the experiment, which no CI run uses. The program isn't changed. scripts/timeline.py only reads one more file, and the table of the first comparison came out the same.",
+ "criticality": "medium",
+ "why_criticality": "scripts/ and skills/ are on the always-risky list, and people will choose how to work by what the report says.",
+ "findings": [
+  "NO MUST FIX. This is the second look. The first one, at 46774223, had five points, and all five are fixed.",
+  "Point 1, the merge of pull request 54: true now. It was approved at 78bfa03 (human/reviews/backup.md) and merged at 15:48 UTC as a0d34d7.",
+  "Point 2, the check that let an empty copy through: fixed, tried. A wrong `backup` that says `ok` with an empty copy only after a cut-off write, built here on the plain version, got past `backup-contents` and `backup-every-command` as they were at 46774223. Both catch it now.",
+  "Tried again with checks built from this commit: plain, light and full (c0f3bfa) each pass 50 of 50. With the first version of the checks the full build passes 48, and the two are the ones that CHECKS.md names.",
+  "SMALL: the new wrong variant `backup-29` doesn't guard this fix. It also gives an empty copy after a crash in `compact`, and there the old form of the check caught it too. With `cut` only true if `wal` isn't empty afterwards, it would show the difference. `wrong/run.sh` itself wasn't run, because it needs the folder `trial`, which isn't in the repo.",
+  "Point 3, the counting: 7, 3 and 6 follow one rule now, the same as in the first comparison, and the lists, the table and the page agree.",
+  "The empty folder that is replaced is counted only for the full build. Tried by making the folder while `backup` runs: the full one replaced it, plain and light refused, because they look again right before the rename. An instant stays in both, and the light one says so under its limits. SMALL: half a sentence about that would help.",
+  "Point 4, the attack: the sentence about the step that can't be misled is gone, and the new one is true. The attacker's 239,445 tokens and eight minutes are named.",
+  "Point 5, the node that can't be backed up: the report says that the light reviewer had named it. It is in the second comment on pull request 51.",
+  "The small points of the first look are done: two looks of the light reviewer, the full side wasn't told, how the power cut was played, `is_fine`, the capital letters on the page, and why 48 of 50.",
+  "SMALL: phase 20 says 27, two and five answers of the person. The two that came with the second yes are missing.",
+  "SMALL: the report quotes the full side's reviewer (\"I had seen that a node's store can be behind its log ...\"). Those words are nowhere in the repo or its pull requests. timeline/reviews/backup.json says the same in other words, so a link to it would do.",
+  "Compared with the source: the 18 minutes (14:45:02 and 15:03:43), 41 hidden tests and six more later, three changes and two after the reviews, the three pull requests, and the prices. Not compared: the tokens that the sessions reported, and that both sides didn't use the notes they were shown.",
+  "The new part of the page was run with a small stand-in for a browser: the sentence, the table and the three lists come out right. How it looks wasn't seen.",
+  "Run here: timeline.py check, contracts.py check, check-boundary.sh, all green. Nothing private was found in the changed files. CI at this commit: hidden and compare were green, deep still ran.",
+  "NOT FROM THIS CHANGE, but it blocks the merge: `quick` was red at `n5_a_thousand_silent_connections_never_hold_many_more_than_the_limit`. No file under crates/ differs from main here. The same test was red once in pull request 54 at 9de9040, with 74 connections, and here it counted 76 where 72 are allowed. That is open in issue 58, which says that it happened once. Now it is twice. A second run may be green, but the cause isn't known.",
+  "Files in human/ that differ from main: none. The skill `review-change` changes in three places: compare with the issue if there is no brief, name the accepted texts in every record, and the same sentence taken out of step 6."
+ ],
+ "person_needed": true,
+ "why_person": "Nothing changes for users of the program. The project now says in its README that a small change should take the light way: questions first, own tests, one review by another agent. That rests on one feature, built once in each way, and the report says so. What could go wrong: somebody takes the light way for a part where a mistake is expensive. The report warns of that. I would say yes. The reviewer's instructions change a little too: every record now lists the accepted texts that changed."
+}

@@ -1,0 +1,24 @@
+One name for every unfinished copy: after a crash no copy can be made on that disk any more.
+Caught by: backup-again
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -212,16 +212,9 @@
+ 
+ /// A new folder next to the copy, for as long as the copy isn't whole.
+ fn new_folder(parent: &Path, name: &std::ffi::OsStr) -> io::Result<std::path::PathBuf> {
+-    for number in 1.. {
+-        let mut unfinished = name.to_os_string();
+-        unfinished.push(format!(".unfinished-{number}"));
+-        let path = parent.join(unfinished);
+-        match std::fs::create_dir(&path) {
+-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+-            other => return other.map(|()| path),
+-        }
+-    }
+-    unreachable!()
++    let _ = name;
++    let path = parent.join("minikv.unfinished");
++    std::fs::create_dir(&path).map(|()| path)
+ }
+ 
+ fn get(store: &Store<FsDisk>, key: &[u8], out: &mut impl Write) -> Result<ExitCode, Error> {

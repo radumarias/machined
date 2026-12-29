@@ -810,7 +810,7 @@
    "id": "F46",
    "mistake_in": "test",
    "title": "A test asked too early whether a login had ended",
-   "case": "It counted its 4.1 seconds from before the first command, and the key ends 4 seconds after that command has started. On a slow machine it was red once",
+   "case": "It counted its 4.1 seconds from before the first command, and the key ends 4 seconds after that command has started. On a slow machine it was red once, in another pull request (#44)",
    "found_by": "CI",
    "missed_by": [
     "the author agent",
@@ -836,6 +836,83 @@
     "the blind attack at the end of the comparison"
    ],
    "outcome": "Open, in issue 46. The person wants a warning"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "E13"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 54,
+   "id": "F48",
+   "mistake_in": "contract",
+   "title": "The copy of a stopped node could lack confirmed writes, and `backup` said `ok`",
+   "case": "A node answers when a write is in its own log, and its store gets it later. After a power cut the copy said \"ok 0\" for ten writes. The person had been asked about the power cut and chose a warning on the page",
+   "found_by": "review, of the light build of the same feature",
+   "missed_by": [
+    "all tests",
+    "the final checks",
+    "review, twice",
+    "the person"
+   ],
+   "outcome": "A new rule: no copy if the node's log goes on after its store. The approval was taken back until it was built"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "E9"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 54,
+   "id": "F49",
+   "mistake_in": "code",
+   "title": "A clean-up that fails half way left an empty store",
+   "case": "After an error `backup` removed what it had made and went on when one file couldn't be removed. What stayed opened as an empty store",
+   "found_by": "review",
+   "missed_by": [
+    "the author agent",
+    "hidden tests"
+   ],
+   "outcome": "It stops at the first file that can't be removed"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "E11"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 54,
+   "id": "F50",
+   "mistake_in": "code",
+   "title": "A copy named `snapshot` blocked every other copy beside it",
+   "case": "`backup` took the folder around them for a store, because something in it had the name of a store's file",
+   "found_by": "the blind attack on the three builds",
+   "missed_by": [
+    "all tests",
+    "review, twice"
+   ],
+   "outcome": "Only files count, not folders"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S7"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 54,
+   "id": "F51",
+   "mistake_in": "test",
+   "title": "Two checks knew one version of a rule by heart",
+   "case": "A hidden test of an older change and the cheats that test the checks named S7 v1. When S7 got version 2, the author's pull request was red for something that wasn't its fault",
+   "found_by": "CI",
+   "missed_by": [
+    "review"
+   ],
+   "outcome": "The test was read against the new version and names it now, and the cheats work with any version"
   }
  ],
  "pull_requests": [
@@ -1180,6 +1257,32 @@
    "because": "it changes promised tests",
    "state": "merged",
    "branch": "join-hidden-tests"
+  },
+  {
+   "n": 53,
+   "issue": 52,
+   "title": "The last look at the whole project",
+   "part": "checks",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "the criticality is medium",
+   "state": "merged",
+   "branch": "wrap-up"
+  },
+  {
+   "n": 54,
+   "issue": 47,
+   "title": "Make a copy of a store for another disk",
+   "part": "store",
+   "failed": 0,
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it is critical",
+   "state": "merged",
+   "branch": "backup"
   }
  ],
  "agent_runs": [
@@ -1665,6 +1768,62 @@
    "total_tokens": 185385,
    "seconds": 191.8,
    "pr": 50
+  },
+  {
+   "role": "the person, played",
+   "what": "backup: do the hidden tests say what I want",
+   "total_tokens": 196514,
+   "seconds": 103.9,
+   "pr": 54
+  },
+  {
+   "role": "the person, played",
+   "what": "backup: two open points, S25 version 2",
+   "total_tokens": 191388,
+   "seconds": 62.6,
+   "pr": 54
+  },
+  {
+   "role": "the person, played",
+   "what": "backup: the yes",
+   "total_tokens": 141637,
+   "seconds": 10.1,
+   "pr": 54
+  },
+  {
+   "role": "attacker",
+   "what": "backup, all three builds, blind",
+   "total_tokens": 239445,
+   "seconds": 483.6,
+   "pr": 54
+  },
+  {
+   "role": "the person, played",
+   "what": "backup: the attack's findings, E13",
+   "total_tokens": 221758,
+   "seconds": 167.5,
+   "pr": 54
+  },
+  {
+   "role": "author",
+   "what": "backup: E13 a second time, not used, because two agents were told to build it",
+   "total_tokens": 262750,
+   "seconds": 810.6,
+   "pr": 54
+  },
+  {
+   "role": "the person, played",
+   "what": "backup: the second yes",
+   "total_tokens": 153239,
+   "seconds": 40.1,
+   "pr": 54
+  },
+  {
+   "role": "reviewer",
+   "what": "the report on three ways",
+   "total_tokens": 244299,
+   "seconds": 351.5,
+   "pr": 57
   }
  ],
  "mutation": {
@@ -1950,7 +2109,7 @@
    "at": "12:25",
    "title": "What was found after the merge",
    "who": "agent",
-   "what": "The bugs that the attack found in `repair` ([issue 42](https://github.com/radumarias/machined/issues/42)), the ways past the guards, and the flag that has done its work: each write is sent once now, in place of 10 to 257 times. The last one is the example for a change that only makes something faster, so the comparison with `main` had to find no other difference.",
+   "what": "The bugs that the attack found in `repair` ([issue 42](https://github.com/radumarias/machined/issues/42)), the ways past the guards, and the flag that has done its work: each write is sent once to each of the other nodes now, and it was 10 to 257 times for both together. The last one is the example for a change that only makes something faster, so the comparison with `main` had to find no other difference.",
    "findings": [
     "F43",
     "F44",
@@ -1961,6 +2120,22 @@
    "better": "A rule that promised less than the brief was corrected at its source: contract first, then the tests, then the code. Before the flag went away, old and new programs ran side by side in 40 runs with 298,056 writes, and none was lost.",
    "missed": "The contract that was wrong had passed a check for clashes, a person and two reviews. None of them had compared it with the brief. The reviewer is told to do that now.",
    "person": "Four approvals, eight short answers. Twice the answer was \"correct the contract\"."
+  },
+  {
+   "id": 20,
+   "at": "13:18",
+   "title": "A lighter way",
+   "who": "person",
+   "what": "One small feature, a copy of a store for another disk, built three ways from the same brief: plain, light and with the whole method. Light is asking first, own tests and one review. [The report](experiments/three-ways/README.md) has the numbers.",
+   "findings": [
+    "F48",
+    "F49",
+    "F50",
+    "F51"
+   ],
+   "better": "The light way cost 10.02 dollars, against 3.78 for plain and 22.25 for the full method, and it was the only one without the serious bug. The attack on all three found that bug in the full build before the merge, so it never reached `main`.",
+   "missed": "In the full build an agent had seen half of the bug before any code. The person's answer made it part of the contract, and after that nobody asked again.",
+   "person": "One brief, ten short answers for the light build. For the full one 27, two more during the review, and five after the attack. One approval, taken back after the attack, and a new one after the fix."
   }
  ]
 }

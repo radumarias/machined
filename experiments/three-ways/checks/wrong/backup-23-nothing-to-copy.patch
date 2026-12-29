@@ -1,0 +1,14 @@
+A store without keys is refused.
+Caught by: backup-empty
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -181,6 +181,9 @@
+     let target = parent.join(name);
+     refuse_existing(&target)?;
+     let store = Store::open(FsDisk::open(dir)?)?;
++    if store.scan(b"", None).is_empty() {
++        return Err(Error::Invalid("there is nothing to copy"));
++    }
+     let unfinished = new_folder(parent, name)?;
+     let copied = write_copy(&store, &unfinished).and_then(|()| {
+         refuse_existing(&target)?;

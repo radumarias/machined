@@ -1,0 +1,18 @@
+A copy from last week is thrown away for the new one.
+Caught by: backup-over-store
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -179,10 +179,12 @@
+     let Some(name) = target.file_name() else { return Err(Error::Invalid("the copy needs a folder with a name")) };
+     let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+     let target = parent.join(name);
+-    refuse_existing(&target)?;
+     let store = Store::open(FsDisk::open(dir)?)?;
+     let unfinished = new_folder(parent, name)?;
+     let copied = write_copy(&store, &unfinished).and_then(|()| {
++        if target.is_dir() {
++            std::fs::remove_dir_all(&target)?;
++        }
+         refuse_existing(&target)?;
+         std::fs::rename(&unfinished, &target)?;
+         Ok(())

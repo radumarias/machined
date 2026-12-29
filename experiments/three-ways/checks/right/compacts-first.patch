@@ -1,0 +1,13 @@
+Right too: it compacts the first store, whose files change but not what is in it, and then copies.
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -180,7 +180,8 @@
+     let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+     let target = parent.join(name);
+     refuse_existing(&target)?;
+-    let store = Store::open(FsDisk::open(dir)?)?;
++    let mut store = Store::open(FsDisk::open(dir)?)?;
++    store.compact()?;
+     let unfinished = new_folder(parent, name)?;
+     let copied = write_copy(&store, &unfinished).and_then(|()| {
+         refuse_existing(&target)?;

@@ -293,6 +293,31 @@ function twice() {
   });
 }
 
+// ---------------------------------------------------------------- one feature three ways
+
+function threeWays() {
+  const { builds } = D.three_ways;
+  const [plain, light, full] = ['plain', 'light', 'full'].map(id => builds.find(b => b.id === id));
+  const serious = b => b.blind.filter(x => x.severity === 'data loss').length;
+  $('three-result').textContent = `The light way cost ${(light.dollars / plain.dollars).toFixed(1)} times as much AI as plain, and the full method ${(full.dollars / plain.dollars).toFixed(1)} times: ${[plain, light, full].map(b => dollars(b.dollars)).join(', ')}. `
+    + `Bugs with data loss that got through: ${[plain, light, full].map(b => `${b.title.toLowerCase()} ${serious(b)}`).join(', ')}.`;
+  const row = (name, value) => [name, ...builds.map(value)];
+  $('three-table').append(table(['', ...builds.map(b => ({ name: b.title, num: true }))], [
+    row('AI, at list price', b => dollars(b.dollars)),
+    row('Time the AI worked', b => duration(b.ai_seconds)),
+    row('CI, minutes', b => count(b.ci_minutes)),
+    row('Changed lines of the product', b => count(b.changed_lines.product)),
+    row('Most complex function', b => count(b.highest_complexity)),
+    row('Questions answered before the code', b => count(b.asked_before)),
+    row('Changed because of its review', b => count(b.fixed_after_review)),
+    row('Final checks passed', b => `${b.final_checks[0]} of ${b.final_checks[1]}`),
+    row('Bugs that got through', b => count(b.blind.length)),
+    row('Of these with data loss', b => count(serious(b))),
+    row('Pull request', b => pull(b.pr)),
+  ]));
+  $('three-bugs').append(...builds.flatMap(b => [h('h4', {}, b.title), h('ul', {}, b.blind.map(x => h('li', {}, h('strong', {}, `${upper(x.severity)}: `), rich(sentence(x.what)))))]));
+}
+
 /** The guesses that a reader can change, and what they do to the total. */
 function calculator(guess, known) {
   const fields = {
@@ -695,6 +720,7 @@ timeline();
 planted();
 pulls();
 twice();
+threeWays();
 costs();
 diagrams();
 document.documentElement.dataset.ready = 'yes';

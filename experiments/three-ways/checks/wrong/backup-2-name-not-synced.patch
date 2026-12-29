@@ -1,0 +1,12 @@
+`ok` comes before the name of the new folder is durable.
+Caught by: backup-crash
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -192,7 +192,6 @@
+         let _ = std::fs::remove_dir_all(&unfinished);
+     }
+     copied?;
+-    File::open(parent)?.sync_all()?;
+     writeln!(io::stdout(), "ok {}", store.last_seq())?;
+     Ok(ExitCode::SUCCESS)
+ }

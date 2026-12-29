@@ -1,0 +1,17 @@
+A copy of a store over itself says ok.
+Caught by: backup-over-itself
+On: right/other-design
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -174,7 +174,10 @@
+     if target.as_os_str().is_empty() {
+         return Err(Error::Invalid("the copy needs a folder"));
+     }
+-    // Before anything is made in it.
++    if target.canonicalize().ok() == dir.canonicalize().ok() {
++        writeln!(io::stdout(), "ok {}", store.last_seq())?;
++        return Ok(ExitCode::SUCCESS);
++    }
+     refuse_used(target)?;
+     let mut disk = FsDisk::open(target)?;
+     // Makes the name of the folder durable, also if it was there.
