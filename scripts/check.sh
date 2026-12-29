@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# All checks, in two steps. CI runs exactly this script, so a red run can be repeated here.
+# The checks of one version, in two steps. scripts/compare.sh checks it against the previous one. CI runs exactly this script, so a red run can be repeated here.
 #
 #   scripts/check.sh quick    complexity, build, lint, every ordinary test, the role boundary
 #   scripts/check.sh deep     long simulations, thread interleavings, Miri, a short fuzz run, TLA+

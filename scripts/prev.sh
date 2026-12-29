@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 base=$(git merge-base "${1:-origin/main}" HEAD)
 rm -rf .prev && mkdir -p .prev
 git archive "$base" crates/minikv/src human | tar -x -C .prev
+# The archive carries the commit's time, and cargo would take an older time for "nothing new".
+find .prev -type f -exec touch {} +
 mv .prev/crates/minikv/src .prev/src
 cat > .prev/Cargo.toml <<'T'
 [package]
