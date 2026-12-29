@@ -913,6 +913,25 @@
     "review"
    ],
    "outcome": "The test was read against the new version and names it now, and the cheats work with any version"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "N5"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 59,
+   "id": "F52",
+   "mistake_in": "test",
+   "title": "A test counted some connections twice",
+   "case": "It counts a node's connections in a table of the operating system. The table is read in several steps, and if other tests open or close connections meanwhile, a row can come twice. It was red twice on GitHub, with 74 and 76 where 72 are allowed. Repeated here with every node test at the same time: 72 rows, but only 69 connections",
+   "found_by": "CI",
+   "missed_by": [
+    "the author agent",
+    "review"
+   ],
+   "outcome": "It counts each connection once. The node was right all the time"
   }
  ],
  "pull_requests": [
@@ -1283,6 +1302,32 @@
    "because": "it is critical",
    "state": "merged",
    "branch": "backup"
+  },
+  {
+   "n": 57,
+   "issue": 55,
+   "title": "Measure a lighter way for small changes",
+   "part": "docs",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "the criticality is medium",
+   "state": "merged",
+   "branch": "three-ways"
+  },
+  {
+   "n": 59,
+   "issue": 58,
+   "title": "Count each connection once in a test",
+   "part": "tests",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "low",
+   "path": "no person",
+   "because": "",
+   "state": "open",
+   "branch": "steady-count"
   }
  ],
  "agent_runs": [
@@ -1824,6 +1869,20 @@
    "total_tokens": 244299,
    "seconds": 351.5,
    "pr": 57
+  },
+  {
+   "role": "reviewer",
+   "what": "the report on three ways, second look",
+   "total_tokens": 251283,
+   "seconds": 354.2,
+   "pr": 57
+  },
+  {
+   "role": "the person, played",
+   "what": "the report on three ways",
+   "total_tokens": 145100,
+   "seconds": 25.6,
+   "pr": 57
   }
  ],
  "mutation": {
@@ -2131,11 +2190,12 @@
     "F48",
     "F49",
     "F50",
-    "F51"
+    "F51",
+    "F52"
    ],
    "better": "The light way cost 10.02 dollars, against 3.78 for plain and 22.25 for the full method, and it was the only one without the serious bug. The attack on all three found that bug in the full build before the merge, so it never reached `main`.",
    "missed": "In the full build an agent had seen half of the bug before any code. The person's answer made it part of the contract, and after that nobody asked again.",
-   "person": "One brief, ten short answers for the light build. For the full one 27, two more during the review, and five after the attack. One approval, taken back after the attack, and a new one after the fix."
+   "person": "One brief, ten short answers for the light build. For the full one 27, two more during the review, and five after the attack. One approval, taken back after the attack, and a new one after the fix, with two answers for later."
   }
  ]
 }
