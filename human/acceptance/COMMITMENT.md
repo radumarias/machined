@@ -39,3 +39,12 @@ Written by a separate agent from the [criteria](../changes/0021-expiry.md), befo
 ```
 7d712caae6b39cc95c4c1b621d0673b1653496c47c0cb8dcf1d8ad09db1eabba  expiry.rs
 ```
+
+## Change 18, the new way of sending is the only one
+
+Written by a separate agent from the [criteria](../changes/0018-settle-new-send.md), while the code was being written and without reading any of it, and kept on a branch of its own that the coding agent was told not to open. 16 tests that stay, and 5 for criteria 4 to 6 that run once, before the merge, with the program from before.
+
+```
+ffc1cf63df9b1ed4b75a9fbd0e9fb66c89f4f3e908abb542f75e5a3ab64efaf6  new-send-only.rs
+428c0ca501882c6dc236612b396cddfb9d060d27f92640dda9164026447ff07a  new-send-only-once.rs
+```
