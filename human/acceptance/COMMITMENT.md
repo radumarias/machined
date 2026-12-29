@@ -23,3 +23,11 @@ Written by a separate agent from the [criteria](../changes/0007-flags.md), befor
 ```
 d1fca78942d6fd121c77357ade975a1992239d9932eaa036a1b487fd079da9d7  flags.rs
 ```
+
+## Change 22, repair
+
+Written by a separate agent from the [criteria](../changes/0022-repair.md), without reading the code of the change, and kept on a branch of its own that the coding agent was told not to open. 31 tests.
+
+```
+de19c3fb0c1be6528e344349240968f47aba4e307a18868254c56c2f11b72f60  repair-build.rs
+```
