@@ -17,6 +17,7 @@ Phases 3 and 4 only pay off on a small core, so phase 1 keeps it small and apart
 ## What to keep in mind for the later phases
 
 * Each needs a toolchain that isn't part of this project. Installing one is a decision of its own.
+* Rattle targets x86-64 Linux only, so phase 4 runs on a separate Linux machine, not on a Mac.
 * Blood is pre-alpha, so expect it to change under the project.
 * Rattle is a research preview. Its authors list known holes, and part of its toolchain is
   trusted rather than proven. A core that passes its checker may be called "checked by Rattle, within
