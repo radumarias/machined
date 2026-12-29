@@ -31,3 +31,11 @@ Written by a separate agent from the [criteria](../changes/0020-count.md), while
 ```
 89bc8ce593df89101974610b4e4b68839e4f8c93d6ae57f30ab804a1f87f731b  count.rs
 ```
+
+## Change 21, keys that end by themselves
+
+Written by a separate agent from the [criteria](../changes/0021-expiry.md), before it saw any code of the change, and kept on a branch of its own that the coding agent was told not to open. 44 tests. The first version had 43 and the hash `59ef6a16`. The person then settled an open case of E5 and E6, and one test for it was added. After that only the version of E5 in the comments changed.
+
+```
+7d712caae6b39cc95c4c1b621d0673b1653496c47c0cb8dcf1d8ad09db1eabba  expiry.rs
+```

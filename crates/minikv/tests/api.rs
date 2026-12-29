@@ -28,6 +28,7 @@ mod codec {
         match x {
             Op::Put { key, value } => { let _: Vec<u8> = key; let _: Vec<u8> = value; }
             Op::Delete { key } => { let _: Vec<u8> = key; }
+            Op::PutUntil { key, value, ends } => { let _: Vec<u8> = key; let _: Vec<u8> = value; let _: u64 = ends; }
         }
     }
     fn _codecerror_can() {
@@ -178,8 +179,9 @@ mod raft {
 mod store {
     use minikv::disk::Disk;
     use minikv::codec::Op;
-    use minikv::store::{Error, Store};
+    use minikv::store::{Error, Store, MAX_TTL};
 
+    const _: () = assert!(MAX_TTL == 1_000_000_000);
     fn _error_can() {
         fn needs<T: std::fmt::Debug + std::fmt::Display + std::error::Error>() {}
         needs::<Error>();
@@ -194,8 +196,10 @@ mod store {
     }
     fn _store_calls<D: Disk>() {
         let _: fn(D) -> Result<Store<D>, Error> = Store::<D>::open;
+        let _: fn(D, Box<dyn Fn() -> u64 + Send>) -> Result<Store<D>, Error> = Store::<D>::open_with_clock;
         let _: for<'a, 'b> fn(&'a Store<D>, &'b [u8]) -> Option<&'a [u8]> = Store::<D>::get;
         let _: fn(&mut Store<D>, &[u8], &[u8]) -> Result<u64, Error> = Store::<D>::put;
+        let _: fn(&mut Store<D>, &[u8], &[u8], u64) -> Result<u64, Error> = Store::<D>::put_ttl;
         let _: fn(&mut Store<D>, &[u8]) -> Result<u64, Error> = Store::<D>::delete;
         let _: fn(&mut Store<D>, Vec<Op>) -> Result<u64, Error> = Store::<D>::write;
         let _: fn(&mut Store<D>) -> Result<(), Error> = Store::<D>::sync;

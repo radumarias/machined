@@ -93,5 +93,5 @@ If the connection breaks before the answer, the flag may or may not have been sw
 * Switching several nodes with one line, switching on at the start, and a switch that remembers its state over a restart.
 * Deciding by itself that something looks bad. A program outside the node can do that, with these lines.
 * Passwords. Whoever may write to a node may switch its flags.
-* The commands that work on a folder without a node, such as `minikv <dir> put K V`. They have no flags and always work the old way.
+* The commands that work on a folder without a node, such as `minikv <dir> put K V`. They have no flags. They change only when their own contract says so. For example, `load` reads a time in some of its lines since [E5](cli.md#e5).
 * Nodes that run different versions of the program, and going back to an older program. For the change that took `new-send` out, [N7](node.md#n7) covers both.

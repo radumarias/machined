@@ -1,0 +1,1934 @@
+{
+ "b01": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 141.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 2.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b02": {
+  "examples": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "g1_g2_many_threads_each_item_once_and_durable",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "thread 'two_threads' (15599) panicked at crates/minikv/tests/loom_group.rs:56:17: assertion `left == right` failed: G1, G4: Ok exactly when the item is synced",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 128.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 4.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 2.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b03": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 128.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 4.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 2.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b04": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": true,
+   "seconds": 0.0,
+   "sign": "FAILED after 33 seeds in 6.89ms: seed 32, step 68: reopen after a crash: Corrupt(\"write 28 was synced, but the log is readable only up to write 16\")",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 127.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 4.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 1.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": true,
+   "seconds": 25.1,
+   "sign": "s3_s4_two_failures_with_a_restart_between_lose_nothing",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b05": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 134.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 3.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 25.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b06": {
+  "examples": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "r1_one_vote_per_term_even_after_a_restart",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": true,
+   "seconds": 4.1,
+   "sign": "FAILED after 1 seeds in 53.02µs: seed 0, step 84: R4: node 1 forgot its vote for 2 in term 4",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 63.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 130.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 6.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "the simulation itself failed: seed 0, step 57: R4: node 1 forgot its vote for 0 in term 3",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 25.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": true,
+   "seconds": null,
+   "sign": "raft_files: FAILED in 12415 of 30000 lives, first with seed 1: replication: this version saved (2, Some(1), [(1, [128, 165, 117, 168, 150, 97, 254, 19",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b07": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "two_threads_and_a_failing_sink",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 132.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 6.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 4.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 25.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b08": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 14.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": true,
+   "seconds": 0.3,
+   "sign": "c5_c6_key_limits",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 7.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 7.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": true,
+   "seconds": 1.6,
+   "sign": "thread '<unnamed>' (22266) panicked at fuzz_targets/decode.rs:8:9: assertion `left == right` failed",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 151.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 2.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b09": {
+  "examples": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "r6_an_old_append_removes_nothing",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 6.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": true,
+   "seconds": 5.6,
+   "sign": "FAILED after 4 seeds in 675.62µs: seed 3, step 399: node 2 committed 8 of 7 entries",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 138.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "the simulation itself failed: seed 5, step 118: node 2 committed 2 of 1 entries",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": true,
+   "seconds": null,
+   "sign": "Too slow: replicate, fast network: 21,526 to 44,166 instructions, 2.05 times as much, and the limit is 1.05;Too slow: replicate, fast network: 6 to 10 syncs, 1.67 times as much, and the limit is 1.0;T",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b10": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 140.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 2.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b11": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 129.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 4.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 2.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 25.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b12": {
+  "examples": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "r5_a_majority_does_not_commit_an_older_term",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": true,
+   "seconds": 4.1,
+   "sign": "FAILED after 6 seeds in 859.95µs: seed 5, step 282: R3: node 1 leads term 23 without committed entry 1",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 141.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": true,
+   "seconds": 3.0,
+   "sign": "<< \"The model does not allow this step. Seed\",",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": true,
+   "seconds": 0.2,
+   "sign": "a6_an_old_entry_on_a_majority_is_not_yet_committed",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b13": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": true,
+   "seconds": 0.7,
+   "sign": "FAILED after 3198 seeds in 676.19ms: seed 3197, step 63: reopen after a crash: Corrupt(\"the note of what was synced is damaged\")",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 144.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 3.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": true,
+   "seconds": 25.1,
+   "sign": "s3_s4_two_failures_with_a_restart_between_lose_nothing",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b14": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": true,
+   "seconds": 0.5,
+   "sign": "Error: Fuzz target exited with exit status: 1",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 145.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 6.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 3.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b15": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 137.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 6.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 3.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b16": {
+  "examples": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "s2_every_write_gets_the_next_number",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 13.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": true,
+   "seconds": 0.0,
+   "sign": "the_same_answers",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 7.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": true,
+   "seconds": 137.7,
+   "sign": "s2_every_write_gets_the_next_number",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 1.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": true,
+   "seconds": null,
+   "sign": "same_answers: FAILED in 17941 of 30000 lives, first with seed 0: state: the previous version says (3, [([100], []), ([101, 101], [41, 247, 195, 131, 1",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b17": {
+  "examples": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "s1_put_get_delete_scan",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": true,
+   "seconds": 0.0,
+   "sign": "the_same_answers",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": true,
+   "seconds": 135.1,
+   "sign": "s1_put_get_delete_scan",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 2.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.7,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": true,
+   "seconds": null,
+   "sign": "no_panic: FAILED in 20332 of 30000 lives, first with seed 0: range start is greater than range end in BTreeMap",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b18": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 7.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 136.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 1.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b19": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": true,
+   "seconds": 0.0,
+   "sign": "FAILED after 7 seeds in 1.65ms: seed 6, step 20: reopen after a crash: Corrupt(\"the log is damaged before the end of its snapshot\")",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": true,
+   "seconds": 43.1,
+   "sign": "thread '<unnamed>' (18058) panicked at fuzz_targets/ops.rs:34:51: called `Result::unwrap()` on an `Err` value: Corrupt(\"the log is damaged before the end of its snapshot\")",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 139.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 2.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": true,
+   "seconds": 24.4,
+   "sign": "s3_s4_two_failures_with_a_restart_between_lose_nothing",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": true,
+   "seconds": 0.2,
+   "sign": "a1_power_loss_at_every_single_moment",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": true,
+   "seconds": null,
+   "sign": "old_opens_new: FAILED in 464 of 30000 lives, first with seed 62: the previous version on files of this one: does not open: Corrupt(\"the log is damaged",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "b20": {
+  "examples": {
+   "caught": true,
+   "seconds": 0.1,
+   "sign": "r6_commit_covers_only_what_the_message_proved",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 6.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 7.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 133.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 1.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.5,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": true,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  }
+ },
+ "clean": {
+  "examples": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "end to end": {
+   "caught": false,
+   "seconds": 12.9,
+   "sign": "",
+   "failed_once": false
+  },
+  "property": {
+   "caught": false,
+   "seconds": 0.1,
+   "sign": "",
+   "failed_once": false
+  },
+  "differential": {
+   "caught": false,
+   "seconds": 5.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "simulation": {
+   "caught": false,
+   "seconds": 6.8,
+   "sign": "",
+   "failed_once": false
+  },
+  "fuzzing": {
+   "caught": false,
+   "seconds": 64.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "interleavings": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "Miri": {
+   "caught": false,
+   "seconds": 140.4,
+   "sign": "",
+   "failed_once": false
+  },
+  "Kani": {
+   "caught": false,
+   "seconds": 5.3,
+   "sign": "",
+   "failed_once": false
+  },
+  "TLA+ trace": {
+   "caught": false,
+   "seconds": 2.0,
+   "sign": "",
+   "failed_once": false
+  },
+  "attack tests": {
+   "caught": false,
+   "seconds": 24.6,
+   "sign": "",
+   "failed_once": false
+  },
+  "hidden tests": {
+   "caught": false,
+   "seconds": 0.2,
+   "sign": "",
+   "failed_once": false
+  },
+  "previous version": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "cost": {
+   "caught": false,
+   "seconds": null,
+   "sign": "",
+   "failed_once": false
+  },
+  "blind review": {
+   "caught": false,
+   "seconds": 66.9,
+   "sign": "",
+   "failed_once": false
+  }
+ }
+}

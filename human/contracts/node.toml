@@ -21,7 +21,7 @@ example = "`minikv shop0 node 0 10.0.0.1:7000,10.0.0.2:7000,10.0.0.3:7000` start
 
 [[command]]
 say = "put K V"
-answer = "`ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now. After `retry` the write may still happen, so sending it again can apply it twice"
+answer = "`ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now. After `retry` the write may still happen, so sending it again can apply it twice. `error` if the line asks for a time, like `put K V ttl 60`"
 example = "`put milk 2` gives `ok 12`: it is entry 12 of the log"
 
 [[command]]

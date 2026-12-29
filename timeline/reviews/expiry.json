@@ -1,0 +1,22 @@
+{
+ "commit": "5efdc410bd2ba82135fc6b257718117afed31e45",
+ "risk": "medium",
+ "why_risk": "About 100 lines in the store, the codec, the command line and the node, and a third kind of change in the files. The logic is small, and it is compared with the reference store while time passes and the power goes. But there is no flag, so a mistake can't be switched off.",
+ "criticality": "high",
+ "why_criticality": "It decides what `compact` throws away for good, and it writes a form that the program from before can't read. What is on a disk can't be taken back.",
+ "findings": [
+  "Nothing has to change before the merge. No bug found. All checks on this commit are green except this review.",
+  "Tried, going back: with a key that has a time in it, the program from main refuses the folder with exit code 3, for reading and for writing, and changes no byte of the store. After the key had ended and `compact` ran, it read the folder again and wrote to it.",
+  "Tried: 2,500 random inputs of `load`, `put`, `scan` and `compact`, full of strange times and spaces, gave the same answers and exit codes with this program and with a second one that the reviewer had written from the contract alone.",
+  "For the person to know: `old_opens_new` in the comparison with main is green, but it never writes a key with a time. So it says nothing about going back, and it won't for later changes either. A follow-up could teach it.",
+  "For the person to know: `scripts/check-boundary.sh` leaves out merge commits. The merge 3c8c64b joined pages in human/ and recorded their hashes, with no role in it, and no check said a word. The pages are right: line by line they hold both accepted texts, and only the page versions, the list of rules and the joined last section are new. The hole is older than this change and deserves an issue of its own.",
+  "Small, by reading: if `compact` is interrupted, the next command that opens the store finishes it, also a `get`. If the clock is ahead at that moment, keys that look ended are gone for good. The contract says this of `compact`, and it is the same work, only started by another command.",
+  "Small, by reading: a computer clock before 1970 counts as 1970. docs/CHOICES.md gives as the reason that no key should end by mistake. That holds for keys that are there already. A key that is put while the clock is wrong ends as soon as the clock is corrected.",
+  "Small, by reading: the comment 'so that a huge value costs nothing' in `encode_record` isn't quite true any more. Room for up to 1 MiB is now asked for before the value is refused. That is harmless.",
+  "Cost, from the comparison: opening, reading and scanning take 2% to 3% more instructions, writing 4% to 11% fewer, `compact` 12% fewer. All within the limit.",
+  "Meant to differ from the version before, by the accepted contract: `load` reads a time in some lines that it used to store as they are, and a node answers `error` to such lines. The comparison doesn't try these lines, so nothing is declared in intended-differences.json.",
+  "Tests: none got weaker. Two cases of the author's own new tests changed after the code, because the person settled the open reading of E5. Record: no failed attempt."
+ ],
+ "person_needed": true,
+ "why_person": "Both ratings are above low, and the codec, the store and the node are on the always-risky list."
+}
