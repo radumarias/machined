@@ -1,20 +1,319 @@
-use crate::{codec::Op, disk::Disk};
-use std::marker::PhantomData;
+//! The store: a sorted map in memory, and on disk a log of every write since the last
+//! compaction.
+//!
+//! | File | Holds |
+//! |---|---|
+//! | `wal` | one frame per write, each a `Record` |
+//! | `snapshot` | the pairs at the last compaction, one `Record` each, then an empty `Record` with the last seq |
+//! | `wal.synced` | one frame per sync: the last durable seq, and the seq the log starts after |
+//! | `store.tmp` | the next version of one of the others, until it is renamed |
+//!
+//! `wal.synced` is what makes S6 possible. A write torn by a crash (S3) and a synced write
+//! that was damaged later (S6) can be the same bytes. Only a note, made durable after the
+//! log was, tells whether that write was ever promised.
+
+use crate::codec::{decode_frame, decode_record, encode_frame, encode_record, CodecError, Op, Record};
+use crate::disk::Disk;
+use std::collections::BTreeMap;
+use std::fmt;
+use std::io;
+use std::ops::Bound;
+
+const WAL: &str = "wal";
+const SNAPSHOT: &str = "snapshot";
+const SYNCED: &str = "wal.synced";
+const TMP: &str = "store.tmp";
+/// A frame with two `u64`s.
+const NOTE_LEN: usize = 24;
+
+type Map = BTreeMap<Vec<u8>, Vec<u8>>;
+
 #[derive(Debug)]
-pub enum Error { Invalid(&'static str), Corrupt(String), Io(std::io::Error), Poisoned }
-impl std::fmt::Display for Error { fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { todo!() } }
+pub enum Error {
+    /// The caller asked for something that can't be stored. Nothing changed.
+    Invalid(&'static str),
+    /// What is on disk is not what was written.
+    Corrupt(String),
+    Io(io::Error),
+    /// An earlier disk call failed. Open the store again.
+    Poisoned,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Invalid(why) => write!(f, "invalid: {why}"),
+            Error::Corrupt(what) => write!(f, "corrupt: {what}"),
+            Error::Io(e) => write!(f, "disk error: {e}"),
+            Error::Poisoned => write!(f, "an earlier disk error stopped this store; open it again"),
+        }
+    }
+}
+
 impl std::error::Error for Error {}
+
+impl From<io::Error> for Error {
+    fn from(e: io::Error) -> Self {
+        Error::Io(e)
+    }
+}
+
 #[derive(Debug)]
-pub struct Store<D>(PhantomData<D>);
+pub struct Store<D> {
+    disk: D,
+    map: Map,
+    last_seq: u64,
+    /// The last write known to be durable.
+    synced: u64,
+    /// The first frame of the log has the seq after this one.
+    log_start: u64,
+    /// This store wrote the whole `wal.synced` itself, so it can add to it.
+    owns_note: bool,
+    poisoned: bool,
+}
+
 impl<D: Disk> Store<D> {
-    pub fn open(_: D) -> Result<Self, Error> { todo!() }
-    pub fn get(&self, _: &[u8]) -> Option<&[u8]> { todo!() }
-    pub fn put(&mut self, _: &[u8], _: &[u8]) -> Result<u64, Error> { todo!() }
-    pub fn delete(&mut self, _: &[u8]) -> Result<u64, Error> { todo!() }
-    pub fn write(&mut self, _: Vec<Op>) -> Result<u64, Error> { todo!() }
-    pub fn sync(&mut self) -> Result<(), Error> { todo!() }
-    pub fn compact(&mut self) -> Result<(), Error> { todo!() }
-    pub fn scan(&self, _: &[u8], _: Option<&[u8]>) -> Vec<(Vec<u8>, Vec<u8>)> { todo!() }
-    pub fn last_seq(&self) -> u64 { todo!() }
-    pub fn into_disk(self) -> D { todo!() }
+    pub fn open(disk: D) -> Result<Self, Error> {
+        let (snapshot_seq, mut map) = read_snapshot(&disk)?;
+        let note = read_note(&disk)?;
+        let (synced, log_start) = note.unwrap_or((0, 0));
+        let wal = disk.read(WAL)?;
+        if wal.is_none() && note.is_some() {
+            return Err(corrupt("the log is missing"));
+        }
+        let new = wal.is_none();
+        let wal = wal.unwrap_or_default();
+        let (records, good) = read_log(&wal, log_start)?;
+        let log_end = records.last().map_or(log_start, |rec| rec.seq);
+
+        // A crash inside `compact`, after the snapshot was in place (S8).
+        let compacting = snapshot_seq > log_start;
+        if compacting {
+            // `compact` syncs the log first, so the old one is whole or already replaced.
+            if !wal.is_empty() && (log_end != snapshot_seq || good < wal.len()) {
+                return Err(corrupt("the log is damaged before the end of its snapshot"));
+            }
+        } else {
+            if snapshot_seq < log_start {
+                return Err(corrupt("the snapshot is missing or old"));
+            }
+            // The note is durable before the first append, so without one nothing can be torn.
+            if note.is_none() && good < wal.len() {
+                return Err(corrupt("the log is damaged and nothing says how much of it was synced"));
+            }
+            records.into_iter().for_each(|rec| apply(&mut map, rec.ops));
+        }
+        let last_seq = log_end.max(snapshot_seq);
+        if last_seq < synced {
+            return Err(Error::Corrupt(format!(
+                "write {synced} was synced, but the log is readable only up to write {last_seq}"
+            )));
+        }
+
+        let mut store = Store { disk, map, last_seq, synced, log_start, owns_note: false, poisoned: false };
+        if compacting {
+            store.start_log()?;
+        } else if new || good < wal.len() || last_seq > synced {
+            // A new file and not a truncate and a sync: if a sync of this one failed
+            // before, a later sync may say Ok without writing anything (S4, S7).
+            store.replace(WAL, &wal[..good])?;
+            store.note_synced()?;
+        }
+        Ok(store)
+    }
+
+    pub fn get(&self, key: &[u8]) -> Option<&[u8]> {
+        self.map.get(key).map(Vec::as_slice)
+    }
+
+    pub fn put(&mut self, key: &[u8], value: &[u8]) -> Result<u64, Error> {
+        self.write(vec![Op::Put { key: key.to_vec(), value: value.to_vec() }])
+    }
+
+    pub fn delete(&mut self, key: &[u8]) -> Result<u64, Error> {
+        self.write(vec![Op::Delete { key: key.to_vec() }])
+    }
+
+    /// Writes a batch as one record, so that it is there as a whole or not at all (S5).
+    pub fn write(&mut self, ops: Vec<Op>) -> Result<u64, Error> {
+        self.check()?;
+        if ops.is_empty() {
+            return Err(Error::Invalid("an empty batch"));
+        }
+        let rec = Record { seq: self.last_seq + 1, ops };
+        let frame = record_frame(&rec)
+            .map_err(|_| Error::Invalid("a key is empty or too long, or the batch is too large"))?;
+        self.on_disk(|s| {
+            // The note `open` read may itself not be durable. Settle that before the log
+            // moves on, or a crash could bring back a note that doesn't fit the log.
+            if !s.owns_note {
+                s.note_synced()?;
+            }
+            s.disk.append(WAL, &frame)
+        })?;
+        self.last_seq = rec.seq;
+        apply(&mut self.map, rec.ops);
+        Ok(rec.seq)
+    }
+
+    pub fn sync(&mut self) -> Result<(), Error> {
+        self.check()?;
+        if self.last_seq == self.synced {
+            return Ok(());
+        }
+        self.on_disk(|s| {
+            s.disk.sync(WAL)?;
+            s.synced = s.last_seq;
+            s.note_synced()
+        })
+    }
+
+    /// Moves everything from the log into a new snapshot (S8).
+    pub fn compact(&mut self) -> Result<(), Error> {
+        // First, so that after a crash the old log is either whole or damaged, never torn.
+        self.sync()?;
+        let mut snapshot = Vec::new();
+        for (key, value) in &self.map {
+            let op = Op::Put { key: key.clone(), value: value.clone() };
+            snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
+        }
+        snapshot.extend(snapshot_frame(self.last_seq, vec![])?);
+        self.on_disk(|s| {
+            s.replace(SNAPSHOT, &snapshot)?;
+            s.start_log()
+        })
+    }
+
+    /// The pairs with `from <= key < to`, in order.
+    pub fn scan(&self, from: &[u8], to: Option<&[u8]>) -> Vec<(Vec<u8>, Vec<u8>)> {
+        self.map
+            .range::<[u8], _>((Bound::Included(from), Bound::Unbounded))
+            .take_while(|(key, _)| to.is_none_or(|to| key.as_slice() < to))
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect()
+    }
+
+    /// The number of the last write, 0 when there is none.
+    pub fn last_seq(&self) -> u64 {
+        self.last_seq
+    }
+
+    pub fn into_disk(self) -> D {
+        self.disk
+    }
+
+    fn check(&self) -> Result<(), Error> {
+        if self.poisoned { Err(Error::Poisoned) } else { Ok(()) }
+    }
+
+    /// Every disk call after `open` goes through here, so that no failure is forgotten (S7).
+    fn on_disk(&mut self, calls: impl FnOnce(&mut Self) -> io::Result<()>) -> Result<(), Error> {
+        let result = calls(self);
+        self.poisoned = result.is_err();
+        Ok(result?)
+    }
+
+    /// Puts a durable file in place in one step.
+    fn replace(&mut self, name: &str, data: &[u8]) -> io::Result<()> {
+        self.disk.remove(TMP)?;
+        self.disk.append(TMP, data)?;
+        self.disk.sync(TMP)?;
+        self.disk.rename(TMP, name)?;
+        self.disk.sync_dir()
+    }
+
+    /// Empties the log, whose writes the snapshot now holds.
+    fn start_log(&mut self) -> io::Result<()> {
+        self.replace(WAL, b"")?;
+        self.log_start = self.last_seq;
+        // A new note, so that the file doesn't grow forever.
+        self.owns_note = false;
+        self.synced = self.last_seq;
+        self.note_synced()
+    }
+
+    /// Makes `synced` and `log_start` durable. The log must already be durable up to there.
+    fn note_synced(&mut self) -> io::Result<()> {
+        let mut payload = self.synced.to_le_bytes().to_vec();
+        payload.extend(self.log_start.to_le_bytes());
+        let frame = encode_frame(&payload).expect("16 bytes fit in a frame");
+        if self.owns_note {
+            self.disk.append(SYNCED, &frame)?;
+            self.disk.sync(SYNCED)
+        } else {
+            self.replace(SYNCED, &frame)?;
+            self.owns_note = true;
+            Ok(())
+        }
+    }
+}
+
+fn corrupt(what: &str) -> Error {
+    Error::Corrupt(what.into())
+}
+
+fn apply(map: &mut Map, ops: Vec<Op>) {
+    for op in ops {
+        match op {
+            Op::Put { key, value } => map.insert(key, value),
+            Op::Delete { key } => map.remove(&key),
+        };
+    }
+}
+
+fn record_frame(rec: &Record) -> Result<Vec<u8>, CodecError> {
+    encode_frame(&encode_record(rec)?)
+}
+
+fn snapshot_frame(seq: u64, ops: Vec<Op>) -> Result<Vec<u8>, Error> {
+    // Can't fail: a pair that was accepted in a batch also fits in a record of its own.
+    record_frame(&Record { seq, ops }).map_err(|_| Error::Invalid("a pair is too large"))
+}
+
+/// The last seq in the snapshot, and its pairs. It is renamed into place when it is
+/// complete, so unlike the log it has no torn tail to forgive.
+fn read_snapshot(disk: &impl Disk) -> Result<(u64, Map), Error> {
+    let mut map = Map::new();
+    let Some(bytes) = disk.read(SNAPSHOT)? else { return Ok((0, map)) };
+    let mut rest = &bytes[..];
+    loop {
+        let (payload, used) = decode_frame(rest).map_err(|_| corrupt("the snapshot is damaged"))?;
+        let rec = decode_record(payload).map_err(|_| corrupt("the snapshot is damaged"))?;
+        rest = &rest[used..];
+        match (rec.ops.is_empty(), rest.is_empty()) {
+            (true, true) => return Ok((rec.seq, map)),
+            (true, false) => return Err(corrupt("the snapshot goes on after its end")),
+            _ => apply(&mut map, rec.ops),
+        }
+    }
+}
+
+/// `synced` and `log_start` from the last whole note. A torn one was never relied on.
+fn read_note(disk: &impl Disk) -> Result<Option<(u64, u64)>, Error> {
+    let Some(bytes) = disk.read(SYNCED)? else { return Ok(None) };
+    let note = |chunk| {
+        let (payload, _) = decode_frame(chunk).ok()?;
+        let (synced, log_start) = payload.split_first_chunk()?;
+        Some((u64::from_le_bytes(*synced), u64::from_le_bytes(log_start.try_into().ok()?)))
+    };
+    match bytes.chunks(NOTE_LEN).filter_map(note).next_back() {
+        Some(note) => Ok(Some(note)),
+        None => Err(corrupt("the note of what was synced is damaged")),
+    }
+}
+
+/// The records of the log up to the first bad frame, and how many bytes they take.
+fn read_log(wal: &[u8], start: u64) -> Result<(Vec<Record>, usize), Error> {
+    let (mut records, mut good, mut last) = (Vec::new(), 0, start);
+    while let Ok((payload, used)) = decode_frame(&wal[good..]) {
+        // The checksum is right, so this is no torn write: something else wrote it (S6).
+        let rec = decode_record(payload)
+            .ok()
+            .filter(|rec| rec.seq.checked_sub(1) == Some(last))
+            .ok_or_else(|| Error::Corrupt(format!("the log has a wrong record after write {last}")))?;
+        last = rec.seq;
+        records.push(rec);
+        good += used;
+    }
+    Ok((records, good))
 }
