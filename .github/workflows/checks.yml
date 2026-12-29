@@ -58,7 +58,8 @@ jobs:
             compare/target
           key: compare-${{ hashFiles('compare/Cargo.lock') }}
       - run: sudo apt-get update -q && sudo apt-get install -y -q valgrind
-      - run: scripts/compare.sh origin/${{ github.base_ref }}
+      - run: scripts/compare.sh "origin/$BASE"
+        env: { BASE: "${{ github.base_ref }}" }
   # Red until the right people have looked. A new commit after the review makes it red again.
   review:
     if: github.event_name == 'pull_request'

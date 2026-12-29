@@ -191,6 +191,92 @@ fn n4_bad_input_stops_nothing() {
     assert!((0..3).all(|id| c.ask(id, "get b").as_deref() == Some("value 2")));
 }
 
+/// All that a node says to these bytes until it closes the connection. `None` if it doesn't within 2 seconds.
+fn until_closed(addr: &str, bytes: &[u8]) -> Option<String> {
+    let mut conn = TcpStream::connect(addr).unwrap();
+    conn.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let _ = conn.write_all(bytes);
+    let (mut said, mut some) = (Vec::new(), [0; 512]);
+    loop {
+        match conn.read(&mut some) {
+            Ok(n @ 1..) => said.extend(&some[..n]),
+            Err(e) if e.kind() != std::io::ErrorKind::ConnectionReset => return None,
+            _ => return Some(String::from_utf8(said).unwrap()),
+        }
+    }
+}
+
+/// A browser sends what a page tells it to any address that it reaches, and the page chooses the body.
+// rule: N4 v1
+#[test]
+fn n4_a_web_page_writes_nothing() {
+    let c = Cluster::start("web");
+    let (leader, _) = c.write("put a 1", FIRST);
+    let long = "x".repeat(3 << 19);
+    for (method, path) in [("POST", "/"), ("GET", "/a?b=c"), ("POST", long.as_str())] {
+        let request = format!("{method} {path} HTTP/1.1\r\nHost: x\r\nContent-Length: 11\r\n\r\nput evil 1\n");
+        let said = until_closed(&c.addrs[leader], request.as_bytes());
+        assert_eq!(said.as_deref(), Some("error\n"), "N4: {method} with {} letters", path.len());
+    }
+    assert_eq!(c.ask(leader, "get evil").as_deref(), Some("none"));
+}
+
+// rule: N4 v1
+#[test]
+fn n4_a_client_that_starts_with_a_wrong_line_goes_on() {
+    let c = Cluster::start("wrong-first");
+    let (leader, _) = c.write("put a 1", FIRST);
+    let long = format!("put a {}", "x".repeat(3 << 19));
+    for first in ["nonsense", "", "GET milk", "GET / HTTP/x", "get /milk HTTP/1.1", &long] {
+        let mut client = Client::connect(&c.addrs[leader]).unwrap();
+        let shown = &first[..first.len().min(20)];
+        assert_eq!(client.ask(first).as_deref(), Some("error"), "N4: {shown:?}");
+        assert_eq!(client.ask("get a").as_deref(), Some("value 1"), "N4: after {shown:?}");
+    }
+    // A write like any other, and what comes after the first line may look like anything.
+    let mut client = Client::connect(&c.addrs[leader]).unwrap();
+    assert!(client.ask("put /milk HTTP/1.1").unwrap().starts_with("ok "));
+    assert_eq!(client.ask("GET / HTTP/1.1").as_deref(), Some("error"));
+    assert_eq!(client.ask("get /milk").as_deref(), Some("value HTTP/1.1"));
+}
+
+// rule: N5 v2
+#[test]
+fn n5_a_stranger_cannot_fill_stderr() {
+    let c = Cluster::start("long-hello");
+    c.write("put a 1", FIRST);
+    let wrong = format!("minikv-node 1 {}\n", "\u{1}ü".repeat(100_000));
+    assert_eq!(until_closed(&c.addrs[0], wrong.as_bytes()).as_deref(), Some(""));
+    let start = Instant::now();
+    let said = loop {
+        let said = std::fs::read_to_string(c.stderr(0)).unwrap();
+        if said.ends_with('\n') {
+            break said;
+        }
+        assert!(start.elapsed() < AGAIN, "N5: nothing on stderr");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(said.contains("different list of addresses: \\u{1}ü"), "N5: {:.300}", said);
+    assert!(said.len() < 400, "N5: {} bytes", said.len());
+}
+
+// rule: N4 v1, N5 v2
+#[test]
+fn n5_a_wrong_hello_never_waits_for_stderr() {
+    let mut c = Cluster::start("hello-stuck");
+    c.kill(0);
+    // A pipe that is full from the start, because nobody reads the other end.
+    let (_nobody, full) = std::io::pipe().unwrap();
+    let mut filler = full.try_clone().unwrap();
+    std::thread::spawn(move || filler.write_all(&[0; 1 << 21]));
+    c.up_with(0, full.into());
+    let start = Instant::now();
+    while c.status(0).is_none() {
+        assert!(start.elapsed() < FIRST, "the node never came up");
+    }
+    assert_eq!(until_closed(&c.addrs[0], b"minikv-node 1 elsewhere\n").as_deref(), Some(""), "N5: the connection waits");
+}
+
 // rule: N1 v1, N3 v1
 #[test]
 fn n3_a_minority_does_not_say_ok() {

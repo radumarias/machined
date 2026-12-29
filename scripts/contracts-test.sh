@@ -96,6 +96,12 @@ past "a merge of three branches" "more than two" env -C "$work/history" bash -c 
   git update-ref HEAD "$(git commit-tree "$tree" -p origin/main -p one-side -p other-side~1 -m "three" -m "Role: author (AI)")"
   scripts/check-boundary.sh origin/main'
 
+# Git writes names with an accent in quotes, unless it is asked not to.
+start accent; echo "// a test" >"$work/history/human/acceptance/é.rs"; git -C "$work/history" add -A; commit "a hidden test" "hidden tester (AI)"
+fine "a hidden test with an accent in its name" scripts/check-boundary.sh origin/main
+start accent-elsewhere; echo "a line" >"$work/history/human/changes/é.md"; git -C "$work/history" add -A; commit "a page" "hidden tester (AI)"
+past "a page of the person with an accent in its name" "human/changes/é.md" scripts/check-boundary.sh origin/main
+
 # The invariants of the model are the person's too, but they share their file with the author's part.
 model=$work/history/tla/RaftLite.tla
 start invariant; sed -i '/>>> HUMAN PART/a \\\* one more invariant' "$model"; commit "a new invariant" "human (AI-simulated)"

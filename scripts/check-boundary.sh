@@ -30,7 +30,7 @@ for commit in $(git rev-list --no-merges "$range"; git rev-list --merges "$since
     echo "$(git log -1 --format='%h %s' "$commit") joins more than two branches, or git can't repeat it. Merge them one after the other"
     bad=1; continue
   fi
-  touched=$(git diff --no-renames --name-only "$old" "$commit" -- human)
+  touched=$(git diff --no-renames --name-only -z "$old" "$commit" -- human | tr '\0' '\n')
   [[ $role == "hidden tester"* ]] && touched=$(grep -v '^human/acceptance/' <<<"$touched" || true)
   if [[ "$(block "$commit")" != "$(block "$old")" ]]; then
     touched+=$'\n'"tla/RaftLite.tla (the invariants)"

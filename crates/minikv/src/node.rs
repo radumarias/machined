@@ -69,6 +69,8 @@ const MAX_LINE: usize = MAX_PAYLOAD - 128;
 /// How long to wait for a line on stderr, and how many may wait there if nobody reads it.
 const STDERR_WAIT: Duration = Duration::from_millis(50);
 const MAX_UNWRITTEN: usize = 1024;
+/// How many bytes of what a stranger sent go to stderr.
+const MAX_QUOTED: usize = 200;
 
 const HELLO: &str = "minikv-node ";
 /// A line that starts like this is answered even beyond the limit of connections (N5).
@@ -135,6 +137,7 @@ pub fn run(dir: &Path, id: NodeId, addrs: &[String], flags: Flags) -> Result<Inf
     }
 
     let listener = bind(&addrs[usize::from(id)])?;
+    let stderr = Stderr::start()?;
     let door = Arc::new(Door {
         addrs: addrs.join(","),
         // Every other node has a place of its own. More than 61 nodes don't fit in the limit.
@@ -143,6 +146,7 @@ pub fn run(dir: &Path, id: NodeId, addrs: &[String], flags: Flags) -> Result<Inf
         beyond: AtomicUsize::new(0),
         nodes: Mutex::new(peer_ids.iter().map(|p| (*p, None)).collect()),
         warned: Mutex::new(None),
+        stderr: stderr.lines.clone(),
     });
     let peers = start_senders(&peer_ids, addrs, &format!("{HELLO}{id} {}", door.addrs))?;
     let (events, inbox) = sync_channel(MAX_EVENTS);
@@ -156,7 +160,7 @@ pub fn run(dir: &Path, id: NodeId, addrs: &[String], flags: Flags) -> Result<Inf
         waiting: Vec::new(),
         flags,
         flag_requests,
-        stderr: Stderr::start()?,
+        stderr,
         deadline: Instant::now(),
     };
     member.restart_timer();
@@ -369,7 +373,9 @@ fn on_or_off(on: bool) -> &'static str {
 /// Writes lines to stderr, from a thread of its own: when nobody reads a full pipe, or a
 /// terminal is stopped, a write there never ends.
 struct Stderr {
-    lines: SyncSender<String>,
+    /// Each line with who wants to know that it is written.
+    lines: SyncSender<(String, Sender<()>)>,
+    done: Sender<()>,
     written: Receiver<()>,
     /// Lines that are not known to be written.
     unwritten: usize,
@@ -377,15 +383,15 @@ struct Stderr {
 
 impl Stderr {
     fn start() -> io::Result<Self> {
-        let (lines, queue) = sync_channel::<String>(MAX_UNWRITTEN);
+        let (lines, queue) = sync_channel::<(String, Sender<()>)>(MAX_UNWRITTEN);
         let (done, written) = channel();
         thread::Builder::new().spawn(move || {
-            for line in queue {
+            for (line, done) in queue {
                 let _ = io::stderr().write_all(line.as_bytes());
                 let _ = done.send(());
             }
         })?;
-        Ok(Stderr { lines, written, unwritten: 0 })
+        Ok(Stderr { lines, done, written, unwritten: 0 })
     }
 
     /// The line should be there before what it speaks of happens, in case that ends the node. So
@@ -394,7 +400,7 @@ impl Stderr {
     fn write(&mut self, line: String) {
         self.unwritten -= self.written.try_iter().count();
         // Full: nobody has read stderr for a long time, and this line is lost.
-        if self.lines.try_send(line).is_ok() {
+        if self.lines.try_send((line, self.done.clone())).is_ok() {
             self.unwritten += 1;
         }
         if self.unwritten == 1 && self.written.recv_timeout(STDERR_WAIT).is_ok() {
@@ -427,6 +433,7 @@ struct Door {
     /// The connection of each other node.
     nodes: Mutex<HashMap<NodeId, Option<TcpStream>>>,
     warned: Mutex<Option<Instant>>,
+    stderr: SyncSender<(String, Sender<()>)>,
 }
 
 /// One of the `places` or one beyond the limit, until it is dropped.
@@ -513,9 +520,22 @@ impl Door {
         }
         *warned = Some(Instant::now());
         drop(warned);
-        // Not `eprintln`, which panics when nobody reads stderr any more.
-        let _ = writeln!(io::stderr(), "minikv: another node has a different list of addresses: {}", addrs.escape_debug());
+        let line = format!("minikv: another node has a different list of addresses: {}\n", quote(addrs));
+        // Nobody waits until it is written. When 1,024 lines are stuck, this one is lost.
+        let _ = self.stderr.try_send((line, channel().0));
     }
+}
+
+/// The start of what a stranger sent, in a form that can't break a terminal or fill a log.
+fn quote(text: &str) -> String {
+    let mut quoted = String::new();
+    for c in text.escape_debug() {
+        if quoted.len() >= MAX_QUOTED {
+            return quoted + "...";
+        }
+        quoted.push(c);
+    }
+    quoted
 }
 
 // rule: N4 v1
@@ -542,7 +562,7 @@ fn receive(conn: TcpStream, mut place: Place, inbox: &Inbox) -> Option<()> {
     // A client that never reads its answers would keep its place forever.
     conn.set_write_timeout(Some(LINE_WAIT)).ok()?;
     let mut conn = BufReader::new(conn);
-    let mut more = true;
+    let (mut more, mut first) = (true, true);
     while more {
         let line = read_line(&mut conn, place.line_wait).ok()??;
         if let Some(hello) = line.strip_prefix(HELLO.as_bytes()) {
@@ -555,8 +575,21 @@ fn receive(conn: TcpStream, mut place: Place, inbox: &Inbox) -> Option<()> {
             return None;
         }
         reply(&mut conn, &line, inbox)?;
+        // What follows an HTTP request is chosen by a web page, and not by a client of ours.
+        more &= !is_http(first, &line);
+        first = false;
     }
     None
+}
+
+/// Whether a connection starts with this line, and it is one of an HTTP request like `POST /a HTTP/1.1`.
+/// A line that is too long was cut, so there only its start counts. No command of ours has big letters.
+// rule: N4 v1
+fn is_http(first: bool, line: &[u8]) -> bool {
+    let mut words = line.trim_ascii_end().splitn(3, |b| *b == b' ');
+    let method = words.next().is_some_and(|word| !word.is_empty() && word.iter().all(u8::is_ascii_uppercase));
+    let version = words.nth(1).and_then(|word| word.strip_prefix(b"HTTP/"));
+    first && method && (line.len() > MAX_LINE || version.is_some_and(|v| v.first().is_some_and(u8::is_ascii_digit)))
 }
 
 /// Writes what a client hears back for its line. `None` if one of them is gone.
@@ -579,7 +612,9 @@ fn receive_from_node(place: Place, mut conn: BufReader<TcpStream>, hello: &[u8],
 /// What a client hears back for its line. `None` if the node has stopped.
 fn answer(line: &[u8], inbox: &Inbox) -> Option<Vec<u8>> {
     let (client, answer) = channel();
-    let asked = if line.starts_with(FLAG) {
+    let asked = if line.len() > MAX_LINE {
+        None
+    } else if line.starts_with(FLAG) {
         parse_flag(line).map(|request| ask_flag(request, client, inbox))
     } else {
         parse(line).map(|request| inbox.events.send(Event::Client(request, client)).ok())
@@ -600,7 +635,7 @@ fn ask_flag(request: FlagRequest, client: Sender<Vec<u8>>, inbox: &Inbox) -> Opt
 
 // rule: N4 v1, N5 v2
 /// The next line, `None` at the end. A last line without its newline may have been cut
-/// short, so it doesn't count. A line that is too long comes back as an empty, wrong one.
+/// short, so it doesn't count. A line that is too long comes back cut, but still longer than `MAX_LINE`.
 /// `wait` is for the whole line, or one byte now and then would keep a connection open (N5).
 fn read_line(conn: &mut BufReader<TcpStream>, wait: Duration) -> io::Result<Option<Vec<u8>>> {
     let until = Instant::now() + wait;
@@ -623,9 +658,6 @@ fn read_line(conn: &mut BufReader<TcpStream>, wait: Duration) -> io::Result<Opti
         }
         conn.consume(used + usize::from(end.is_some()));
         if end.is_some() {
-            if line.len() > MAX_LINE {
-                line.clear();
-            }
             return Ok(Some(line));
         }
     }
