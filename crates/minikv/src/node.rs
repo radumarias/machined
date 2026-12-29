@@ -235,19 +235,21 @@ impl Member {
             },
             Request::Write(_) => b"retry".to_vec(),
             Request::Get(key) => self.store.get(&key).map_or(b"none".to_vec(), |value| [b"value ", value].concat()),
-            Request::Status => {
-                let role = match self.raft.role() {
-                    Role::Leader => "leader",
-                    Role::Follower => "follower",
-                    Role::Candidate => "candidate",
-                };
-                let (term, commit, applied) = (self.raft.term(), self.raft.commit_index(), self.store.last_seq());
-                format!("{role} {term} {commit} {applied}").into_bytes()
-            }
+            Request::Status => self.status().into_bytes(),
         };
         // The client may be gone. That is its business.
         let _ = client.send(answer);
         Ok(())
+    }
+
+    fn status(&self) -> String {
+        let role = match self.raft.role() {
+            Role::Leader => "leader",
+            Role::Follower => "follower",
+            Role::Candidate => "candidate",
+        };
+        let (term, commit, applied) = (self.raft.term(), self.raft.commit_index(), self.store.last_seq());
+        format!("{role} {term} {commit} {applied}")
     }
 
     /// Applies what is newly committed, then answers the clients whose write is decided.
@@ -388,17 +390,18 @@ fn receive(conn: TcpStream, place: Place, events: &SyncSender<Event>) -> Option<
             // `Door` still holds a handle, so dropping ours doesn't end the connection.
             return conn.get_ref().shutdown(Shutdown::Both).ok();
         }
-        let mut answer = match parse(&line) {
-            Some(request) => {
-                let (client, answer) = channel();
-                events.send(Event::Client(request, client)).ok()?;
-                answer.recv().ok()?
-            }
-            None => b"error".to_vec(),
-        };
+        let mut answer = answer(&line, events)?;
         answer.push(b'\n');
         conn.get_mut().write_all(&answer).ok()?;
     }
+}
+
+/// What a client hears back for its line. `None` if the node has stopped.
+fn answer(line: &[u8], events: &SyncSender<Event>) -> Option<Vec<u8>> {
+    let Some(request) = parse(line) else { return Some(b"error".to_vec()) };
+    let (client, answer) = channel();
+    events.send(Event::Client(request, client)).ok()?;
+    answer.recv().ok()
 }
 
 /// The next line, `None` at the end. A last line without its newline may have been cut
@@ -494,7 +497,8 @@ fn send(mut conn: TcpStream, frame: &[u8]) -> io::Result<TcpStream> {
     Ok(conn)
 }
 
-fn connect(addr: &str, hello: &str) -> io::Result<TcpStream> {
+/// A name can stand for several hosts. The first one that answers is taken.
+fn connect_to_any(addr: &str) -> io::Result<TcpStream> {
     let mut result = Err(io::Error::other("the address has no host"));
     for addr in addr.to_socket_addrs()? {
         result = TcpStream::connect_timeout(&addr, CONNECT_WAIT);
@@ -502,7 +506,11 @@ fn connect(addr: &str, hello: &str) -> io::Result<TcpStream> {
             break;
         }
     }
-    let mut conn = result?;
+    result
+}
+
+fn connect(addr: &str, hello: &str) -> io::Result<TcpStream> {
+    let mut conn = connect_to_any(addr)?;
     // On one machine, a call to a free port can be given that same port to call from. It
     // then reaches itself, and would keep the peer from getting its port back.
     if conn.local_addr()? == conn.peer_addr()? {
@@ -538,31 +546,50 @@ fn encode_message(env: &Envelope) -> Vec<u8> {
 
 fn decode_message(bytes: &[u8]) -> Option<Envelope> {
     let ([from, to, tag], mut rest) = bytes.split_first_chunk()?;
-    let mut number = || take_number(&mut rest);
-    let mut msg = match tag {
-        1 => Msg::RequestVote { term: number()?, last_index: number()?, last_term: number()? },
-        2 => Msg::Vote { term: number()?, granted: number()? == 1 },
-        3 => {
-            let (term, prev_index, prev_term, commit) = (number()?, number()?, number()?, number()?);
-            Msg::Append { term, prev_index, prev_term, entries: Vec::new(), commit }
-        }
-        4 => Msg::AppendReply { term: number()?, ok: number()? == 1, match_index: number()? },
-        _ => return None,
-    };
-    if let Msg::Append { entries, .. } = &mut msg {
-        while !rest.is_empty() {
-            let term = take_number(&mut rest)?;
-            let len = usize::try_from(take_number(&mut rest)?).ok()?;
-            let (data, tail) = rest.split_at_checked(len)?;
-            entries.push(Entry { term, data: data.to_vec() });
-            rest = tail;
-        }
-    }
+    let msg = take_msg(*tag, &mut rest)?;
     rest.is_empty().then_some(Envelope { from: *from, to: *to, msg })
 }
 
-fn take_number(rest: &mut &[u8]) -> Option<u64> {
-    let (number, tail) = rest.split_first_chunk()?;
-    *rest = tail;
-    Some(u64::from_le_bytes(*number))
+fn take_msg(tag: u8, rest: &mut &[u8]) -> Option<Msg> {
+    Some(match tag {
+        1 => {
+            let [term, last_index, last_term] = take_numbers(rest)?;
+            Msg::RequestVote { term, last_index, last_term }
+        }
+        2 => {
+            let [term, granted] = take_numbers(rest)?;
+            Msg::Vote { term, granted: granted == 1 }
+        }
+        3 => {
+            let [term, prev_index, prev_term, commit] = take_numbers(rest)?;
+            Msg::Append { term, prev_index, prev_term, entries: take_entries(rest)?, commit }
+        }
+        4 => {
+            let [term, ok, match_index] = take_numbers(rest)?;
+            Msg::AppendReply { term, ok: ok == 1, match_index }
+        }
+        _ => return None,
+    })
+}
+
+/// Entries have no count: they go on to the end of the message.
+fn take_entries(rest: &mut &[u8]) -> Option<Vec<Entry>> {
+    let mut entries = Vec::new();
+    while !rest.is_empty() {
+        let [term, len] = take_numbers(rest)?;
+        let (data, tail) = rest.split_at_checked(usize::try_from(len).ok()?)?;
+        entries.push(Entry { term, data: data.to_vec() });
+        *rest = tail;
+    }
+    Some(entries)
+}
+
+fn take_numbers<const N: usize>(rest: &mut &[u8]) -> Option<[u64; N]> {
+    let mut numbers = [0; N];
+    for number in &mut numbers {
+        let (bytes, tail) = rest.split_first_chunk()?;
+        *number = u64::from_le_bytes(*bytes);
+        *rest = tail;
+    }
+    Some(numbers)
 }

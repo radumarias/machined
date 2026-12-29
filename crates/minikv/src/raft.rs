@@ -49,6 +49,14 @@ impl Msg {
             Msg::RequestVote { term, .. } | Msg::Vote { term, .. } | Msg::Append { term, .. } | Msg::AppendReply { term, .. } => *term,
         }
     }
+
+    /// Whether every entry in it can be written to our own file.
+    fn fits(&self) -> bool {
+        match self {
+            Msg::Append { entries, .. } => entries.iter().all(|e| fits_in_a_frame(&e.data)),
+            _ => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,18 +108,7 @@ impl<D: Disk> Node<D> {
         if marks.is_none() && !file.is_empty() {
             return Err(Error::Corrupt("raft has records but raft.synced is missing".into()));
         }
-        let marks = marks.unwrap_or_default();
-
-        let mut synced = 0;
-        let marks_end = replay(&marks, |mark| {
-            synced = u64::from_le_bytes(mark.try_into().ok()?);
-            Some(())
-        })?;
-        // Marks are written one at a time, so a crash can spoil only the last one. If that
-        // one was damaged instead, nothing is lost: the frames it covered are still read.
-        if marks.len() - marks_end > MARK_FRAME {
-            return Err(Error::Corrupt(format!("bad frame at byte {marks_end} of raft.synced")));
-        }
+        let synced = last_mark(&marks.unwrap_or_default())?;
 
         let peers = peers.into_iter().map(|id| Peer { id, voted_for_us: false, matched: 0, next: 1 }).collect();
         let mut node = Node {
@@ -183,49 +180,22 @@ impl<D: Disk> Node<D> {
         if to != self.id {
             return Ok(vec![]);
         }
-        if matches!(&msg, Msg::Append { entries, .. } if !entries.iter().all(|e| fits_in_a_frame(&e.data))) {
+        if !msg.fits() {
             return Err(Error::Invalid("entry too large"));
         }
 
-        if msg.term() > self.term {
-            self.set_term(msg.term(), None);
-            self.role = Role::Follower;
-        }
-        let current = msg.term() == self.term;
+        let current = self.catch_up(msg.term());
         let out = match msg {
             Msg::RequestVote { last_index, last_term, .. } => {
-                // R3: a voter's log may not be ahead, or a committed entry could get lost.
-                let up_to_date = (last_term, last_index) >= (self.last_term(), self.last_index());
-                let granted = current && up_to_date && self.vote.is_none_or(|v| v == from);
-                if granted && self.vote.is_none() {
-                    self.set_term(self.term, Some(from));
-                }
-                vec![self.envelope(from, Msg::Vote { term: self.term, granted })]
+                let vote = self.decide_vote(from, current, last_index, last_term);
+                vec![self.envelope(from, vote)]
             }
-            Msg::Vote { granted, .. } => {
-                if current && granted && self.role == Role::Candidate {
-                    self.peers[peer].voted_for_us = true;
-                    self.lead_if_elected();
-                    self.append_to_all()
-                } else {
-                    vec![]
-                }
-            }
+            Msg::Vote { granted, .. } => self.count_vote(peer, current, granted),
             Msg::Append { prev_index, prev_term, entries, commit, .. } => {
-                if current {
-                    self.role = Role::Follower;
-                }
-                let ok = current && self.term_at(prev_index) == Some(prev_term);
-                let match_index = if ok { self.accept(prev_index, entries, commit)? } else { 0 };
-                vec![self.envelope(from, Msg::AppendReply { term: self.term, ok, match_index })]
+                let reply = self.answer_append(current, prev_index, prev_term, entries, commit)?;
+                vec![self.envelope(from, reply)]
             }
-            Msg::AppendReply { ok, match_index, .. } => {
-                if current && self.role == Role::Leader && self.note_reply(peer, ok, match_index) {
-                    vec![self.envelope(from, self.append_for(&self.peers[peer]))]
-                } else {
-                    vec![]
-                }
-            }
+            Msg::AppendReply { ok, match_index, .. } => self.follow_up(peer, current, ok, match_index),
         };
         self.save()?;
         Ok(out)
@@ -272,6 +242,55 @@ impl<D: Disk> Node<D> {
 
     fn envelope(&self, to: NodeId, msg: Msg) -> Envelope {
         Envelope { from: self.id, to, msg }
+    }
+
+    /// Follows a term that is newer than ours. Says whether `term` is the current one now.
+    fn catch_up(&mut self, term: u64) -> bool {
+        if term > self.term {
+            self.set_term(term, None);
+            self.role = Role::Follower;
+        }
+        term == self.term
+    }
+
+    fn decide_vote(&mut self, from: NodeId, current: bool, last_index: u64, last_term: u64) -> Msg {
+        // R3: a voter's log may not be ahead, or a committed entry could get lost.
+        let up_to_date = (last_term, last_index) >= (self.last_term(), self.last_index());
+        let granted = current && up_to_date && self.vote.is_none_or(|v| v == from);
+        if granted && self.vote.is_none() {
+            self.set_term(self.term, Some(from));
+        }
+        Msg::Vote { term: self.term, granted }
+    }
+
+    /// Returns the first `Append`s if this vote makes the node a leader.
+    fn count_vote(&mut self, peer: usize, current: bool, granted: bool) -> Vec<Envelope> {
+        if current && granted && self.role == Role::Candidate {
+            self.peers[peer].voted_for_us = true;
+            self.lead_if_elected();
+            self.append_to_all()
+        } else {
+            vec![]
+        }
+    }
+
+    fn answer_append(&mut self, current: bool, prev_index: u64, prev_term: u64, entries: Vec<Entry>, commit: u64) -> Result<Msg, Error> {
+        if current {
+            self.role = Role::Follower;
+        }
+        let ok = current && self.term_at(prev_index) == Some(prev_term);
+        let match_index = if ok { self.accept(prev_index, entries, commit)? } else { 0 };
+        Ok(Msg::AppendReply { term: self.term, ok, match_index })
+    }
+
+    /// The next `Append` for a peer that just replied, if there is a reason to send one now.
+    fn follow_up(&mut self, peer: usize, current: bool, ok: bool, match_index: u64) -> Vec<Envelope> {
+        if current && self.role == Role::Leader && self.note_reply(peer, ok, match_index) {
+            let peer = &self.peers[peer];
+            vec![self.envelope(peer.id, self.append_for(peer))]
+        } else {
+            vec![]
+        }
     }
 
     /// Takes the entries of a leader whose log matches ours at `prev`. Returns how far the
@@ -429,6 +448,21 @@ fn replay(file: &[u8], mut load: impl FnMut(&[u8]) -> Option<()>) -> Result<usiz
         end += used;
     }
     Ok(end)
+}
+
+/// How long the log was at the last sync, going by the last whole mark.
+fn last_mark(marks: &[u8]) -> Result<u64, Error> {
+    let mut synced = 0;
+    let end = replay(marks, |mark| {
+        synced = u64::from_le_bytes(mark.try_into().ok()?);
+        Some(())
+    })?;
+    // Marks are written one at a time, so a crash can spoil only the last one. If that
+    // one was damaged instead, nothing is lost: the frames it covered are still read.
+    if marks.len() - end > MARK_FRAME {
+        return Err(Error::Corrupt(format!("bad frame at byte {end} of raft.synced")));
+    }
+    Ok(synced)
 }
 
 /// The mark is written only once the frames are safe, so it never claims too much.

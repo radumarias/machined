@@ -14,6 +14,7 @@
 
 use crate::codec::{decode_frame, decode_record, encode_frame, encode_record, CodecError, Op, Record};
 use crate::disk::Disk;
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
@@ -72,55 +73,69 @@ pub struct Store<D> {
     poisoned: bool,
 }
 
+/// What a crash left for `open` to do.
+enum Repair {
+    Nothing,
+    /// `compact` had put its snapshot in place, but not emptied the log (S8).
+    FinishCompaction,
+    /// These frames are the log now. More may be in the file, or they may not be durable.
+    RewriteLog(Vec<u8>),
+}
+
+/// The part of the log that can be read.
+struct Log {
+    frames: Vec<u8>,
+    records: Vec<Record>,
+    /// The seq of the last record, or the one the log starts after.
+    end: u64,
+    /// Something that is no whole frame came after `frames`.
+    bad_tail: bool,
+}
+
 impl<D: Disk> Store<D> {
     pub fn open(disk: D) -> Result<Self, Error> {
+        let (mut store, repair) = Self::read_files(disk)?;
+        match repair {
+            Repair::Nothing => {}
+            // The snapshot as well: it can be in place without being durable, and emptying
+            // the log would then lose the writes that only the log still has (S4, S8).
+            Repair::FinishCompaction => store.move_log_to_snapshot()?,
+            // A new file and not a truncate and a sync: if a sync of this one failed
+            // before, a later sync may say Ok without writing anything (S4, S7).
+            Repair::RewriteLog(frames) => {
+                store.replace(WAL, &frames)?;
+                store.note_synced()?;
+            }
+        }
+        Ok(store)
+    }
+
+    /// Reads and checks everything, and changes nothing. The store is not safe to use before
+    /// the repair is done.
+    fn read_files(disk: D) -> Result<(Self, Repair), Error> {
         let (snapshot_seq, mut map) = read_snapshot(&disk)?;
         let note = read_note(&disk)?;
-        let (synced, log_start) = note.unwrap_or((0, 0));
-        let wal = disk.read(WAL)?;
-        if wal.is_none() && note.is_some() {
-            return Err(corrupt("the log is missing"));
-        }
-        let wal = wal.unwrap_or_default();
-        let (records, good) = read_log(&wal, log_start)?;
-        let log_end = records.last().map_or(log_start, |rec| rec.seq);
+        let log = read_log(&disk, note)?;
+        check_log(&log, note, snapshot_seq)?;
 
-        // A crash inside `compact`, after the snapshot was in place (S8).
-        let compacting = snapshot_seq > log_start;
-        if compacting {
-            // `compact` syncs the log first, so the old one is whole or already replaced.
-            if !wal.is_empty() && (log_end != snapshot_seq || good < wal.len()) {
-                return Err(corrupt("the log is damaged before the end of its snapshot"));
-            }
-        } else {
-            if snapshot_seq < log_start {
-                return Err(corrupt("the snapshot is missing or old"));
-            }
-            // The note is durable before the first append, so without one nothing can be torn.
-            if note.is_none() && good < wal.len() {
-                return Err(corrupt("the log is damaged and nothing says how much of it was synced"));
-            }
-            records.into_iter().for_each(|rec| apply(&mut map, rec.ops));
-        }
-        let last_seq = log_end.max(snapshot_seq);
+        let (synced, log_start) = note.unwrap_or((0, 0));
+        let last_seq = log.end.max(snapshot_seq);
         if last_seq < synced {
             return Err(Error::Corrupt(format!(
                 "write {synced} was synced, but the log is readable only up to write {last_seq}"
             )));
         }
-
-        let mut store = Store { disk, map, last_seq, synced, log_start, owns_note: false, poisoned: false };
-        if compacting {
-            // The snapshot as well: it can be in place without being durable, and emptying
-            // the log would then lose the writes that only the log still has (S4, S8).
-            store.move_log_to_snapshot()?;
-        } else if note.is_none() || good < wal.len() || last_seq > synced {
-            // A new file and not a truncate and a sync: if a sync of this one failed
-            // before, a later sync may say Ok without writing anything (S4, S7).
-            store.replace(WAL, &wal[..good])?;
-            store.note_synced()?;
-        }
-        Ok(store)
+        let repair = if snapshot_seq > log_start {
+            Repair::FinishCompaction
+        } else {
+            log.records.into_iter().for_each(|rec| apply(&mut map, rec.ops));
+            if note.is_none() || log.bad_tail || last_seq > synced {
+                Repair::RewriteLog(log.frames)
+            } else {
+                Repair::Nothing
+            }
+        };
+        Ok((Store { disk, map, last_seq, synced, log_start, owns_note: false, poisoned: false }, repair))
     }
 
     pub fn get(&self, key: &[u8]) -> Option<&[u8]> {
@@ -311,18 +326,44 @@ fn read_note(disk: &impl Disk) -> Result<Option<(u64, u64)>, Error> {
     }
 }
 
-/// The records of the log up to the first bad frame, and how many bytes they take.
-fn read_log(wal: &[u8], start: u64) -> Result<(Vec<Record>, usize), Error> {
-    let (mut records, mut good, mut last) = (Vec::new(), 0, start);
-    while let Ok((payload, used)) = decode_frame(&wal[good..]) {
+/// Reads the log up to the first bad frame.
+fn read_log(disk: &impl Disk, note: Option<(u64, u64)>) -> Result<Log, Error> {
+    let wal = disk.read(WAL)?;
+    if wal.is_none() && note.is_some() {
+        return Err(corrupt("the log is missing"));
+    }
+    let mut frames = wal.unwrap_or_default();
+    let (_, log_start) = note.unwrap_or((0, 0));
+    let (mut records, mut good, mut end) = (Vec::new(), 0, log_start);
+    while let Ok((payload, used)) = decode_frame(&frames[good..]) {
         // The checksum is right, so this is no torn write: something else wrote it (S6).
         let rec = decode_record(payload)
             .ok()
-            .filter(|rec| rec.seq.checked_sub(1) == Some(last))
-            .ok_or_else(|| Error::Corrupt(format!("the log has a wrong record after write {last}")))?;
-        last = rec.seq;
+            .filter(|rec| rec.seq.checked_sub(1) == Some(end))
+            .ok_or_else(|| Error::Corrupt(format!("the log has a wrong record after write {end}")))?;
+        end = rec.seq;
         records.push(rec);
         good += used;
     }
-    Ok((records, good))
+    let bad_tail = good < frames.len();
+    frames.truncate(good);
+    Ok(Log { frames, records, end, bad_tail })
+}
+
+/// Whether the log and the snapshot can be what this store left behind, also in a crash.
+fn check_log(log: &Log, note: Option<(u64, u64)>, snapshot_seq: u64) -> Result<(), Error> {
+    let (_, log_start) = note.unwrap_or((0, 0));
+    match snapshot_seq.cmp(&log_start) {
+        // A crash inside `compact`, after the snapshot was in place (S8). `compact` syncs the
+        // log first, so the old one is whole or already replaced.
+        Ordering::Greater if log.bad_tail || (!log.records.is_empty() && log.end != snapshot_seq) => {
+            Err(corrupt("the log is damaged before the end of its snapshot"))
+        }
+        Ordering::Less => Err(corrupt("the snapshot is missing or old")),
+        // The note is durable before the first append, so without one nothing can be torn.
+        Ordering::Equal if log.bad_tail && note.is_none() => {
+            Err(corrupt("the log is damaged and nothing says how much of it was synced"))
+        }
+        _ => Ok(()),
+    }
 }

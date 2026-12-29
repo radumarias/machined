@@ -19,6 +19,12 @@ enum Command<'a> {
     Load,
 }
 
+impl Command<'_> {
+    fn writes(&self) -> bool {
+        matches!(self, Command::Put(..) | Command::Del(_) | Command::Load)
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let bytes: Vec<&[u8]> = args.iter().map(|a| a.as_encoded_bytes()).collect();
@@ -90,39 +96,55 @@ fn lock(dir: &Path) -> io::Result<File> {
 fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
     let _lock = lock(dir)?;
     // N2: a write of its own would shift every later one of a node.
-    if matches!(command, Command::Put(..) | Command::Del(_) | Command::Load) && dir.join("raft").exists() {
+    if command.writes() && dir.join("raft").exists() {
         return Err(io::Error::other("this store belongs to a node, which takes the writes").into());
     }
     let mut store = Store::open(FsDisk::open(dir)?)?;
     let mut out = BufWriter::new(io::stdout().lock());
     match command {
-        Command::Get(key) => {
-            let Some(value) = store.get(key) else { return Ok(ExitCode::from(1)) };
-            out.write_all(value)?;
-            out.write_all(b"\n")?;
-        }
-        Command::Scan => {
-            for (key, value) in store.scan(b"", None) {
-                out.write_all(&[&key[..], b"\t", &value, b"\n"].concat())?;
-            }
-        }
-        Command::Load => {
-            for line in io::stdin().lock().split(b'\n') {
-                let line = line?;
-                let mut words = line.splitn(3, |b| *b == b' ');
-                let change = match (words.next(), words.next(), words.next()) {
-                    (Some(b"put"), Some(key), Some(value)) => Command::Put(key, value),
-                    (Some(b"del"), Some(key), None) => Command::Del(key),
-                    (Some(b"compact"), None, None) => Command::Compact,
-                    _ => return Ok(wrong_usage("load takes the lines: put K V | del K | compact")),
-                };
-                acknowledge(&mut store, change, &mut out)?;
-            }
-        }
-        change => acknowledge(&mut store, change, &mut out)?,
+        Command::Get(key) => get(&store, key, &mut out),
+        Command::Scan => scan(&store, &mut out),
+        Command::Load => load(&mut store, &mut out),
+        change => acknowledge(&mut store, change, &mut out).map(|()| ExitCode::SUCCESS),
+    }
+}
+
+fn get(store: &Store<FsDisk>, key: &[u8], out: &mut impl Write) -> Result<ExitCode, Error> {
+    let Some(value) = store.get(key) else { return Ok(ExitCode::from(1)) };
+    out.write_all(value)?;
+    out.write_all(b"\n")?;
+    out.flush()?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn scan(store: &Store<FsDisk>, out: &mut impl Write) -> Result<ExitCode, Error> {
+    for (key, value) in store.scan(b"", None) {
+        out.write_all(&[&key[..], b"\t", &value, b"\n"].concat())?;
     }
     out.flush()?;
     Ok(ExitCode::SUCCESS)
+}
+
+/// Makes the changes that come in on stdin, one per line.
+fn load(store: &mut Store<FsDisk>, out: &mut impl Write) -> Result<ExitCode, Error> {
+    for line in io::stdin().lock().split(b'\n') {
+        let line = line?;
+        let Some(change) = parse_change(&line) else {
+            return Ok(wrong_usage("load takes the lines: put K V | del K | compact"));
+        };
+        acknowledge(store, change, out)?;
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn parse_change(line: &[u8]) -> Option<Command<'_>> {
+    let mut words = line.splitn(3, |b| *b == b' ');
+    match (words.next(), words.next(), words.next()) {
+        (Some(b"put"), Some(key), Some(value)) => Some(Command::Put(key, value)),
+        (Some(b"del"), Some(key), None) => Some(Command::Del(key)),
+        (Some(b"compact"), None, None) => Some(Command::Compact),
+        _ => None,
+    }
 }
 
 /// Makes one change, and prints `ok` only once it is durable (E1).
