@@ -192,8 +192,8 @@ fn parse_change(line: &[u8]) -> Option<Command<'_>> {
 fn parse_put<'a>(key: &'a [u8], text: &'a [u8]) -> Option<Command<'a>> {
     let mut words = text.rsplitn(3, |b| *b == b' ');
     match (words.next(), words.next(), words.next()) {
-        // With a space at the end there is no last word, and all of it is the value.
-        (Some(seconds), Some(b"ttl"), Some(value)) if !seconds.is_empty() => put_ttl(key, value, seconds),
+        // The seconds can be missing here. That is a wrong time too (E6).
+        (Some(seconds), Some(b"ttl"), Some(value)) => put_ttl(key, value, seconds),
         _ => Some(Command::Put(key, text)),
     }
 }
