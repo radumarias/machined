@@ -186,6 +186,26 @@ fn n3_a_minority_does_not_say_ok() {
     c.write("put c 3", AGAIN);
 }
 
+/// A node was down while the others took more than one message can carry. When it is back it has to get
+/// all of it, because it is needed for the majority as soon as another one goes.
+// rule: N1 v1, N3 v1
+#[test]
+fn n3_a_node_that_missed_more_than_a_message_holds_catches_up() {
+    let mut c = Cluster::start("behind");
+    let (leader, _) = c.write("put a 1", FIRST);
+    let (back, third) = ((leader + 1) % 3, (leader + 2) % 3);
+    c.kill(back);
+    for i in 0..40 {
+        c.write(&format!("put big{i} {}", "x".repeat(30_000)), AGAIN);
+    }
+    c.up(back);
+    c.awake(back);
+    c.kill(third);
+    c.write("put b 2", AGAIN);
+    c.soon(back, "get b", "value 2");
+    assert_eq!(c.ask(back, "get big39").map(|a| a.len()), Some("value ".len() + 30_000));
+}
+
 // rule: N5 v2
 #[test]
 fn n5_a_plain_store_is_refused_and_stays_as_it_was() {
@@ -215,6 +235,34 @@ fn n5_connections_beyond_the_limit_are_closed_and_idle_ones_end() {
     std::thread::sleep(Duration::from_secs(12));
     assert_eq!(many.iter().filter(|s| open(s)).count(), 0, "N5: idle connections stay open");
     assert_eq!(c.ask(0, "get a").as_deref(), Some("value 1"));
+}
+
+/// The time is for the whole line. If it started again with each byte, a few dozen clients that send
+/// one now and then would keep everybody else out.
+// rule: N5 v2
+#[test]
+fn n5_a_client_that_sends_a_line_byte_by_byte_is_closed() {
+    let c = Cluster::start("drip");
+    c.awake(0);
+    let mut client = Client::connect(&c.addrs[0]).unwrap();
+    assert_eq!(client.ask("get a").as_deref(), Some("none"));
+    let (start, conn) = (Instant::now(), client.0.get_mut());
+    conn.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+    // An end or a reset, both mean closed. An answer doesn't: the connection is still there.
+    loop {
+        let after = start.elapsed();
+        assert!(after < Duration::from_secs(13), "N5: no complete line for {after:?}, and still open");
+        let closed = conn.write_all(b"x").is_err()
+            || match conn.read(&mut [0; 64]) {
+                Ok(n) => n == 0,
+                // A signal can interrupt a read, also one that is meant for another test.
+                Err(e) => !matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted),
+            };
+        if closed {
+            assert!(start.elapsed() > Duration::from_secs(8), "N5: closed after {after:?} already");
+            return;
+        }
+    }
 }
 
 /// Clients that together hold every place of a node and keep sending `get a`. There are more of

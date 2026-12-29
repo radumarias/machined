@@ -1,4 +1,5 @@
 //! Example tests for replication. Rules R1 to R8, on hand-written message exchanges.
+use minikv::codec::{decode_frame, encode_frame, MAX_PAYLOAD};
 use minikv::raft::{Entry, Envelope, Msg, Node, Role};
 use minikv::store::Error;
 use testkit::SimDisk;
@@ -328,4 +329,183 @@ fn r8_a_restart_goes_back_to_the_old_way() {
     n.campaign().unwrap();
     n.step(msg(1, 0, Msg::Vote { term: n.term(), granted: true })).unwrap();
     assert_eq!([1, 2].map(|_| to_1(&propose(&mut n))), [[(0, 1)], [(0, 2)]]);
+}
+
+/// Node 0 of `size` nodes, in its first election.
+fn candidate(size: u8) -> Node<SimDisk> {
+    let mut n = Node::open(0, (1..size).collect(), SimDisk::new()).unwrap();
+    n.campaign().unwrap();
+    n
+}
+
+/// Half of the nodes are not a majority: the other half could elect someone too.
+// rule: R1 v1
+#[test]
+fn r1_only_more_than_half_of_the_votes_make_a_leader() {
+    for size in 1..=7 {
+        let mut n = candidate(size);
+        for votes in 1..=size {
+            if votes > 1 {
+                n.step(msg(votes - 1, 0, Msg::Vote { term: 1, granted: true })).unwrap();
+            }
+            assert_eq!(n.role() == Role::Leader, votes > size - votes, "R1: {votes} of {size} votes");
+        }
+    }
+}
+
+// rule: R5 v1
+#[test]
+fn r5_only_more_than_half_of_the_nodes_commit_an_entry() {
+    for size in 1..=7 {
+        let mut n = candidate(size);
+        (1..size).for_each(|id| drop(n.step(msg(id, 0, Msg::Vote { term: 1, granted: true })).unwrap()));
+        propose(&mut n);
+        for have in 1..=size {
+            if have > 1 {
+                n.step(msg(have - 1, 0, Msg::AppendReply { term: 1, ok: true, match_index: 1 })).unwrap();
+            }
+            assert_eq!(n.commit_index() == 1, have > size - have, "R5: {have} of {size} nodes have the entry");
+        }
+    }
+}
+
+/// A no is no vote. Otherwise a candidate that may not lead would keep out one that may.
+// rule: R1 v1, R3 v1
+#[test]
+fn r3_a_no_leaves_the_vote_free() {
+    let mut n = node(1, &SimDisk::new());
+    n.step(append(2, (0, 0), &[1, 2], 0)).unwrap();
+    let ask = |from, term, last_index, last_term| msg(from, 1, Msg::RequestVote { term, last_index, last_term });
+    for (why, no) in [("an old term", ask(2, 1, 9, 9)), ("a log that is behind", ask(2, 3, 5, 1))] {
+        assert!(matches!(reply(n.step(no).unwrap()), Msg::Vote { granted: false, .. }), "R3: {why}");
+        assert_eq!(n.voted_for(), None, "it said no because of {why}");
+    }
+    assert_eq!(reply(n.step(ask(0, 3, 2, 2)).unwrap()), Msg::Vote { term: 3, granted: true });
+}
+
+/// Each number of bytes from what fits with today's layout to one more than a frame holds. Where in between the limit
+/// is depends on the layout, which is the author's choice.
+fn around_the_limit() -> impl Iterator<Item = Vec<u8>> {
+    (MAX_PAYLOAD - 40..=MAX_PAYLOAD + 1).map(|size| vec![7; size])
+}
+
+// rule: R7 v1
+#[test]
+fn r7_data_that_does_not_fit_in_a_frame_is_refused_and_changes_nothing() {
+    let (mut taken, mut refused) = (0, 0);
+    for data in around_the_limit() {
+        let (size, disk) = (data.len(), SimDisk::new());
+        let mut n = Node::open(0, vec![], disk.clone()).unwrap();
+        n.campaign().unwrap();
+        let before = disk.file("raft");
+        match n.propose(data.clone()) {
+            Ok(_) => {
+                taken += 1;
+                drop(n);
+                let n = Node::open(0, vec![], disk).unwrap();
+                assert!(n.entry(1).is_some_and(|e| e.data == data), "R4: {size} bytes were taken and are not there");
+            }
+            Err(Error::Invalid(_)) => {
+                refused += 1;
+                assert!(n.last_index() == 0 && disk.file("raft") == before, "R7: {size} bytes were refused and changed something");
+                assert_eq!(n.propose(b"x".to_vec()).unwrap().0, 1);
+            }
+            Err(e) => panic!("R7: {size} bytes: {e:?}"),
+        }
+    }
+    assert!(taken > 0 && refused > 0, "{taken} taken, {refused} refused");
+}
+
+/// The same for an entry that comes from another node.
+// rule: R7 v1
+#[test]
+fn r7_an_entry_that_does_not_fit_in_a_frame_does_not_stop_a_node() {
+    let (mut taken, mut refused) = (0, 0);
+    for data in around_the_limit() {
+        let (size, mut n) = (data.len(), node(1, &SimDisk::new()));
+        let entries = vec![Entry { term: 1, data }];
+        match n.step(msg(0, 1, Msg::Append { term: 1, prev_index: 0, prev_term: 0, entries, commit: 0 })) {
+            Ok(_) if n.last_index() == 1 => taken += 1,
+            // An error or silence: both are fine, as long as the node goes on.
+            result @ (Ok(_) | Err(Error::Invalid(_))) => {
+                refused += 1;
+                let says_yes = result.is_ok_and(|out| format!("{out:?}").contains("ok: true"));
+                assert!(!says_yes, "R4: {size} bytes: it says that it has the entry, and doesn't");
+                assert_eq!(n.last_index(), 0, "R7: {size} bytes were refused and are there");
+                assert_eq!(reply(n.step(append(1, (0, 0), &[1], 0)).unwrap()), Msg::AppendReply { term: 1, ok: true, match_index: 1 });
+            }
+            Err(e) => panic!("R7: {size} bytes: {e:?}"),
+        }
+    }
+    assert!(taken > 0 && refused > 0, "{taken} taken, {refused} refused");
+}
+
+/// The files of a node that took three entries, one at a time.
+fn three_entries() -> SimDisk {
+    let disk = SimDisk::new();
+    let mut n = node(1, &disk);
+    for (prev, data) in [b"one", b"two", b"six"].into_iter().enumerate() {
+        let (prev, entries) = (prev as u64, vec![Entry { term: 1, data: data.to_vec() }]);
+        n.step(msg(0, 1, Msg::Append { term: 1, prev_index: prev, prev_term: prev.min(1), entries, commit: 0 })).unwrap();
+    }
+    assert_eq!(n.last_index(), 3);
+    disk
+}
+
+/// The records in a file, without their frames.
+fn records(file: &[u8]) -> Vec<Vec<u8>> {
+    let (mut rest, mut records) = (file, Vec::new());
+    while !rest.is_empty() {
+        let (record, used) = decode_frame(rest).unwrap();
+        records.push(record.to_vec());
+        rest = &rest[used..];
+    }
+    records
+}
+
+fn frames(records: &[Vec<u8>]) -> Vec<u8> {
+    records.iter().flat_map(|r| encode_frame(r).unwrap()).collect()
+}
+
+/// One record was written over another one. Each checksum is right, and still entry 2 is gone (S6).
+// rule: R7 v1
+#[test]
+fn r7_an_entry_that_is_missing_between_others_is_reported() {
+    let disk = three_entries();
+    let mut records = records(&disk.file("raft").unwrap());
+    let last = records.len() - 1;
+    assert_eq!(records[last - 1].len(), records[last].len());
+    records[last - 1] = records[last].clone();
+    disk.set_file("raft", frames(&records));
+    assert!(matches!(Node::open(1, vec![0, 2], disk), Err(Error::Corrupt(_))), "R7: entry 2 is silently gone");
+}
+
+/// Changed bytes seldom have a right checksum, so tests that change bytes hardly ever get this far (S9).
+/// Tried are every cut, every value of every single byte, and the largest number at every place.
+// rule: R7 v1
+#[test]
+fn r7_a_changed_record_with_a_right_checksum_does_not_make_open_panic() {
+    let disk = three_entries();
+    for name in ["raft", "raft.synced"] {
+        let whole = records(&disk.file(name).unwrap());
+        let open_with = |i: usize, record: Vec<u8>| {
+            let (changed, mut records) = (disk.fork(), whole.clone());
+            records[i] = record;
+            changed.set_file(name, frames(&records));
+            let _ = Node::open(1, vec![0, 2], changed);
+        };
+        for (i, record) in whole.iter().enumerate() {
+            for at in 0..record.len() {
+                open_with(i, record[..at].to_vec());
+                let mut largest = record.clone();
+                largest.iter_mut().skip(at).take(8).for_each(|b| *b = 0xff);
+                open_with(i, largest);
+                for byte in 0..=255 {
+                    let mut record = record.clone();
+                    record[at] = byte;
+                    open_with(i, record);
+                }
+            }
+        }
+    }
 }

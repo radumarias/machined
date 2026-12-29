@@ -1,5 +1,6 @@
 //! Example tests for the store. Rules S1 to S9.
 use minikv::codec::Op;
+use minikv::disk::Disk;
 use minikv::store::{Error, Store};
 use testkit::SimDisk;
 
@@ -148,4 +149,60 @@ fn s9_garbage_does_not_panic() {
     for junk in [&b""[..], b"x", b"not a log at all, just some text", &[0; 64], &[0xFF; 64]] {
         let _ = Store::open(SimDisk::with_file("wal", junk.to_vec()));
     }
+}
+
+/// The new snapshot is in place and the log still whole. It was synced, so a missing or changed byte
+/// is damage, also if the snapshot has it all.
+// rule: S6 v1, S8 v1
+#[test]
+fn s6_a_damaged_log_is_reported_also_in_the_middle_of_a_compaction() {
+    let stopped_after = |calls| {
+        let disk = SimDisk::new();
+        let mut s = open(&disk);
+        for i in 1..=3 {
+            s.put(&[i], b"v").unwrap();
+        }
+        s.sync().unwrap();
+        disk.power_off_after(calls);
+        let _ = s.compact();
+        disk.crash_losing_all();
+        disk
+    };
+    let disk = (0..20).map(stopped_after).find(|disk| disk.file("snapshot").is_some()).unwrap();
+    let wal = disk.file("wal").unwrap();
+    assert!(!wal.is_empty(), "the log is replaced already, so this shows nothing");
+    assert_eq!(open(&disk.fork()).last_seq(), 3);
+
+    // Not a cut to nothing: that is what `compact` does next.
+    let cuts = (1..wal.len()).map(|len| (format!("cut to {len} bytes"), wal[..len].to_vec()));
+    let changes = (0..wal.len()).map(|at| {
+        let mut bytes = wal.clone();
+        bytes[at] ^= 0x10;
+        (format!("byte {at} changed"), bytes)
+    });
+    for (what, bytes) in cuts.chain(changes) {
+        let damaged = disk.fork();
+        damaged.set_file("wal", bytes);
+        assert!(matches!(Store::open(damaged), Err(Error::Corrupt(_))), "S6: {what} and open said nothing");
+    }
+}
+
+/// After a compaction only the snapshot has the writes.
+// rule: S6 v1
+#[test]
+fn s6_a_missing_or_older_snapshot_is_reported() {
+    let disk = SimDisk::new();
+    let mut s = open(&disk);
+    s.put(b"a", b"1").unwrap();
+    s.compact().unwrap();
+    let older = disk.file("snapshot").unwrap();
+    s.put(b"b", b"2").unwrap();
+    s.compact().unwrap();
+    drop(s);
+
+    let mut missing = disk.fork();
+    missing.remove("snapshot").unwrap();
+    assert!(matches!(Store::open(missing), Err(Error::Corrupt(_))), "S6: both writes are silently gone");
+    disk.set_file("snapshot", older);
+    assert!(matches!(Store::open(disk), Err(Error::Corrupt(_))), "S6: write 2 is silently gone");
 }

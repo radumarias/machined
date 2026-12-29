@@ -114,3 +114,15 @@ fn e1_folders_can_be_created_at_the_same_moment() {
         });
     }
 }
+
+// rule: S6 v1
+#[test]
+fn s6_the_message_says_that_the_store_is_damaged() {
+    let d = Dir::new("message");
+    d.ok(&["put", "a", "1"]);
+    std::fs::write(d.0.join("wal"), "").unwrap();
+    let out = d.run(&["get", "a"]);
+    assert_eq!(out.status.code(), Some(3), "{out:?}");
+    let message = String::from_utf8(out.stderr).unwrap();
+    assert!(["corrupt", "damage"].iter().any(|w| message.contains(w)), "S6: the message is only {message:?}");
+}

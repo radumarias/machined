@@ -83,3 +83,23 @@ fn c6_limits() {
     assert!(with_key(MAX_KEY).is_ok());
     assert_eq!(with_key(MAX_KEY + 1), Err(CodecError::TooLarge));
 }
+
+/// `encode_record` never makes more than fits in a frame, so more has no form that could come back.
+// rule: C1 v1, C5 v1, C6 v1
+#[test]
+fn c5_c6_a_record_fits_in_a_frame_to_the_last_byte() {
+    let empty = encode_record(&Record { seq: 1, ops: vec![put(b"k", b"")] }).unwrap().len();
+    let record = |len: usize| Record { seq: 1, ops: vec![put(b"k", &vec![0; len - empty])] };
+
+    let full = record(MAX_PAYLOAD);
+    let bytes = encode_record(&full).unwrap();
+    assert_eq!(bytes.len(), MAX_PAYLOAD);
+    assert!(decode_record(&bytes) == Ok(full), "C1: a full record doesn't come back");
+
+    let over = record(MAX_PAYLOAD + 1);
+    assert_eq!(encode_record(&over).map(|b| b.len()), Err(CodecError::TooLarge));
+    // The same record as bytes, made by the reference, which has no limits of its own.
+    let bytes = reference::encode_record(over.seq, &[testkit::to_ref(&over.ops[0])]);
+    assert_eq!(bytes.len(), MAX_PAYLOAD + 1);
+    assert_eq!(decode_record(&bytes).map(|r| r.seq), Err(CodecError::Corrupt));
+}
