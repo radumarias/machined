@@ -8,7 +8,7 @@
 //! | `wal.synced` | one frame per sync: the last durable seq, and the seq the log starts after |
 //! | `store.tmp` | the next version of one of the others, until it is renamed |
 //! | `<name>.damaged-<n>` | one of these as it was before the `n`th repair. Nothing uses what is in it |
-//! | `repair.tmp` | such a copy, until it is whole and gets its name |
+//! | `<name>.unfinished` | such a copy, until all of them are whole and get their names |
 //!
 //! A key that ended stays in the map and in the files until the next `compact`. Until then
 //! every read asks the clock (S10), so that nothing has to happen at the moment it ends.
@@ -30,7 +30,8 @@ const WAL: &str = "wal";
 const SNAPSHOT: &str = "snapshot";
 const SYNCED: &str = "wal.synced";
 const TMP: &str = "store.tmp";
-const COPY: &str = "repair.tmp";
+/// The files that a store can have.
+const FILES: [&str; 4] = [WAL, SYNCED, SNAPSHOT, TMP];
 /// A frame with two `u64`s.
 const NOTE_LEN: usize = 24;
 
@@ -375,16 +376,11 @@ impl<D: Disk> Store<D> {
 
 /// Puts a durable file in place in one step.
 fn replace(disk: &mut impl Disk, name: &str, data: &[u8]) -> io::Result<()> {
-    write_new(disk, TMP, data)?;
+    disk.remove(TMP)?;
+    disk.append(TMP, data)?;
+    disk.sync(TMP)?;
     disk.rename(TMP, name)?;
     disk.sync_dir()
-}
-
-/// Makes the content of a file durable, but not its name.
-fn write_new(disk: &mut impl Disk, name: &str, data: &[u8]) -> io::Result<()> {
-    disk.remove(name)?;
-    disk.append(name, data)?;
-    disk.sync(name)
 }
 
 fn note_frame(synced: u64, log_start: u64) -> Vec<u8> {
@@ -462,21 +458,44 @@ fn mend(disk: &mut impl Disk) -> Result<SetAside, Error> {
     Ok(done)
 }
 
-/// Copies every file of the store. A copy gets its name only once it is whole and durable.
+/// Copies every file of the store. The copies get their names only once all of them are whole and
+/// durable, and what doesn't get that far is cleared away. So tries on a full disk don't fill it up.
 /// `complete` says whether all of them have their names, also if the disk fails right after.
 // rule: S17 v1, S19 v1
 fn set_aside(disk: &mut impl Disk, number: u64, complete: &mut bool) -> io::Result<()> {
     // All of them before the first copy: if one can't be read, nothing changes.
     let mut files = Vec::new();
-    for name in [WAL, SYNCED, SNAPSHOT, TMP] {
+    for name in FILES {
         files.extend(disk.read(name)?.map(|bytes| (name, bytes)));
     }
-    for (name, bytes) in files {
-        write_new(disk, COPY, &bytes)?;
-        disk.rename(COPY, &aside(name, number))?;
+    let copied = copy(disk, &files, number);
+    if copied.is_err() {
+        // The first error counts. What stays now goes at the next repair.
+        let _ = clear_unfinished(disk);
     }
+    copied?;
     *complete = true;
     disk.sync_dir()
+}
+
+fn copy(disk: &mut impl Disk, files: &[(&str, Vec<u8>)], number: u64) -> io::Result<()> {
+    clear_unfinished(disk)?;
+    for (name, bytes) in files {
+        disk.append(&unfinished(name), bytes)?;
+        disk.sync(&unfinished(name))?;
+    }
+    for (name, _) in files {
+        disk.rename(&unfinished(name), &aside(name, number))?;
+    }
+    Ok(())
+}
+
+fn clear_unfinished(disk: &mut impl Disk) -> io::Result<()> {
+    FILES.iter().try_for_each(|name| disk.remove(&unfinished(name)))
+}
+
+fn unfinished(name: &str) -> String {
+    format!("{name}.unfinished")
 }
 
 fn aside(name: &str, number: u64) -> String {
@@ -492,7 +511,7 @@ fn free_number(disk: &impl Disk) -> io::Result<u64> {
 }
 
 fn is_taken(disk: &impl Disk, number: u64) -> io::Result<bool> {
-    for name in [WAL, SYNCED, SNAPSHOT, TMP] {
+    for name in FILES {
         if disk.read(&aside(name, number))?.is_some() {
             return Ok(true);
         }
@@ -517,9 +536,9 @@ fn find_readable(disk: &impl Disk) -> Result<Readable, Error> {
     Ok(Readable { snapshot_seq, frames, last_seq })
 }
 
-/// Leaves a log, a note and perhaps a snapshot that fit together. In this order a stop leaves a
-/// store that `open` still refuses, or the finished one: the old note asks for more than the new
-/// log has, and a damaged snapshot is refused until it goes.
+/// Leaves a log, a note and perhaps a snapshot that fit together. After a stop in between, `open`
+/// still refuses the store or finds the right writes in it. A damaged snapshot goes last, because
+/// `open` refuses the store as long as it is there.
 // rule: S16 v1, S19 v1
 fn keep(disk: &mut impl Disk, readable: &Readable) -> io::Result<()> {
     replace(disk, WAL, &readable.frames)?;
@@ -532,13 +551,14 @@ fn keep(disk: &mut impl Disk, readable: &Readable) -> io::Result<()> {
 }
 
 /// The frames that go on from write `after` without a gap, and the number of the last one. After a
-/// stopped compaction the log can start with writes that the snapshot has too.
+/// stopped compaction the log can start with writes that the snapshot has too. They are skipped, like
+/// any other write that is there already.
 // rule: S16 v1
 fn readable_log(log: &[u8], after: u64) -> (Vec<u8>, u64) {
     let (mut frames, mut end, mut rest) = (Vec::new(), after, log);
     while let Ok((payload, used)) = decode_frame(rest) {
         let seq = decode_record(payload).map_or(0, |rec| rec.seq);
-        if seq > after {
+        if seq > end {
             if seq - 1 != end {
                 break;
             }

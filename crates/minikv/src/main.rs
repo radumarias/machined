@@ -98,14 +98,21 @@ fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
 /// A node writes `raft` before its store, so a store without one is not a node's.
 // rule: N5 v2
 fn refuse_plain_store(dir: &Path) -> io::Result<()> {
-    if !dir.join("raft").exists() && has_store(dir) {
+    if !dir.join("raft").try_exists()? && has_store(dir)? {
         return Err(io::Error::other("this folder holds a store that belongs to no node"));
     }
     Ok(())
 }
 
-fn has_store(dir: &Path) -> bool {
-    ["wal", "wal.synced", "snapshot"].iter().any(|name| dir.join(name).exists())
+/// A folder that can't be looked into is an error, and not one without a store.
+// rule: S21 v2
+fn has_store(dir: &Path) -> io::Result<bool> {
+    for name in ["wal", "wal.synced", "snapshot"] {
+        if dir.join(name).try_exists()? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Takes the folder, and creates it if needed. The caller has it until the file is dropped.
@@ -126,7 +133,7 @@ fn lock(dir: &Path) -> io::Result<File> {
 fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
     let _lock = lock(dir)?;
     // N2: a write of its own would shift every later one of a node.
-    if command.writes() && dir.join("raft").exists() {
+    if command.writes() && dir.join("raft").try_exists()? {
         return Err(io::Error::other("this store belongs to a node, which takes the writes").into());
     }
     let mut store = Store::open(FsDisk::open(dir)?)?;
@@ -148,7 +155,7 @@ fn carry_out(store: &mut Store<FsDisk>, command: Command, out: &mut impl Write) 
 /// Unlike the other commands it creates no folder, so that a mistyped name is no empty store.
 // rule: S20 v2, S21 v2
 fn repair(dir: &Path) -> Result<ExitCode, Error> {
-    if !has_store(dir) {
+    if !has_store(dir)? {
         return Err(Error::Invalid("there is no store in this folder to repair"));
     }
     let _lock = lock(dir)?;
