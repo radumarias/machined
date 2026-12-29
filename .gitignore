@@ -1,0 +1,12 @@
+target/
+fuzz/target/
+fuzz/corpus/
+fuzz/artifacts/
+fuzz/coverage/
+mutants.out*/
+tla/states/
+tla/*_TTrace_*
+tla/traces/
+tools/
+.work/
+__pycache__/
