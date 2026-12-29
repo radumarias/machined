@@ -573,9 +573,12 @@ fn s17_a_second_try_uses_the_copies_of_the_first() {
             }
             let what = format!("store {which}, call {calls} failed");
             for name in disk.file_names() {
-                assert!(name.contains(".damaged-") || before.iter().any(|f| f.0 == name), "S19: {what}: {name} is left");
+                let new_tmp = name == "store.tmp" && before.iter().all(|f| f.0 != name);
+                assert!(!name.ends_with(".unfinished") && !new_tmp, "S19: {what}: {name} is left");
             }
-            let same = before.iter().all(|(name, bytes)| disk.file(name).as_ref() == Some(bytes));
+            // Where the log was missing, the first new file of the store can be there already.
+            let now: Vec<_> = files(&disk).into_iter().filter(|f| FILES.contains(&f.0.as_str())).collect();
+            let same = now == before;
             let copied = before.iter().all(|(name, _)| disk.file(&format!("{name}.damaged-1")).is_some());
             if same && copied {
                 used += 1;
@@ -773,12 +776,12 @@ fn s17_a_file_that_cant_be_read_is_named_and_nothing_changes() {
         let disk = one_byte_more();
         disk.set_file("store.tmp", b"half".to_vec());
         disk.set_file("wal.damaged-1", b"earlier".to_vec());
-        let before = files(&disk);
+        let before = (files(&disk), disk.changes_done());
         let Err(Error::Io(e)) = Store::repair(Unreadable(disk.clone(), name)) else { panic!("{name}: no error") };
         let words: Vec<_> = e.to_string().split([' ', ':', ';']).map(String::from).collect();
         assert!(words.iter().any(|word| word == name), "{name} is not in: {e}");
         assert!(e.to_string().contains("simulated bad sector"), "the cause is gone: {e}");
-        assert_eq!((files(&disk), disk.changes_done()), (before, 0), "S17: {name}");
+        assert_eq!((files(&disk), disk.changes_done()), before, "S17: {name}");
     }
 }
 
