@@ -295,21 +295,29 @@ impl<D: Disk> Store<D> {
         // Also from memory, or a clock that is set back would show here what no file has.
         let now = self.clock.now();
         self.map.retain(|_, value| value.is_there(|| now));
-        let mut snapshot = Vec::new();
-        for (key, Value { bytes, ends }) in &self.map {
-            let (key, value) = (key.clone(), bytes.clone());
-            // without a time, the same bytes as ever.
-            let op = match *ends {
-                None => Op::Put { key, value },
-                Some(ends) => Op::PutUntil { key, value, ends },
-            };
-            snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
-        }
-        snapshot.extend(snapshot_frame(self.last_seq, vec![])?);
+        let snapshot = encode_snapshot(&self.map, self.last_seq)?;
         self.on_disk(|s| {
             replace(&mut s.disk, SNAPSHOT, &snapshot)?;
             s.start_log()
         })
+    }
+
+    /// Makes a durable store on a disk that has none, with all that is in this one now. Returns the number
+    /// of the last write in it. A key that has ended is left out: on a computer whose clock is behind
+    /// it would be there again.
+    pub fn copy_to(&self, other: &mut impl Disk) -> Result<u64, Error> {
+        self.check()?;
+        if has_store(other)? {
+            return Err(Error::Invalid("there is a store already"));
+        }
+        let now = self.clock.now();
+        let there = self.map.iter().filter(|(_, value)| value.is_there(|| now));
+        let snapshot = encode_snapshot(there, self.last_seq)?;
+        // In this order `open` refuses the copy until the last file is in place.
+        replace(other, SYNCED, &note_frame(self.last_seq, self.last_seq))?;
+        replace(other, WAL, b"")?;
+        replace(other, SNAPSHOT, &snapshot)?;
+        Ok(self.last_seq)
     }
 
     /// The pairs with `from <= key < to`, in order.
@@ -650,6 +658,21 @@ fn apply(map: &mut Map, ops: Vec<Op>) {
 
 fn record_frame(rec: &Record) -> Result<Vec<u8>, CodecError> {
     encode_frame(&encode_record(rec)?)
+}
+
+fn encode_snapshot<'a>(pairs: impl IntoIterator<Item = (&'a Vec<u8>, &'a Value)>, last_seq: u64) -> Result<Vec<u8>, Error> {
+    let mut snapshot = Vec::new();
+    for (key, Value { bytes, ends }) in pairs {
+        let (key, value) = (key.clone(), bytes.clone());
+        // without a time, the same bytes as ever.
+        let op = match *ends {
+            None => Op::Put { key, value },
+            Some(ends) => Op::PutUntil { key, value, ends },
+        };
+        snapshot.extend(snapshot_frame(last_seq, vec![op])?);
+    }
+    snapshot.extend(snapshot_frame(last_seq, vec![])?);
+    Ok(snapshot)
 }
 
 fn snapshot_frame(seq: u64, ops: Vec<Op>) -> Result<Vec<u8>, Error> {
