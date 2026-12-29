@@ -403,7 +403,7 @@ fn e10_c3_an_unfinished_folder_from_before_is_not_in_the_way() {
     }
 }
 
-// rule: E11 v1
+// rule: E11 v2
 #[test]
 fn e11_c4_no_store_to_copy() {
     let p = Place::new("c4-none");
@@ -426,7 +426,7 @@ fn e11_c4_no_store_to_copy() {
     p.says("usb/empty", &["put", "a", "1"], "ok 1\n");
 }
 
-// rule: E11 v1
+// rule: E11 v2
 #[test]
 fn e11_c4_a_wrong_place() {
     let p = Place::ten_writes("c4");
@@ -457,7 +457,7 @@ fn e11_c4_a_wrong_place() {
     p.refuses("other", "usb/monday/tuesday");
 }
 
-// rule: E11 v1
+// rule: E11 v2
 #[test]
 fn e11_c4_wrong_usage() {
     let p = Place::ten_writes("c4-usage");
@@ -498,7 +498,7 @@ fn e7_the_folder_is_a_path_like_any_other() {
     assert!(!p.exists("shop/copy"));
 }
 
-// rule: E11 v1, E8 v1
+// rule: E11 v2, E8 v1
 #[test]
 fn e11_c5_a_damaged_store() {
     let p = Place::ten_writes("c5");
@@ -512,7 +512,7 @@ fn e11_c5_a_damaged_store() {
     assert_eq!(p.scan("usb/monday"), p.scan("shop"));
 }
 
-// rule: E11 v1, E8 v1
+// rule: E11 v2, E8 v1
 #[test]
 fn e11_a_store_that_the_other_commands_take_but_repair_would_not() {
     let lines: String = (1..=10).map(|i| format!("put k{i} v{i}\n")).collect();
@@ -634,7 +634,7 @@ impl Drop for Node<'_> {
     }
 }
 
-// rule: E11 v1
+// rule: E11 v2
 #[test]
 fn e11_c6_a_store_that_is_in_use() {
     let p = Place::new("c6-busy");
@@ -676,7 +676,195 @@ fn e7_c6_the_folder_of_a_node() {
     assert_eq!(node.ask("get eggs").as_deref(), Some("none"));
 }
 
-// rule: E11 v1, E8 v1
+/// A stopped node with ten writes that it answered with `ok`: `k1 v1` to `k10 v10`.
+fn stopped_after_ten(p: &Place) -> Node<'_> {
+    let mut node = Node::new(p);
+    for i in 1..=9 {
+        node.answers(&format!("put k{i} v{i}"), 15, |a| a == format!("ok {i}"));
+    }
+    node.answers("put k10 v10", 15, |a| a == "ok 10");
+    node.kill();
+    node
+}
+
+const RAFTS: [&str; 2] = ["node/raft", "node/raft.synced"];
+
+/// Whether this number is in the message, and not only as a part of a longer one.
+fn has_number(said: &str, number: u64) -> bool {
+    said.split(|c: char| !c.is_ascii_digit()).any(|n| n == number.to_string())
+}
+
+/// The log of the store loses all writes after the first `keep`. A power cut can do that, because a node
+/// doesn't sync its store.
+fn cut_store(p: &Place, keep: usize) {
+    p.change("node/wal", |wal| {
+        let mut end = 0;
+        for _ in 0..keep {
+            end += decode_frame(&wal[end..]).unwrap().1;
+        }
+        wal.truncate(end);
+    });
+}
+
+// rule: E13 v1
+#[test]
+fn e13_c11_a_node_that_is_behind_its_own_log() {
+    let p = Place::new("c11");
+    let mut node = stopped_after_ten(&p);
+    p.change("node/wal", Vec::clear);
+    let said = p.refuses("node", "usb/monday");
+    assert!(has_number(&said, 10) && has_number(&said, 0), "the numbers aren't in it: {said}");
+    assert!(said.contains("start") && said.contains("scan"), "it doesn't say what to do: {said}");
+    assert_eq!(p.names_in("usb"), [""; 0]);
+
+    node.up();
+    node.answers("get k10", 5, |a| a == "value v10");
+    // Nobody writes, and all that it has in its log is in its store too.
+    node.answers("status", 5, |a| a.split(' ').nth(2) == a.split(' ').nth(3));
+    node.kill();
+    let out = p.run("node", &["backup", "usb/monday"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    let number = stdout.strip_prefix("ok ").and_then(|n| n.trim_end().parse::<u64>().ok());
+    assert!(out.status.code() == Some(0) && number.is_some_and(|n| n >= 10), "{stdout}{stderr}");
+    for i in 1..=10 {
+        p.says("usb/monday", &["get", &format!("k{i}")], &format!("v{i}\n"));
+    }
+
+    p.change("node/raft", |raft| {
+        let middle = raft.len() / 2;
+        raft[middle] ^= 0x55;
+    });
+    the_log_cannot_be_read(&p, "a damaged byte in the middle", "usb/tuesday");
+    assert_eq!(p.names_in("usb"), ["monday"]);
+}
+
+fn the_log_cannot_be_read(p: &Place, what: &str, folder: &str) {
+    let said = p.refuses("node", folder);
+    assert!(said.contains("log") && said.contains("read"), "{what}: it doesn't say that the log can't be read: {said}");
+    assert!(said.contains("scan"), "{what}: it doesn't name `scan`: {said}");
+}
+
+// rule: E13 v1
+#[test]
+fn e13_one_write_is_enough() {
+    let p = Place::new("one-behind");
+    let _node = stopped_after_ten(&p);
+    // As it is, nothing is missing, and the other commands change nothing about that.
+    p.says("node", &["count"], "10\n");
+    p.backs_up("node", "usb/monday", 10);
+    p.says("node", &["compact"], "ok 10\n");
+    p.backs_up("node", "usb/after-compact", 10);
+    assert_eq!(p.scan("usb/after-compact"), p.scan("usb/monday"));
+
+    let p = Place::new("one-behind-2");
+    let _node = stopped_after_ten(&p);
+    cut_store(&p, 9);
+    let said = p.refuses("node", "usb/monday");
+    assert!(has_number(&said, 10) && has_number(&said, 9), "{said}");
+    // It is still so after another command tidied up.
+    assert_eq!(p.scan("node").lines().count(), 9);
+    p.refuses("node", "usb/monday");
+}
+
+// rule: E13 v1, E11 v2
+#[test]
+fn e13_repair_comes_first() {
+    let p = Place::new("repair-first");
+    let _node = stopped_after_ten(&p);
+    p.change("node/wal", damage_frame(7));
+    let said = p.refuses("node", "usb/monday");
+    assert!(said.contains("repair"), "{said}");
+    p.says("node", &["repair"], "ok 6\n");
+    let said = p.refuses("node", "usb/monday");
+    assert!(has_number(&said, 10) && has_number(&said, 6), "{said}");
+}
+
+// rule: E13 v1
+#[test]
+fn e13_a_log_of_which_one_file_is_missing() {
+    for (gone, behind) in [(0, false), (0, true), (1, false), (1, true)] {
+        let p = Place::new("half-a-log");
+        let _node = stopped_after_ten(&p);
+        if behind {
+            cut_store(&p, 4);
+        }
+        std::fs::remove_file(p.path(RAFTS[gone])).unwrap();
+        the_log_cannot_be_read(&p, &format!("without {}", RAFTS[gone]), "usb/monday");
+    }
+}
+
+/// One of the two files damaged in one place, in each way in turn. No damage may hide that the store is behind.
+// rule: E13 v1
+#[test]
+fn e13_no_damage_hides_a_missing_write() {
+    for behind in [false, true] {
+        let p = Place::new("damaged-log");
+        let _node = stopped_after_ten(&p);
+        if behind {
+            cut_store(&p, 9);
+        }
+        for file in RAFTS {
+            let whole = std::fs::read(p.path(file)).unwrap();
+            assert!(!whole.is_empty());
+            // Every byte of the log, and every length of it. For the small file only those at its two ends and every
+            // seventh, because it has nothing but the same kind of note again and again.
+            let tried = (0..whole.len()).filter(|i| file == RAFTS[0] || i % 7 == 0 || *i < 16 || i + 17 > whole.len());
+            for (i, cut) in tried.flat_map(|i| [(i, false), (i, true)]) {
+                let mut bytes = whole.clone();
+                if cut { bytes.truncate(i) } else { bytes[i] ^= 1 + (i % 255) as u8 }
+                std::fs::write(p.path(file), &bytes).unwrap();
+                let what = format!("behind {behind}, {file}, {} {i}", if cut { "cut to" } else { "byte" });
+                let out = p.run("node", &["backup", "usb/monday"]);
+                assert!(std::fs::read(p.path(file)).unwrap() == bytes, "{what}: backup changed the file");
+                match out.status.code() {
+                    Some(3) => {
+                        assert!(out.stdout.is_empty() && p.names_in("usb").is_empty(), "{what}");
+                        let said = text(&out.stderr);
+                        assert!(file != RAFTS[0] || said.contains("read") && said.contains("scan"), "{what}: {said}");
+                    }
+                    // The log itself is damaged then. Whether a broken note next to a whole log counts is left open.
+                    Some(0) if file == RAFTS[1] && !behind => {
+                        assert_eq!(text(&out.stdout), "ok 10\n", "{what}");
+                        assert_eq!(p.scan("usb/monday").lines().count(), 10, "{what}");
+                        std::fs::remove_dir_all(p.path("usb/monday")).unwrap();
+                    }
+                    code => panic!("{what}: {code:?} {}{}", text(&out.stdout), text(&out.stderr)),
+                }
+            }
+            std::fs::write(p.path(file), &whole).unwrap();
+        }
+    }
+}
+
+// rule: E11 v2
+#[test]
+fn e11_c12_a_copy_with_the_name_of_a_file() {
+    let p = Place::ten_writes("c12");
+    let names = ["snapshot", "wal", "wal.synced"];
+    for name in names {
+        p.backs_up("shop", &format!("usb/{name}"), 10);
+        let next = format!("usb/after-{name}");
+        p.backs_up("shop", &next, 10);
+        assert_eq!(p.scan(&next), p.scan("shop"));
+    }
+    for name in names {
+        assert_eq!(p.scan(&format!("usb/{name}")), p.scan("shop"));
+        p.refuses("shop", &format!("usb/{name}/x"));
+    }
+    // So `usb` holds no store that could be copied either.
+    let said = p.refuses("usb", "elsewhere");
+    assert!(said.contains("store") && !said.contains("repair"), "{said}");
+    // But one of the files is enough.
+    std::fs::create_dir(p.path("one")).unwrap();
+    for name in names {
+        std::fs::write(p.path("one").join(name), "").unwrap();
+        p.refuses("shop", "one/x");
+        std::fs::remove_file(p.path("one").join(name)).unwrap();
+    }
+    p.backs_up("shop", "one/x", 10);
+}
+
+// rule: E11 v2, E8 v1
 #[test]
 fn e11_c5_a_nodes_store_that_the_other_commands_would_cut() {
     let p = Place::new("c5-node");
@@ -1642,7 +1830,7 @@ fn s25_the_example_and_a_file_that_cannot_be_read() {
 }
 
 /// Added after the review: the person decided that nothing is fine where there is no store.
-// rule: S25 v2, E11 v1
+// rule: S25 v2, E11 v2
 #[test]
 fn s25_without_a_store_nothing_is_fine() {
     // S21 says which files make a store.
