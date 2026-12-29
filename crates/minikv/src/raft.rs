@@ -15,6 +15,8 @@ use std::io;
 
 const LOG: &str = "raft";
 const MARKS: &str = "raft.synced";
+/// The next version of one of the two, until it is renamed.
+const TMP: &str = "raft.tmp";
 const MARK_FRAME: usize = 16;
 
 const TERM: u8 = 1; // TERM term:u64 [vote:u8]
@@ -94,7 +96,7 @@ impl<D: Disk> Node<D> {
     pub fn open(id: NodeId, peers: Vec<NodeId>, disk: D) -> Result<Self, Error> {
         let file = disk.read(LOG).map_err(Error::Io)?.unwrap_or_default();
         let marks = disk.read(MARKS).map_err(Error::Io)?;
-        // `prepare` makes the marks durable before the log gets its first byte.
+        // `open` makes the marks durable before the log gets its first byte.
         if marks.is_none() && !file.is_empty() {
             return Err(Error::Corrupt("raft has records but raft.synced is missing".into()));
         }
@@ -131,8 +133,11 @@ impl<D: Disk> Node<D> {
             return Err(Error::Corrupt(format!("bad frame at byte {file_end} of raft, which was synced up to byte {synced}")));
         }
 
-        let new_mark = (node.file_len != synced).then_some(node.file_len);
-        prepare(&mut node.disk, (file_end, file.len()), (marks_end, marks.len()), new_mark).map_err(Error::Io)?;
+        // New files, not a sync of the old ones: if a sync of those failed before, a later one
+        // may say Ok without writing anything (R4). The log goes first, so that the mark never
+        // claims more than is there.
+        replace(&mut node.disk, LOG, &file[..file_end]).map_err(Error::Io)?;
+        replace(&mut node.disk, MARKS, &frame(&node.file_len.to_le_bytes())).map_err(Error::Io)?;
         Ok(node)
     }
 
@@ -434,22 +439,11 @@ fn append_synced(disk: &mut impl Disk, frames: &[u8], len: u64) -> io::Result<()
     disk.sync(MARKS)
 }
 
-/// Makes what `open` read durable: the process may have died, without a power cut, before
-/// it synced. `log` and `marks` are (end of the whole frames, length) of the two files.
-fn prepare(disk: &mut impl Disk, log: (usize, usize), marks: (usize, usize), new_mark: Option<u64>) -> io::Result<()> {
-    // Creates the files if they are missing, the marks first.
-    disk.append(MARKS, &[])?;
-    disk.append(LOG, &[])?;
-    if log.0 < log.1 {
-        disk.truncate(LOG, log.0 as u64)?;
-    }
-    disk.sync(LOG)?;
-    if marks.0 < marks.1 {
-        disk.truncate(MARKS, marks.0 as u64)?;
-    }
-    if let Some(len) = new_mark {
-        disk.append(MARKS, &frame(&len.to_le_bytes()))?;
-    }
-    disk.sync(MARKS)?;
+/// Puts a durable file in place in one step.
+fn replace(disk: &mut impl Disk, name: &str, data: &[u8]) -> io::Result<()> {
+    disk.remove(TMP)?;
+    disk.append(TMP, data)?;
+    disk.sync(TMP)?;
+    disk.rename(TMP, name)?;
     disk.sync_dir()
 }
