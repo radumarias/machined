@@ -1,9 +1,11 @@
 //! End to end: three real node processes that talk over TCP. One is killed with `kill -9`
-//! in the middle of writes and started again. Rules N1 to N4.
-use std::io::{BufRead, BufReader, Write};
+//! in the middle of writes and started again. Rules N1 to N5.
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 struct Cluster {
@@ -200,4 +202,132 @@ fn n5_connections_beyond_the_limit_are_closed_and_idle_ones_end() {
     std::thread::sleep(Duration::from_secs(12));
     assert_eq!(many.iter().filter(|s| open(s)).count(), 0, "N5: idle connections stay open");
     assert_eq!(c.ask(0, "get a").as_deref(), Some("value 1"));
+}
+
+/// Clients that together hold every place of a node and keep sending `get a`. There are more of
+/// them than places, and one that is closed comes back, so a free place doesn't stay free.
+struct Crowd(Arc<AtomicBool>);
+
+impl Crowd {
+    fn hold(c: &Cluster, id: usize) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        for _ in 0..80 {
+            let (stop, addr) = (stop.clone(), c.addrs[id].clone());
+            std::thread::spawn(move || {
+                while !stop.load(Ordering::SeqCst) {
+                    let mut client = Client::connect(&addr);
+                    while !stop.load(Ordering::SeqCst) && client.as_mut().is_some_and(|c| c.ask("get a").is_some()) {
+                        std::thread::sleep(Duration::from_millis(30));
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+        }
+        let start = Instant::now();
+        while (0..5).any(|_| c.ask(id, "get a").is_some()) {
+            assert!(start.elapsed() < FIRST, "the clients never held every place");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Crowd(stop)
+    }
+}
+
+impl Drop for Crowd {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// A client that keeps its connection.
+struct Client(BufReader<TcpStream>);
+
+impl Client {
+    fn connect(addr: &str) -> Option<Self> {
+        let conn = TcpStream::connect(addr).ok()?;
+        conn.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+        Some(Client(BufReader::new(conn)))
+    }
+    fn ask(&mut self, line: &str) -> Option<String> {
+        self.0.get_mut().write_all(format!("{line}\n").as_bytes()).ok()?;
+        let mut answer = String::new();
+        self.0.read_line(&mut answer).ok()?;
+        (!answer.is_empty()).then(|| answer.trim_end().to_string())
+    }
+    fn write(&mut self, line: &str, within: Duration) {
+        let start = Instant::now();
+        while !self.ask(line).is_some_and(|a| a.starts_with("ok ")) {
+            assert!(start.elapsed() < within, "N3: {:.20} was not taken within {within:?}", line);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+// rule: N3 v1, N5 v1
+#[test]
+fn n5_a_node_comes_back_when_clients_hold_every_place() {
+    let mut c = Cluster::start("full");
+    let (full, _) = c.write("put a 1", FIRST);
+    let (back, third) = ((full + 1) % 3, (full + 2) % 3);
+    let mut writer = Client::connect(&c.addrs[full]).unwrap();
+    let _crowd = Crowd::hold(&c, full);
+    c.kill(back);
+    // More than one message holds. To get the rest, the node has to answer the first one.
+    for i in 0..8 {
+        writer.write(&format!("put big{i} {}", "x".repeat(30_000)), AGAIN);
+    }
+    c.up(back);
+
+    let start = Instant::now();
+    writer.write("put b 2", AGAIN);
+    while c.ask(back, "get b").as_deref() != Some("value 2") {
+        assert!(start.elapsed() < AGAIN, "N5: the node that came back doesn't follow");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // Now it is one of the two that make the majority.
+    c.kill(third);
+    writer.write("put c 3", AGAIN);
+}
+
+// rule: N5 v1
+#[test]
+fn n5_one_more_client_than_places_is_closed_right_away() {
+    let c = Cluster::start("more");
+    let (full, _) = c.write("put a 1", FIRST);
+    let _crowd = Crowd::hold(&c, full);
+    for line in ["", "get a", "get a\n", "minikv-node 1 elsewhere:1,elsewhere:2\n"] {
+        let start = Instant::now();
+        let mut conn = TcpStream::connect(&c.addrs[full]).unwrap();
+        conn.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let _ = conn.write_all(line.as_bytes());
+        let mut answer = Vec::new();
+        // An end or a reset, both are fine.
+        let _ = conn.read_to_end(&mut answer);
+        assert!(start.elapsed() < Duration::from_secs(1), "N5: {line:?} was open for {:?}", start.elapsed());
+        assert_eq!(answer, b"", "N5: {line:?} got an answer");
+    }
+}
+
+// rule: N5 v1
+#[cfg(target_os = "linux")]
+#[test]
+fn n5_a_thousand_silent_connections_never_hold_many_more_than_the_limit() {
+    let c = Cluster::start("silent");
+    c.write("put a 1", FIRST);
+    let port: u16 = c.addrs[0].rsplit(':').next().unwrap().parse().unwrap();
+    // What the node holds, seen from its own side. One that waits to be accepted has no inode yet.
+    let held = || {
+        let table = std::fs::read_to_string("/proc/net/tcp").unwrap();
+        let rows = table.lines().skip(1).map(|l| l.split_whitespace().collect::<Vec<_>>());
+        rows.filter(|r| r[1].ends_with(&format!(":{port:04X}")) && r[3] != "0A" && r[9] != "0").count()
+    };
+    let (mut open, mut most) = (Vec::new(), 0);
+    for i in 0..1000 {
+        open.extend(TcpStream::connect(&c.addrs[0]));
+        if i % 10 == 0 {
+            most = most.max(held());
+        }
+    }
+    assert!(open.len() > 900, "only {} connections", open.len());
+    assert!(most >= 50, "only {most} were held, so this shows nothing");
+    assert!(most <= 72, "N5: {most} connections at once");
 }
