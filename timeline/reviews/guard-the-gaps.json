@@ -1,0 +1,20 @@
+{
+ "commit": "c567ed2bcb66b15faeb9f54c23ee6948864f9586",
+ "risk": "low",
+ "why_risk": "Both must-fix points of the last review are closed, tried again with the real script, and honest merges stay green. No product code changes.",
+ "criticality": "medium",
+ "why_criticality": "These checks protect what a person accepted, and human/always-risky.json asks for at least medium for scripts/.",
+ "findings": [
+  "NO MUST FIX.",
+  "COMPARED BY HAND WITH MAIN (b04a779): 'git diff origin/main HEAD -- human tla' is empty, and both folders have the same tree hashes as on main.",
+  "CLOSED, must fix 1, tried with check-boundary.sh origin/main: a merge that drops the person's new invariant is red, with 'merge -s ours' and with 'checkout --ours' in a conflict in another line. The same conflict solved correctly is green now.",
+  "CLOSED, must fix 2, tried: a merge with three parents that keeps the old human/ is red, with a clear message.",
+  "Honest merges, tried, all green: a clean merge of main without a role, and merges of the model with '-X theirs' and '-X ours' where only the author's own line was in conflict.",
+  "hidden.sh, read, not run against hidden tests: the new lines print only that a program doesn't build, or the compiler's words about the author's own code. That build doesn't include the hidden file. No secret in the diff. The script prints no more about hidden tests than before.",
+  "SMALL: scripts/older.sh, which hidden.sh calls, isn't here or on main yet. It comes with new-send-only, the only branch whose hidden tests ask for it. Without it the result is red, never a false green.",
+  "SMALL, from the last review and still open: a rule that takes the next number can lose its first text. Only the person's side can do that. And the role in a commit is the commit's own word, so the checks catch mistakes, not an author who writes 'Role: human'.",
+  "Run here: contracts-test.sh (all cheats noticed, all honest cases fine), contracts.py check and recorded, check-boundary.sh, all green. In CI compare and hidden were green for this commit; quick and deep were still running."
+ ],
+ "person_needed": true,
+ "why_person": "Checks change, and that is always a person's. The question to decide: may these checks replace the comparison of human/ and the invariants by hand? The advice is yes, except for a change to the checks themselves."
+}
