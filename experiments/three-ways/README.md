@@ -22,7 +22,7 @@ The feature is `backup`, a copy of a store for another disk. The brief is in [BR
 | Changed lines, product and tests | 129 and 375 | 241 and 691 | 226 and 1005 |
 | Most complex function | 13 | 11 | 10 |
 | Final checks passed | 50 of 50 | 50 of 50 | 48 of 50 |
-| Bugs that the blind attack found | 6 | 2 | 5 |
+| Bugs that the blind attack found | 7 | 3 | 6 |
 | Of these with data loss | 1 | 0 | 1 |
 | Questions answered before the code | 0 | 10 | 27 |
 | Changed because of its review | 0 | 3 | 2 |
