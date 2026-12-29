@@ -229,11 +229,11 @@ impl<D: Disk> Store<D> {
         Ok((store, Some(set_aside)))
     }
 
-    /// Whether `repair` would set nothing aside. After `open` it is too late to ask, because that can cut off
+    /// Whether there is a store for which `repair` would set nothing aside. After `open` it is too late to ask, because that can cut off
     /// the end of the log.
-    // rule: S25 v1
+    // rule: S25 v2
     pub fn is_fine(disk: &D) -> Result<bool, Error> {
-        Ok(matches!(find_broken(disk)?, Broken::Nothing))
+        Ok(has_store(disk)? && matches!(find_broken(disk)?, Broken::Nothing))
     }
 
     /// Makes a store of its own on another disk, with the pairs of this one, and reads it back.
