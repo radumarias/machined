@@ -7,6 +7,8 @@
 //! | `snapshot` | the pairs at the last compaction, one `Record` each, then an empty `Record` with the last seq |
 //! | `wal.synced` | one frame per sync: the last durable seq, and the seq the log starts after |
 //! | `store.tmp` | the next version of one of the others, until it is renamed |
+//! | `<name>.damaged-<n>` | one of these as it was before the `n`th repair. Nothing uses what is in it |
+//! | `<name>.unfinished` | such a copy, until all of them are whole and get their names |
 //!
 //! A key that ended stays in the map and in the files until the next `compact`. Until then
 //! every read asks the clock (S10), so that nothing has to happen at the moment it ends.
@@ -28,6 +30,8 @@ const WAL: &str = "wal";
 const SNAPSHOT: &str = "snapshot";
 const SYNCED: &str = "wal.synced";
 const TMP: &str = "store.tmp";
+/// The files that a store can have.
+const FILES: [&str; 4] = [WAL, SYNCED, SNAPSHOT, TMP];
 /// A frame with two `u64`s.
 const NOTE_LEN: usize = 24;
 
@@ -100,6 +104,38 @@ impl From<io::Error> for Error {
     }
 }
 
+/// What `repair` did to a store that was not fine.
+#[derive(Debug)]
+pub struct SetAside {
+    /// The number at the end of the names of the files that were set aside.
+    pub number: u64,
+    /// How many writes at least were given up. `None` if nothing can tell whether any are missing.
+    pub given_up: Option<u64>,
+}
+
+// rule: S20 v2
+impl fmt::Display for SetAside {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "files were set aside with the number {}, and ", self.number)?;
+        match self.given_up {
+            Some(1) => write!(f, "at least 1 write was given up"),
+            Some(n) => write!(f, "at least {n} writes were given up"),
+            None => write!(f, "minikv can't tell whether writes are missing"),
+        }
+    }
+}
+
+impl SetAside {
+    /// Whoever sees only the error has to learn that there are new files, and what to do.
+    // rule: S20 v2
+    fn explain(&self, error: Error) -> Error {
+        match error {
+            Error::Io(e) => io::Error::new(e.kind(), format!("{e}; {self}; run repair again")).into(),
+            other => other,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Store<D> {
     disk: D,
@@ -120,8 +156,17 @@ enum Repair {
     Nothing,
     /// A crash inside `compact`, after its snapshot was in place and before it was done (S8).
     FinishCompaction,
-    /// These frames are the log now. More may be in the file, or they may not be durable.
-    RewriteLog(Vec<u8>),
+    /// These frames are the log now. They may not be durable, and `cut` says that the file has
+    /// more, which can't be read.
+    RewriteLog { frames: Vec<u8>, cut: bool },
+}
+
+/// What the files say, before anything is changed.
+struct Found {
+    map: Map,
+    last_seq: u64,
+    synced: u64,
+    log_start: u64,
 }
 
 /// The part of the log that can be read.
@@ -142,7 +187,9 @@ impl<D: Disk> Store<D> {
     /// The clock answers with the milliseconds since the start of 1970, UTC.
     // rule: S3 v1, S4 v1, S8 v1
     pub fn open_with_clock(disk: D, clock: Box<dyn Fn() -> u64 + Send>) -> Result<Self, Error> {
-        let (mut store, repair) = Self::read_files(disk, Clock(clock))?;
+        let (Found { map, last_seq, synced, log_start }, repair) = read_files(&disk)?;
+        let clock = Clock(clock);
+        let mut store = Store { disk, clock, map, last_seq, synced, log_start, owns_note: false, poisoned: false };
         match repair {
             Repair::Nothing => {}
             // The snapshot as well: it can be in place without being durable, and emptying
@@ -150,41 +197,29 @@ impl<D: Disk> Store<D> {
             Repair::FinishCompaction => store.move_log_to_snapshot()?,
             // A new file and not a truncate and a sync: if a sync of this one failed
             // before, a later sync may say Ok without writing anything (S4, S7).
-            Repair::RewriteLog(frames) => {
-                store.replace(WAL, &frames)?;
+            Repair::RewriteLog { frames, .. } => {
+                replace(&mut store.disk, WAL, &frames)?;
                 store.note_synced()?;
             }
         }
         Ok(store)
     }
 
-    /// Reads and checks everything, and changes nothing. The store is not safe to use before
-    /// the repair is done.
-    // rule: S6 v1
-    fn read_files(disk: D, clock: Clock) -> Result<(Self, Repair), Error> {
-        let (snapshot_seq, mut map) = read_snapshot(&disk)?;
-        let note = read_note(&disk)?;
-        let log = read_log(&disk, note)?;
-        check_log(&log, note, snapshot_seq)?;
-
-        let (synced, log_start) = note.unwrap_or((0, 0));
-        let last_seq = log.end.max(snapshot_seq);
-        if last_seq < synced {
-            return Err(Error::Corrupt(format!(
-                "write {synced} was synced, but the log is readable only up to write {last_seq}"
-            )));
+    /// Opens a store that may be damaged, with every write up to the first one that can't be read.
+    // rule: S16 v1, S17 v1, S18 v2, S19 v1, S21 v2
+    pub fn repair(mut disk: D) -> Result<(Self, Option<SetAside>), Error> {
+        if !has_store(&disk)? {
+            return Err(Error::Invalid("there is no store here to repair"));
         }
-        let repair = if snapshot_seq > log_start {
-            Repair::FinishCompaction
-        } else {
-            log.records.into_iter().for_each(|rec| apply(&mut map, rec.ops));
-            if note.is_none() || log.bad_tail || last_seq > synced {
-                Repair::RewriteLog(log.frames)
-            } else {
-                Repair::Nothing
-            }
-        };
-        Ok((Store { disk, clock, map, last_seq, synced, log_start, owns_note: false, poisoned: false }, repair))
+        if is_fine(&disk)? {
+            // It can look fine only because of an earlier repair whose last call failed. This
+            // changes no file, but without it a power cut could still undo that repair (S19).
+            disk.sync_dir()?;
+            return Ok((Self::open(disk)?, None));
+        }
+        let set_aside = mend(&mut disk)?;
+        let store = Self::open(disk).map_err(|e| set_aside.explain(e))?;
+        Ok((store, Some(set_aside)))
     }
 
     // rule: S10 v1
@@ -276,7 +311,7 @@ impl<D: Disk> Store<D> {
         }
         snapshot.extend(snapshot_frame(self.last_seq, vec![])?);
         self.on_disk(|s| {
-            s.replace(SNAPSHOT, &snapshot)?;
+            replace(&mut s.disk, SNAPSHOT, &snapshot)?;
             s.start_log()
         })
     }
@@ -315,18 +350,9 @@ impl<D: Disk> Store<D> {
         Ok(result?)
     }
 
-    /// Puts a durable file in place in one step.
-    fn replace(&mut self, name: &str, data: &[u8]) -> io::Result<()> {
-        self.disk.remove(TMP)?;
-        self.disk.append(TMP, data)?;
-        self.disk.sync(TMP)?;
-        self.disk.rename(TMP, name)?;
-        self.disk.sync_dir()
-    }
-
     /// Empties the log, whose writes the snapshot now holds.
     fn start_log(&mut self) -> io::Result<()> {
-        self.replace(WAL, b"")?;
+        replace(&mut self.disk, WAL, b"")?;
         self.log_start = self.last_seq;
         // A new note, so that the file doesn't grow forever.
         self.owns_note = false;
@@ -336,18 +362,212 @@ impl<D: Disk> Store<D> {
 
     /// Makes `synced` and `log_start` durable. The log must already be durable up to there.
     fn note_synced(&mut self) -> io::Result<()> {
-        let mut payload = self.synced.to_le_bytes().to_vec();
-        payload.extend(self.log_start.to_le_bytes());
-        let frame = encode_frame(&payload).expect("16 bytes fit in a frame");
+        let frame = note_frame(self.synced, self.log_start);
         if self.owns_note {
             self.disk.append(SYNCED, &frame)?;
             self.disk.sync(SYNCED)
         } else {
-            self.replace(SYNCED, &frame)?;
+            replace(&mut self.disk, SYNCED, &frame)?;
             self.owns_note = true;
             Ok(())
         }
     }
+}
+
+/// Puts a durable file in place in one step.
+fn replace(disk: &mut impl Disk, name: &str, data: &[u8]) -> io::Result<()> {
+    disk.remove(TMP)?;
+    disk.append(TMP, data)?;
+    disk.sync(TMP)?;
+    disk.rename(TMP, name)?;
+    disk.sync_dir()
+}
+
+fn note_frame(synced: u64, log_start: u64) -> Vec<u8> {
+    encode_frame(&[synced.to_le_bytes(), log_start.to_le_bytes()].concat()).expect("16 bytes fit in a frame")
+}
+
+/// Reads and checks everything, and changes nothing. The store is not safe to use before
+/// the repair is done.
+// rule: S6 v1
+fn read_files(disk: &impl Disk) -> Result<(Found, Repair), Error> {
+    let (snapshot_seq, mut map) = read_snapshot(disk)?;
+    let note = read_note(disk)?;
+    let log = read_log(disk, note)?;
+    check_log(&log, note, snapshot_seq)?;
+
+    let (synced, log_start) = note.unwrap_or((0, 0));
+    let last_seq = log.end.max(snapshot_seq);
+    if last_seq < synced {
+        return Err(Error::Corrupt(format!(
+            "write {synced} was synced, but the log is readable only up to write {last_seq}"
+        )));
+    }
+    let repair = if snapshot_seq > log_start {
+        Repair::FinishCompaction
+    } else {
+        log.records.into_iter().for_each(|rec| apply(&mut map, rec.ops));
+        if note.is_none() || log.bad_tail || last_seq > synced {
+            Repair::RewriteLog { frames: log.frames, cut: log.bad_tail }
+        } else {
+            Repair::Nothing
+        }
+    };
+    Ok((Found { map, last_seq, synced, log_start }, repair))
+}
+
+// rule: S21 v2
+fn has_store(disk: &impl Disk) -> io::Result<bool> {
+    for name in [WAL, SYNCED, SNAPSHOT] {
+        if disk.read(name)?.is_some() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Nothing for damaged files. Any other error is still one.
+fn if_whole<T>(result: Result<T, Error>) -> Result<Option<T>, Error> {
+    match result {
+        Err(Error::Corrupt(_)) => Ok(None),
+        other => other.map(Some),
+    }
+}
+
+/// Whether `open` takes the store and cuts nothing off the log.
+// rule: S18 v2
+fn is_fine(disk: &impl Disk) -> Result<bool, Error> {
+    Ok(match if_whole(read_files(disk))? {
+        Some((_, repair)) => !matches!(repair, Repair::RewriteLog { cut: true, .. }),
+        None => false,
+    })
+}
+
+/// Makes files that `open` takes out of files that it may refuse.
+// rule: S19 v1, S20 v2
+fn mend(disk: &mut impl Disk) -> Result<SetAside, Error> {
+    let synced = if_whole(read_note(disk))?.flatten().map_or(0, |(synced, _)| synced);
+    let readable = find_readable(disk)?;
+    let given_up = synced.checked_sub(readable.last_seq).filter(|n| *n > 0);
+    let done = SetAside { number: free_number(disk)?, given_up };
+
+    // All copies are durable before the first file changes, so a stop can't lose one.
+    let mut complete = false;
+    let result = set_aside(disk, done.number, &mut complete).and_then(|()| keep(disk, &readable)).map_err(Error::Io);
+    result.map_err(|e| if complete { done.explain(e) } else { e })?;
+    Ok(done)
+}
+
+/// Copies every file of the store. The copies get their names only once all of them are whole and
+/// durable, and what doesn't get that far is cleared away. So tries on a full disk don't fill it up.
+/// `complete` says whether all of them have their names, also if the disk fails right after.
+// rule: S17 v1, S19 v1
+fn set_aside(disk: &mut impl Disk, number: u64, complete: &mut bool) -> io::Result<()> {
+    // All of them before the first copy: if one can't be read, nothing changes.
+    let mut files = Vec::new();
+    for name in FILES {
+        files.extend(disk.read(name)?.map(|bytes| (name, bytes)));
+    }
+    let copied = copy(disk, &files, number);
+    if copied.is_err() {
+        // The first error counts. What stays now goes at the next repair.
+        let _ = clear_unfinished(disk);
+    }
+    copied?;
+    *complete = true;
+    disk.sync_dir()
+}
+
+fn copy(disk: &mut impl Disk, files: &[(&str, Vec<u8>)], number: u64) -> io::Result<()> {
+    clear_unfinished(disk)?;
+    for (name, bytes) in files {
+        disk.append(&unfinished(name), bytes)?;
+        disk.sync(&unfinished(name))?;
+    }
+    for (name, _) in files {
+        disk.rename(&unfinished(name), &aside(name, number))?;
+    }
+    Ok(())
+}
+
+fn clear_unfinished(disk: &mut impl Disk) -> io::Result<()> {
+    FILES.iter().try_for_each(|name| disk.remove(&unfinished(name)))
+}
+
+fn unfinished(name: &str) -> String {
+    format!("{name}.unfinished")
+}
+
+fn aside(name: &str, number: u64) -> String {
+    format!("{name}.damaged-{number}")
+}
+
+fn free_number(disk: &impl Disk) -> io::Result<u64> {
+    let mut number = 1;
+    while is_taken(disk, number)? {
+        number += 1;
+    }
+    Ok(number)
+}
+
+fn is_taken(disk: &impl Disk, number: u64) -> io::Result<bool> {
+    for name in FILES {
+        if disk.read(&aside(name, number))?.is_some() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Every write up to the first one that can't be read.
+struct Readable {
+    /// `None` if the snapshot is damaged.
+    snapshot_seq: Option<u64>,
+    /// The part of the log that goes on from there.
+    frames: Vec<u8>,
+    last_seq: u64,
+}
+
+// rule: S16 v1
+fn find_readable(disk: &impl Disk) -> Result<Readable, Error> {
+    let snapshot_seq = if_whole(read_snapshot(disk))?.map(|(seq, _)| seq);
+    let log = disk.read(WAL)?.unwrap_or_default();
+    let (frames, last_seq) = readable_log(&log, snapshot_seq.unwrap_or(0));
+    Ok(Readable { snapshot_seq, frames, last_seq })
+}
+
+/// Leaves a log, a note and perhaps a snapshot that fit together. After a stop in between, `open`
+/// still refuses the store or finds the right writes in it. A damaged snapshot goes last, because
+/// `open` refuses the store as long as it is there.
+// rule: S16 v1, S19 v1
+fn keep(disk: &mut impl Disk, readable: &Readable) -> io::Result<()> {
+    replace(disk, WAL, &readable.frames)?;
+    replace(disk, SYNCED, &note_frame(readable.last_seq, readable.snapshot_seq.unwrap_or(0)))?;
+    if readable.snapshot_seq.is_none() {
+        disk.remove(SNAPSHOT)?;
+        disk.sync_dir()?;
+    }
+    Ok(())
+}
+
+/// The frames that go on from write `after` without a gap, and the number of the last one. After a
+/// stopped compaction the log can start with writes that the snapshot has too. They are skipped, like
+/// any other write that is there already.
+// rule: S16 v1
+fn readable_log(log: &[u8], after: u64) -> (Vec<u8>, u64) {
+    let (mut frames, mut end, mut rest) = (Vec::new(), after, log);
+    while let Ok((payload, used)) = decode_frame(rest) {
+        let seq = decode_record(payload).map_or(0, |rec| rec.seq);
+        if seq > end {
+            if seq - 1 != end {
+                break;
+            }
+            frames.extend(&rest[..used]);
+            end = seq;
+        }
+        rest = &rest[used..];
+    }
+    (frames, end)
 }
 
 fn corrupt(what: &str) -> Error {

@@ -39,3 +39,11 @@ Written by a separate agent from the [criteria](../changes/0021-expiry.md), befo
 ```
 7d712caae6b39cc95c4c1b621d0673b1653496c47c0cb8dcf1d8ad09db1eabba  expiry.rs
 ```
+
+## Change 22, repair
+
+Written by a separate agent from the [criteria](../changes/0022-repair.md), without reading the code of the change, and kept on a branch of its own that the coding agent was told not to open. 36 tests. The first version had 31 and the hash `de19c3fb`. The person then corrected S18, S20 and S21, and five tests were added for them, for a write after a stopped repair, and for keys with a time.
+
+```
+f007387c2f4567101cf0ccce0feacece5eed6d708559820d46a2b6bc51b73384  repair-build.rs
+```
