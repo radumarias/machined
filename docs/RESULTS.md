@@ -26,9 +26,11 @@ One agent made 20 small changes to the finished code, at commit `8954b17`. 16 br
 
 **All tools together: 13 of 16.** No tool alone found more than 7. What got past all of them: b05 (decode_record no longer rejects a payload above MAX_PAYLOAD, so it accepts records that encode_record refuses); b11 (The time limit for a line became a limit for each read, so a client that sends a byte now and then keeps its place forever); b18 (The size of an entry's header leaves out the tag byte, so data one byte too large passes the check and then doesn't fit in a frame).
 
-**The blind review found all of them, and cleared the four harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews found F5, F8, F12, F16, F18, F21, F22, F26, F27, F28 and F30, and missed F7, F9, F11, F13, F17 and F31.
+**The blind review found 16 of 16, and cleared the harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews were the first to find F5, F8, F12, F16, F18, F21, F22, F26, F27, F28 and F30, and missed F7, F9, F11, F13, F17, F26 and F31.
 
 **Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.
+
+**Kani** proves a small function for every input up to a size. Of its three proofs one went through, and only that one is in the table. One ran out of memory, and one gave no answer in 250 seconds.
 
 ### Each bug
 
@@ -70,13 +72,14 @@ cargo-mutants 27.1 changes the code in small ways and runs the tests. The number
 
 | Check | Good runs | Middle time |
 |---|---:|---:|
-| deep | 21 | 288 s |
-| quick | 27 | 76 s |
-| compare | 23 | 63 s |
-| hidden | 15 | 8 s |
-| review | 4 | 5 s |
+| deep | 23 | 287 s |
+| quick | 30 | 77 s |
+| compare | 25 | 63 s |
+| hidden | 17 | 7 s |
+| review | 5 | 4 s |
+| test | 3 | 91 s |
 
-34 runs so far, 260 minutes as GitHub counts them, about $1.56 at list price.
+40 runs so far, 295 minutes as GitHub counts them, about $1.77 at list price.
 
 ### Agents
 
@@ -119,4 +122,4 @@ Recorded as the phases ran. `total_tokens` is the one number the tool reports fo
 | final checker | 100 final checks for the comparison | 314,098 | 34.0 min |
 | **all** | | **7,624,446** | |
 
-About 125,000 tokens of each run are the tool's own instructions: an agent that only answered "ok" was counted with 130,226. The agent that led the project isn't in this table.
+A large part of each run is the same every time: the instructions of the tool that runs the agents. The agent that led the project isn't in this table.

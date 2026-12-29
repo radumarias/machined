@@ -2,7 +2,7 @@
 
 Made by `scripts/timeline.py write` from the recorded data. Times are UTC on December 29, 2026.
 
-How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. **The person is played by an AI in this sample.** Nothing here was planted. The planted bugs are in [the results](docs/RESULTS.md).
+How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. **The person is played by an AI in this sample.** None of the 31 findings was planted. Bugs that were planted or staged are named so in phases 9 and 16, and their results are [on a page of their own](docs/RESULTS.md).
 
 | | Phase | Who does it | Caught | The person |
 |---:|---|---|---:|---|
@@ -164,7 +164,7 @@ Of the 10 bugs in the code, who found them first: review 4, the node's author 1,
 * <a id="f21"></a>**F21 The review gate could be passed without a review, in ten ways.** A critical file under a new name was no longer critical, and an empty file counted as a person's yes. *Found by review.* Missed by: the agent that built the gate. Wrong was a check. Closed, and tested by cheating. [#14](https://github.com/radumarias/machined/pull/14)
 * <a id="f26"></a>**F26 A yes counted for changes that came after it.** Someone could get a yes, change the code and merge without a new one. *Found by review, the second look.* Missed by: review, the first look. Wrong was a check. A yes now names the commit it is for. [#14](https://github.com/radumarias/machined/pull/14)
 
-**Better after it:** Eight skill texts changed after their first use.
+**Better after it:** Two of the five skills changed after their first use.
 
 **What got past it:** The gate could be passed in ten ways at first.
 
@@ -180,9 +180,9 @@ Of the 10 bugs in the code, who found them first: review 4, the node's author 1,
 * <a id="f27"></a>**F27 No test noticed that a flag did nothing.** A node could say that a flag was on and go on in the old way. *Found by review.* Missed by: end-to-end tests, hidden tests, the agent that wrote them. Wrong was a test. Fixed. A new test plays the two other nodes and looks at every message. [#16](https://github.com/radumarias/machined/pull/16)
 * <a id="f28"></a>**F28 A node that restarts under load may never catch up.** With the old way of sending, it was still behind after 40 seconds. With the new way it takes 2 to 4 seconds. *Found by review.* Missed by: simulation, end-to-end tests, attack. Wrong was the code. Open, issue 18. The answer is to make the new way the only one. [#16](https://github.com/radumarias/machined/pull/16)
 
-**Better after it:** Eight clashes and two wrong guesses gone before anybody wrote code.
+**Better after it:** Six clashes and two wrong guesses corrected before anybody wrote code. Two more clashes were accepted as they are.
 
-**The person:** A brief of six sentences, two corrections, eight small decisions and a yes.
+**The person:** A brief of nine sentences with its example, two corrections, eight small decisions and a yes.
 
 ## <a id="phase-15"></a>15. Test the gaps
 
@@ -212,16 +212,16 @@ Of the 10 bugs in the code, who found them first: review 4, the node's author 1,
 
 | | What | Failed attempts | Risk | Criticality | Who looked | CI |
 |---|---|---:|---|---|---|---|
-| [#1](https://github.com/radumarias/machined/pull/1) | Rewrite the store from its contract | 1 | medium | high | one person, because it changes a test | none yet |
-| [#2](https://github.com/radumarias/machined/pull/2) | Let many threads share one disk sync | 0 | medium | high | one person, because it changes a rule | none yet |
-| [#3](https://github.com/radumarias/machined/pull/3) | Replicate the log between nodes | 1 | high | high | one person, because it changes the simulator | none yet |
-| [#4](https://github.com/radumarias/machined/pull/4) | Run real nodes that talk to each other | 1 | high | high | one person, because it changes the contract | [✗](https://github.com/radumarias/machined/actions/runs/52453933835) [✓](https://github.com/radumarias/machined/actions/runs/52456744792) |
-| [#6](https://github.com/radumarias/machined/pull/6) | Compare every pull request with the version on main | 1 | medium | low | one person, because it is risky | [✗](https://github.com/radumarias/machined/actions/runs/52460304174) [✓](https://github.com/radumarias/machined/actions/runs/52460423493) [✓](https://github.com/radumarias/machined/actions/runs/52462110363) |
-| [#9](https://github.com/radumarias/machined/pull/9) | No function with more than ten ways through it | 0 | low | high | one person, because it is critical | [✓](https://github.com/radumarias/machined/actions/runs/52463661283) |
-| [#11](https://github.com/radumarias/machined/pull/11) | Follow every rule from the contract to its code and tests, and back | 0 | medium | high | one person, because it changes contracts | [✓](https://github.com/radumarias/machined/actions/runs/52463992279) [✓](https://github.com/radumarias/machined/actions/runs/52467886974) |
-| [#14](https://github.com/radumarias/machined/pull/14) | Write the method down so that any agent can follow it | 0 | medium | medium | one person, because it is risky | [✗](https://github.com/radumarias/machined/actions/runs/52468084428) [✗](https://github.com/radumarias/machined/actions/runs/52471726122) [✗](https://github.com/radumarias/machined/actions/runs/52472109507) [✗](https://github.com/radumarias/machined/actions/runs/52472341402) [✗](https://github.com/radumarias/machined/actions/runs/52475084782) [✓](https://github.com/radumarias/machined/actions/runs/52479449669) |
-| [#15](https://github.com/radumarias/machined/pull/15) | Let a node come back when clients hold every place | 2 | medium | high | one person, because it is risky and critical | [✗](https://github.com/radumarias/machined/actions/runs/52475086178) [✓](https://github.com/radumarias/machined/actions/runs/52479452009) |
-| [#16](https://github.com/radumarias/machined/pull/16) | Switch new behavior on and off while a node runs | 1 | medium | high | one person, because it is risky and critical | [✗](https://github.com/radumarias/machined/actions/runs/52472304694) [✗](https://github.com/radumarias/machined/actions/runs/52474966985) [✗](https://github.com/radumarias/machined/actions/runs/52475167047) [✓](https://github.com/radumarias/machined/actions/runs/52479456221) |
-| [#19](https://github.com/radumarias/machined/pull/19) | Test what got past every tool | 0 | low | low | no person, because both ratings are low | [✗](https://github.com/radumarias/machined/actions/runs/52480794969) [✗](https://github.com/radumarias/machined/actions/runs/52485810024) [✗](https://github.com/radumarias/machined/actions/runs/52486219538) [✓](https://github.com/radumarias/machined/actions/runs/52487950548) |
+| [#1](https://github.com/radumarias/machined/pull/1) | Rewrite the store from its contract | 1 | medium | high | the person (AI), because it changes a test | before CI |
+| [#2](https://github.com/radumarias/machined/pull/2) | Let many threads share one disk sync | 0 | medium | high | the person (AI), because it changes a rule | before CI |
+| [#3](https://github.com/radumarias/machined/pull/3) | Replicate the log between nodes | 1 | high | high | the person (AI), because it changes the simulator | before CI |
+| [#4](https://github.com/radumarias/machined/pull/4) | Run real nodes that talk to each other | 1 | high | high | the person (AI), because it changes the contract | [✗](https://github.com/radumarias/machined/actions/runs/52453933835) [✓](https://github.com/radumarias/machined/actions/runs/52456744792) |
+| [#6](https://github.com/radumarias/machined/pull/6) | Compare every pull request with the version on main | 1 | medium | low | the person (AI), because it is risky | [–](https://github.com/radumarias/machined/actions/runs/52460304174) [✓](https://github.com/radumarias/machined/actions/runs/52460423493) [✓](https://github.com/radumarias/machined/actions/runs/52462110363) |
+| [#9](https://github.com/radumarias/machined/pull/9) | No function with more than ten ways through it | 0 | low | high | the person (AI), because it is critical | [✓](https://github.com/radumarias/machined/actions/runs/52463661283) |
+| [#11](https://github.com/radumarias/machined/pull/11) | Follow every rule from the contract to its code and tests, and back | 0 | medium | high | the person (AI), because it changes contracts | [✓](https://github.com/radumarias/machined/actions/runs/52463992279) [✓](https://github.com/radumarias/machined/actions/runs/52467886974) |
+| [#14](https://github.com/radumarias/machined/pull/14) | Write the method down so that any agent can follow it | 0 (the check for hidden tests was red twice for a page that needs none, its own mistake) | medium | medium | the person (AI), because it is risky | [✗](https://github.com/radumarias/machined/actions/runs/52468084428) [–](https://github.com/radumarias/machined/actions/runs/52471726122) [–](https://github.com/radumarias/machined/actions/runs/52472109507) [✗](https://github.com/radumarias/machined/actions/runs/52472341402) [✗](https://github.com/radumarias/machined/actions/runs/52475084782) [✓](https://github.com/radumarias/machined/actions/runs/52479449669) |
+| [#15](https://github.com/radumarias/machined/pull/15) | Let a node come back when clients hold every place | 2 | medium | high | the person (AI), because it is risky and critical | [✗](https://github.com/radumarias/machined/actions/runs/52472303562) [✗](https://github.com/radumarias/machined/actions/runs/52475086178) [✓](https://github.com/radumarias/machined/actions/runs/52479452009) |
+| [#16](https://github.com/radumarias/machined/pull/16) | Switch new behavior on and off while a node runs | 2 (the hidden tests, then the linter after a merge) | medium | high | the person (AI), because it is risky and critical | [✗](https://github.com/radumarias/machined/actions/runs/52472304694) [–](https://github.com/radumarias/machined/actions/runs/52474966985) [✗](https://github.com/radumarias/machined/actions/runs/52475167047) [✓](https://github.com/radumarias/machined/actions/runs/52479456221) |
+| [#19](https://github.com/radumarias/machined/pull/19) | Test what got past every tool | 0 | low | low | no person, because both ratings are low | [✗](https://github.com/radumarias/machined/actions/runs/52480794969) [–](https://github.com/radumarias/machined/actions/runs/52485810024) [✗](https://github.com/radumarias/machined/actions/runs/52486219538) [✓](https://github.com/radumarias/machined/actions/runs/52487950548) [✗](https://github.com/radumarias/machined/actions/runs/52489407283) [✓](https://github.com/radumarias/machined/actions/runs/52495010191) |
 
-Pull requests 1 to 3 were merged before CI existed. A ✗ is a red run, kept on purpose. Some are red because the review was still missing.
+Pull requests 1 to 3 were merged before CI existed. Each sign is one run, all of them are here. ✓ is green, – was stopped by a newer push, ✗ is red. Many are red only because the review was still missing: a change can't be merged before it.

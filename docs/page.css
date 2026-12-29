@@ -60,8 +60,8 @@ a { color: var(--link); text-underline-offset: .15em; }
 select, button { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--control); border-radius: 6px; }
 select { padding: .2rem .35rem; }
 button { min-height: 2.5rem; padding: .3rem .9rem; cursor: pointer; }
-button:hover:not(:disabled) { background: var(--surface); }
-button:disabled { color: var(--soft); border-color: var(--rule); cursor: default; }
+button:hover:not([aria-disabled=true]) { background: var(--surface); }
+button[aria-disabled=true] { color: var(--soft); border-color: var(--rule); cursor: default; }
 button.plain { min-height: 0; padding: .1rem .3rem; border: 0; color: var(--link); text-decoration: underline; text-underline-offset: .15em; }
 
 h1, h2, h3, h4 { line-height: 1.25; text-wrap: balance; }
@@ -172,7 +172,7 @@ td.num { white-space: nowrap; }
 .player { position: sticky; bottom: 0; background: var(--page); border-top: 1px solid var(--rule); padding: .75rem 0; z-index: 2; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .buttons .main { min-width: 7.5rem; background: var(--ink); color: var(--page); border-color: var(--ink); }
-.buttons .main:hover:not(:disabled) { background: var(--soft); }
+.buttons .main:hover { background: var(--soft); }
 .where { color: var(--soft); font-size: .9375rem; margin-left: .25rem; font-variant-numeric: tabular-nums; }
 .caption { margin: .6rem 0 0; max-width: 46rem; min-height: 4.8em; }
 .caption .bad, li b + .bad { color: var(--bad); }

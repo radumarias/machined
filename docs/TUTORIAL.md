@@ -6,12 +6,11 @@ For people. You need no Rust and no testing knowledge. You need a wish, a few mi
 
 ## 1. Set up, once
 
-1. Copy `AGENTS.md`, `CLAUDE.md`, the `skills` folder with its two links `.claude/skills` and `.agents/skills`, `scripts`, `.github` and an empty `human` folder into your project. *A ready template will follow. For now, try it in this project.*
-2. Open the project in your coding agent. It reads `AGENTS.md` by itself.
+**You can't copy the method into your own project yet.** The checks still know this project. A template for new projects comes later. Until then, try it here: get a copy of this project and open it in your coding agent. The agent reads `AGENTS.md` by itself.
 
 | Tool | State |
 |---|---|
-| Agents that work in a clone of this repo and follow `AGENTS.md` | Used to build most of this project |
+| Agents that work in a copy of this project and follow `AGENTS.md` | Used for the changes from [#15](https://github.com/radumarias/machined/pull/15) on. Everything before that is how the method came to be |
 | Claude Code on the command line | It should find `CLAUDE.md` and the skills by itself. Not tried yet |
 | A coordinator in the desktop app that starts other sessions | **Not tested yet.** The text to paste is [below](#text-for-a-coordinator) |
 | Codex and others that read `AGENTS.md` | **Not tested yet** |
@@ -26,7 +25,7 @@ Write it, or just say it. A few sentences are enough:
 
 Don't say how to build it. You don't need the right words.
 
-> *An example, from this project:* "New behavior should be something I can switch on for one node while it runs. I look at how it does, and I can switch it off again without restarting anything. Everything new starts switched off. When I switch something off, it has to be off right
+> *An example from this project, shortened. An AI wrote it in the person's place:* "New behavior should be something I can switch on for one node while it runs. I look at how it does, and I can switch it off again without restarting anything. Everything new starts switched off. When I switch something off, it has to be off right
 > away. And I want to see what is on."
 
 An empty form is in the repo under **Issues, New issue, A change**. You only have to fill in the first field.
@@ -47,7 +46,7 @@ From [the change that added flags](../human/changes/0007-flags.md). An AI played
 >
 > **The person:** No. When something goes wrong, the first question is what changed.
 >
-> **What came of it:** a new rule, F8. The node writes a line each time somebody switches a flag.
+> **What came of it:** a new rule, F8. The node writes a line each time a flag really changes.
 
 No test can find that kind of mistake, because the code would have done exactly what the contract said.
 
@@ -65,8 +64,7 @@ By talking it sounds like this. *This one is made up:*
 
 ## 4. Let it run
 
-You can leave now. Another agent writes hidden tests from your examples. The coding agent writes its tests, then the code, and tries until every check is green. A third agent reviews it and rates the risk. If that is low, it is merged and you find the
-result with its pull request.
+You can leave now. Another agent writes hidden tests from your examples. The coding agent writes its tests, then the code, and tries until every automatic check passes. A third agent reviews it and rates the risk. If the risk is low, the change goes in by itself, and you find a short report on GitHub, called a pull request.
 
 ## 5. When it asks you
 
@@ -87,8 +85,8 @@ A good question from an agent needs no code to understand. If it does, say "expl
 
 * **It's not what you meant.** Say so. That is a change of the contract, with a new version, and not a bug.
 * **It's a bug.** Say what you did, what you expected and what happened. The agent first writes a test that fails.
-* **It's out already.** Switch its flag off, then look for the cause. [How that looks](RELEASE.md).
-* **An agent wants to change a test to get green.** That is what the rules are there for. Ask what the rule says, and who is wrong: the test or the code.
+* **It's out already.** Every new behavior has an on/off switch, called a flag. Switch it off, then look for the cause. [How that looks](RELEASE.md).
+* **An agent wants to change a test so that it passes.** That is what the rules are there for. Ask what the rule says, and who is wrong: the test or the code.
 
 ## Text for a coordinator
 

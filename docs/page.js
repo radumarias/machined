@@ -217,7 +217,7 @@ function planted() {
   const reader = caught.get('blind review');
   if (reader !== undefined) {
     const found = D.findings.filter(f => f.found_by.split(',')[0] === 'review').map(f => f.id);
-    const missed = D.findings.filter(f => f.missed_by.includes('review')).map(f => f.id);
+    const missed = D.findings.filter(f => f.missed_by.some(m => m.split(',')[0] === 'review')).map(f => f.id);
     $('blind').append(`The agent that only read the changes caught ${reader} of ${real.length} and gave ${plural(alarms.get('blind review'), 'false alarm')}, in ${duration(D.planted.clean['blind review'].seconds)}. `
       + 'This says less than it seems. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In the real work, a review was the first to find ',
       ...joined(found.map(findingLink)), ', and missed ', ...joined(missed.map(findingLink)), '.');
@@ -229,7 +229,6 @@ function planted() {
 
 // ---------------------------------------------------------------- pull requests and CI
 
-const runs = new Map(D.ci.map(r => [r.id, r]));
 function outcome(r) {
   if (r.result === 'success') return ['✓', 'green', 'good'];
   const failed = r.jobs.filter(j => j.result === 'failure').map(j => j.name);
@@ -245,14 +244,14 @@ function looked(p) {
   if (!p.path) return 'Not reviewed yet';
   const why = p.because ? `, because ${p.because}` : '';
   if (p.path !== 'one person') return `${upper(p.path)}${why}`;
-  return p.state === 'merged' ? `The reviewing agent, then the AI that played the person${why}` : `The reviewing agent. It also needs the person${why}`;
+  return p.state === 'merged' ? `The reviewing agent, then the person, played by an AI${why}` : `The reviewing agent. It also needs the person${why}`;
 }
 
 function pulls() {
   $('pull-table').append(table(['Pull request', 'What', 'State', { name: 'Failed attempts', num: true }, 'Risk', 'Criticality', 'Who looked', 'CI runs'],
     D.pull_requests.map(p => {
-      const known = Array.isArray(p.ci) ? p.ci.map(id => runs.get(id)).filter(Boolean) : [];
-      const ci = known.length ? h('ul', { class: 'runs' }, known.map(r => h('li', {}, runLink(r)))) : typeof p.ci === 'string' ? upper(p.ci) : 'None linked in the data yet';
+      const known = p.branch ? D.ci.filter(r => r.branch === p.branch) : [];
+      const ci = known.length ? h('ul', { class: 'runs' }, known.map(r => h('li', {}, runLink(r)))) : p.branch ? 'None recorded yet' : 'Before CI, run by hand';
       return [pull(p.n), p.title, p.state, count(p.failed), p.risk ?? 'not rated yet', p.criticality ?? 'not rated yet', looked(p), ci];
     }), 'pulls'));
   $('run-table').append(table(['Time (UTC)', 'Branch', 'Result', 'Checks'],
@@ -296,13 +295,12 @@ const DIAGRAMS = {
   method: {
     nodes: {
       brief: ['person', 'Person', 'writes a short brief'],
-      propose: ['other', 'Proposing agent', 'writes the contract'],
+      propose: ['coder', 'Coding agent', 'proposes the contract'],
       clash: ['other', 'Checking agent', 'looks for clashes'],
       accept: ['person', 'Person', 'corrects and accepts'],
       code: ['coder', 'Coding agent', 'tests first, then code'],
       hidden: ['other', 'Testing agent', 'writes hidden tests'],
       checks: ['auto', 'Automatic', 'all checks run'],
-      attack: ['other', 'Attacking agent', 'tries to break it'],
       review: ['other', 'Reviewing agent', 'reads and rates it'],
       look: ['person', 'Person', 'looks and decides'],
       merge: ['auto', 'Automatic gate', 'opens for the merge'],
@@ -316,13 +314,12 @@ const DIAGRAMS = {
       accept --> hidden
       code --> checks
       hidden --> checks
-      checks -->|green| attack
-      attack --> review
+      checks -->|green| review
       review -->|low| merge
       review -->|risky| look
       look --> merge
       checks -.->|red| code
-      attack -.->|broken| code`,
+      review -.->|a bug| code`,
     wide: n => `flowchart LR
       subgraph before["Before any code"]
         direction TB
@@ -333,12 +330,10 @@ const DIAGRAMS = {
       end
       subgraph build["Code and checks"]
         direction TB
-        ${[n.code, n.hidden, n.checks, n.attack].join('\n        ')}
+        ${[n.code, n.hidden, n.checks].join('\n        ')}
         code --> checks
         hidden --> checks
-        checks -->|green| attack
         checks -.->|red| code
-        attack -.->|broken| code
       end
       subgraph after["Before the merge"]
         direction TB
@@ -351,14 +346,13 @@ const DIAGRAMS = {
       build --> after`,
     steps: [
       { at: 'brief', text: 'A person writes a short brief: what is wanted, and a few examples. A few sentences are enough.' },
-      { at: 'propose', via: ['brief>propose'], text: 'An agent turns the brief into a full contract, with rules, limits and what happens when things fail. It also lists everything that it had to guess.' },
+      { at: 'propose', via: ['brief>propose'], text: 'The agent that will write the code turns the brief into a full contract, with rules, limits and what happens when things fail. It also lists everything that it had to guess.' },
       { at: 'clash', via: ['propose>clash'], text: 'Another agent compares the proposal with the earlier rules, the earlier decisions and the code. It reports what contradicts what, and it decides nothing.' },
       { at: 'accept', via: ['clash>accept'], text: 'The person reads the guesses and the clashes, corrects the contract and accepts it. The person needs to read no code for this, and nobody writes code before this yes.' },
       { at: 'hidden', via: ['accept>hidden', 'before>build'], text: "An agent in a session of its own turns the examples into tests. The coding agent is told not to open them. It only learns which rules failed." },
       { at: 'code', via: ['accept>code', 'before>build'], text: 'The coding agent reads the brief and the contract. It writes its own tests first and then the code. New behavior normally gets a flag, a switch that is off at the start.' },
       { at: 'checks', via: ['code>checks', 'hidden>checks'], text: 'The checks run: a limit on complexity, the visible and the hidden tests, simulated crashes, and a comparison with the version before. If one is red, the change goes back to the coding agent. After three failed attempts a person has to look.' },
-      { at: 'attack', via: ['checks>attack'], text: 'An attacking agent tries to break the code. Each break stays in the project as a test, and the change goes back to the coding agent.' },
-      { at: 'review', via: ['attack>review', 'build>after'], text: "An agent that didn't write the code reads it. It rates how likely a mistake is and how bad a mistake would be." },
+      { at: 'review', via: ['checks>review', 'build>after'], text: "An agent that didn't write the code reads it. A bug goes back to the coding agent. It also rates how likely a mistake is and how bad a mistake would be." },
       { at: 'look', via: ['review>look'], text: 'If the change is risky or critical, a person looks at it. The same is true for a changed rule and a weaker test. If both ratings are low, this step is skipped.' },
       { at: 'merge', via: ['look>merge'], text: 'A gate stays red until the right people have looked. Then the change is merged with its flag off. Switching it on is a step of its own.' },
     ],
@@ -532,8 +526,8 @@ class Player {
   go(i) {
     this.i = Math.min(Math.max(i, 0), this.def.steps.length - 1);
     const s = this.def.steps[this.i];
-    this.back.disabled = this.i === 0;
-    this.next.disabled = this.i === this.def.steps.length - 1;
+    this.back.setAttribute('aria-disabled', this.i === 0);
+    this.next.setAttribute('aria-disabled', this.i === this.def.steps.length - 1);
     this.where.textContent = `Step ${this.i + 1} of ${this.def.steps.length}`;
     this.caption.replaceChildren(...this.mark(s).map(t => h('strong', { class: t.startsWith('Red') ? 'bad' : 'good' }, t)), s.text);
     this.items.forEach((li, n) => { if (n === this.i) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
@@ -645,3 +639,4 @@ planted();
 pulls();
 costs();
 diagrams();
+document.documentElement.dataset.ready = 'yes';

@@ -57,11 +57,13 @@
   </ol>
 </nav>
 <noscript><p class="notice">This page needs JavaScript for the timeline, the tables and the diagrams. The same facts are in <a href="https://github.com/radumarias/machined/blob/main/TIMELINE.md">TIMELINE.md</a> and <a href="https://github.com/radumarias/machined/blob/main/docs/RESULTS.md">RESULTS.md</a>.</p></noscript>
+<p class="notice" id="not-running" hidden>The timeline, the tables and the diagrams are missing, because the script of this page didn't run. Browsers refuse it when the page is opened as a file from the disk. Run <code>scripts/bundle-page.py</code> and open <code>.work/page.html</code>, or read <a href="https://github.com/radumarias/machined/blob/main/TIMELINE.md">TIMELINE.md</a>.</p>
+<script>addEventListener('load', () => { if (!document.documentElement.dataset.ready) document.getElementById('not-running').hidden = false; });</script>
 
 <section id="method" aria-labelledby="h-method">
   <h2 id="h-method">The method, from the brief to the merge</h2>
   <p>The center of the method is the <em>contract</em>. It is a page in plain words that says what a part takes in, what it gives back and what must never happen. Every rule in it has a number, and code and tests name the rule they belong to.</p>
-  <p>The project didn't start with the whole path. It grew step by step, as the timeline shows. The change called flags, in the last phase, is the first one that began with a brief.</p>
+  <p>The project didn't start with the whole path. It grew step by step, as the timeline shows. The change called flags, in phase 14, is the first one that began with a brief. An attacking agent isn't a part of every change. It went over the whole program once, in phase 6.</p>
   <figure class="diagram" data-diagram="method" aria-label="The method, step by step"></figure>
 </section>
 

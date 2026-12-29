@@ -7,7 +7,7 @@
 | 1. Contracts | Rules with IDs and versions, readable without Rust, the promise of the hidden tests | Built |
 | 2. Tests first | Unit, integration and end-to-end tests with real processes, properties, fuzzing, comparison with a reference, simulated crashes and networks, thread interleavings, Miri, a TLA+ model | Built. The model's largest run didn't finish, and of three Kani proofs one went through |
 | 3. The rewrite | Agents write the store, group commit, replication and the nodes from the contracts | Built, [#1](https://github.com/radumarias/machined/pull/1) to [#4](https://github.com/radumarias/machined/pull/4) |
-| 4. The attack | An agent that didn't write the code tries to break it | Built, it broke four rules |
+| 4. The attack | An agent that didn't write the code tries to break it | Built. It found four ways to break three rules |
 | 5. Checks for every pull request | CI, comparison with `main` in answers, files and cost, a limit on complexity, links from rules to code and tests, a gate for reviews | Built |
 | 6. The method in writing | [AGENTS.md](AGENTS.md), five skills, [the tutorial](docs/TUTORIAL.md) | Built. Not tested yet with Codex or with a coordinator in the desktop app |
 | 7. Releases | Flags, and [a simulated release that goes wrong](docs/RELEASE.md) | Built. Next: make the first flag's behavior the only one and clean up, [#18](https://github.com/radumarias/machined/issues/18) |

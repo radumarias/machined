@@ -5,7 +5,8 @@
     scripts/timeline.py ci          asks GitHub for the times of all runs, into timeline/ci.json
 
 The data: timeline/data.json (phases, findings, pull requests, agents), timeline/ci.json, timeline/attempts/,
-experiments/results.json with experiments/bugs/key.json. No number is written by hand anywhere else.
+experiments/results.json with experiments/bugs/key.json, timeline/release.json and timeline/format.json. The tables come from these alone. Sentences
+are written by hand, so a reviewer has to read them, here, in docs/index.html, docs/page.js and docs/RELEASE.md.
 """
 import json, subprocess, sys
 from collections import Counter
@@ -17,6 +18,7 @@ REPO = "https://github.com/radumarias/machined"
 load = lambda p: json.loads((ROOT / p).read_text())
 PRICE_PER_MINUTE = 0.006  # dollars, GitHub's list price for a standard Linux machine, for each started minute of a job
 WHO = {"person": "🟧 person", "agent": "🟦 coding agent", "other": "🟪 independent agent"}
+SIGN = {"success": "✓", "cancelled": "–"}
 KIND = {"code": "the code", "test": "a test", "harness": "a test tool", "contract": "the contract", "check": "a check", "tooling": "a tool"}
 
 
@@ -55,10 +57,12 @@ def timeline(d, runs):
     fs = {f["id"]: f for f in d["findings"]}
     out = ["# Timeline", "", "Made by `scripts/timeline.py write` from the recorded data. Times are UTC on December 29, 2026.", "",
            "How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. "
-           "**The person is played by an AI in this sample.** Nothing here was planted. The planted bugs are in [the results](docs/RESULTS.md).", "",
+           f"**The person is played by an AI in this sample.** None of the {len(fs)} findings was planted. Bugs that were planted or staged are named so in phases 9 and 16, and their results are [on a page of their own](docs/RESULTS.md).", "",
            "| | Phase | Who does it | Caught | The person |", "|---:|---|---|---:|---|"]
     for p in d["phases"]:
         out.append(f"| {p['at']} | [{p['title']}](#phase-{p['id']}) | {WHO[p['who']]} | {len(p['findings']) or ''} | {'yes' if p['person'] else ''} |")
+    known = {i for p in d["phases"] for i in p["findings"]}
+    assert known == set(fs), f"findings in no phase, or phases with unknown findings: {known ^ set(fs)}"
     code = [f for f in d["findings"] if f["mistake_in"] == "code"]
     out += ["", f"**{len(d['findings'])} real findings:** " + ", ".join(f"{n} in {KIND[k]}" for k, n in Counter(f["mistake_in"] for f in d["findings"]).most_common()) + ".",
             "", f"Of the {len(code)} bugs in the code, who found them first: " + ", ".join(f"{k} {n}" for k, n in Counter(f["found_by"].split(",")[0] for f in code).most_common()) + "."]
@@ -72,12 +76,14 @@ def timeline(d, runs):
                 out += [f"**{label}:** {p[key]}", ""]
         out.pop()
     out += ["", "## The pull requests", "", "| | What | Failed attempts | Risk | Criticality | Who looked | CI |", "|---|---|---:|---|---|---|---|"]
-    by_id = {r["id"]: r for r in runs}
     for p in d["pull_requests"]:
-        shown = [f"[{'✓' if by_id[c]['result'] == 'success' else '✗'}]({REPO}/actions/runs/{c})" for c in p["ci"] if c in by_id]
-        ci_cell = " ".join(shown) or ("none yet" if p["n"] <= 3 else "")
-        out.append(f"| {link(p['n'])} | {p['title']} | {p['failed']} | {p['risk'] or ''} | {p['criticality'] or ''} | {p['path'] or 'not yet'}{', because ' + p['because'] if p['because'] else ''} | {ci_cell} |")
-    out += ["", "Pull requests 1 to 3 were merged before CI existed. A ✗ is a red run, kept on purpose. Some are red because the review was still missing.", ""]
+        its = [r for r in runs if p["branch"] and r["branch"] == p["branch"]]
+        assert its or p["n"] <= 3 or p["state"] == "open", f"no CI run recorded for #{p['n']}"
+        ci_cell = " ".join(f"[{SIGN.get(r['result'], '✗')}]({REPO}/actions/runs/{r['id']})" for r in its) or ("before CI" if p["n"] <= 3 else "")
+        who = {"one person": "the person (AI)", "no person": "no person"}.get(p["path"], "not yet")
+        note = f" ({p['failed_note']})" if p.get("failed_note") else ""
+        out.append(f"| {link(p['n'])} | {p['title']} | {p['failed']}{note} | {p['risk'] or ''} | {p['criticality'] or ''} | {who}{', because ' + p['because'] if p['because'] else ''} | {ci_cell} |")
+    out += ["", "Pull requests 1 to 3 were merged before CI existed. Each sign is one run, all of them are here. ✓ is green, – was stopped by a newer push, ✗ is red. Many are red only because the review was still missing: a change can't be merged before it.", ""]
     return "\n".join(out)
 
 
@@ -85,6 +91,11 @@ def results(d, runs, planted, key):
     real = [k for k in key if not k["harmless"]]
     harmless = [k for k in key if k["harmless"]]
     names = list(planted["clean"])
+    missing = [f"{k['id']}/{t}" for k in key for t in names if t not in planted[k["id"]]]
+    assert not missing, f"no result for {missing}"
+    by = lambda who, fields: [f["id"] for f in d["findings"] if any(x.split(",")[0] == who for x in fields(f))]
+    first, missed = by("review", lambda f: [f["found_by"]]), by("review", lambda f: f["missed_by"])
+    enumerate_ = lambda ids: ", ".join(ids[:-1]) + " and " + ids[-1]
     caught = {t: [k["id"] for k in real if planted[k["id"]].get(t, {}).get("caught")] for t in names}
     alarms = {t: [k["id"] for k in harmless if planted[k["id"]].get(t, {}).get("caught")] for t in names}
     tests = [t for t in names if t not in ("blind review", "hidden tests", "attack tests")]
@@ -100,9 +111,10 @@ def results(d, runs, planted, key):
     by_tools = {b for t in names if t != "blind review" for b in caught[t]}
     out += ["", f"**All tools together: {len(by_tools)} of {len(real)}.** No tool alone found more than {max(len(caught[t]) for t in names if t != 'blind review')}. What got past all of them: "
             + "; ".join(f"{k['id']} ({k['what'].rstrip('.')})" for k in real if k["id"] not in by_tools) + ".", "",
-            "**The blind review found all of them, and cleared the four harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, "
-            "and it is the same kind of AI that planted them. In real work, reviews found F5, F8, F12, F16, F18, F21, F22, F26, F27, F28 and F30, and missed F7, F9, F11, F13, F17 and F31.", "",
+            f"**The blind review found {len(caught['blind review'])} of {len(real)}, and cleared the harmless ones, in {planted['clean']['blind review']['seconds']:.0f} seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, "
+            f"and it is the same kind of AI that planted them. In real work, reviews were the first to find {enumerate_(first)}, and missed {enumerate_(missed)}.", "",
             "**Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.", "",
+            "**Kani** proves a small function for every input up to a size. Of its three proofs one went through, and only that one is in the table. One ran out of memory, and one gave no answer in 250 seconds.", "",
             "### Each bug", "", "| | Rule | What was wrong | How hard to see, says the planter | Caught by |", "|---|---|---|---|---|"]
     for k in key:
         who = [t for t in names if planted[k["id"]].get(t, {}).get("caught")]
@@ -121,7 +133,7 @@ def results(d, runs, planted, key):
             d["note"], "", "| Role | What | Tokens | Time |", "|---|---|---:|---:|"]
     out += [f"| {a['role']} | {a['what']} | {a['total_tokens']:,} | {a['seconds'] / 60:.1f} min |" for a in d["agent_runs"]]
     out += [f"| **all** | | **{sum(a['total_tokens'] for a in d['agent_runs']):,}** | |", "",
-            "About 125,000 tokens of each run are the tool's own instructions: an agent that only answered \"ok\" was counted with 130,226. The agent that led the project isn't in this table.", ""]
+            "A large part of each run is the same every time: the instructions of the tool that runs the agents. The agent that led the project isn't in this table.", ""]
     return "\n".join(out)
 
 
@@ -134,7 +146,7 @@ def release(r, form):
     """What the page shows about the simulated release."""
     good, bad, none = r["good"], r["bad"], r["no_flag"]
     five = lambda v, k: span([x[k] for x in v["five_runs"]])
-    behind = max(b for t, *nodes in bad["behind"] for b in nodes if b)
+    whole = lambda v, k, unit: "{:,} to {:,} {}".format(min(x[k] for x in v["five_runs"]), max(x[k] for x in v["five_runs"]), unit)
     return dict(
         flag="new-send",
         note="Three real nodes and four clients that write all the time, on one machine. The bug is staged: with the flag on, the leader forgets a node that restarts. "
@@ -142,12 +154,11 @@ def release(r, form):
         steps=dict(health=f"One node restarted, as in any week, and stood still. The check saw it after {five(bad, 'restart_to_seen_s')}", off=f"All nodes were well again after {five(bad, 'seen_to_well_s')}"),
         numbers=[["With the flag: from the restart to the bad health check", five(bad, "restart_to_seen_s")],
                  ["With the flag: from there until all nodes are well", five(bad, "seen_to_well_s")],
-                 ["With the flag: slowest write", f"{bad['slowest_write_ms']} ms"],
-                 ["With the flag: how far the one node fell behind", f"{behind:,} writes"],
+                 ["With the flag: slowest write", whole(bad, "slowest_write_ms", "ms")],
+                 ["With the flag: how far the one node fell behind", whole(bad, "writes_behind", "writes")],
                  ["Without a flag: from the bad health check until all are well, with the old program at hand", five(none, "seen_to_well_s")],
-                 ["Without a flag: slowest write", f"{none['slowest_write_ms']} ms"],
-                 ["Without a flag: building the old program first, if nobody kept it", f"{r['build_seconds']} s more"],
-                 ["A new form on the disk in one step: stores the old program can't open", f"{form['at_once']['lives'] if not form['at_once']['back'] else 0:,} of {form['at_once']['lives']:,}"],
+                 ["Without a flag: slowest write", whole(none, "slowest_write_ms", "ms")],
+                 ["A new form on the disk in one step: stores the old program can't open", f"{form['at_once']['failed_lives']:,} of {form['at_once']['lives']:,}"],
                  ["The same in two releases, first reading it, then writing it", f"{form['write_second']['failed_lives']} of {form['write_second']['lives']:,}"]])
 
 
@@ -160,8 +171,12 @@ def main():
     everything = dict(d, ci=runs, planted=planted, key=key, release=release(load("timeline/release.json"), load("timeline/format.json")), price_per_minute=PRICE_PER_MINUTE)
     page = (ROOT / "docs/RELEASE.md").read_text()
     start, end = "<!-- release:start -->\n", "<!-- release:end -->"
-    rows = "".join(f"| {a} | {b} |\n" for a, b in everything["release"]["numbers"][:7])
-    files["docs/RELEASE.md"] = page.split(start)[0] + start + "\n| What | Measured |\n|---|---:|\n" + rows + "\n" + end + page.split(end)[1]
+    rows = "".join(f"| {a} | {b} |\n" for a, b in everything["release"]["numbers"][:6])
+    page = page.split(start)[0] + start + "\n| What | Measured |\n|---|---:|\n" + rows + "\n" + end + page.split(end)[1]
+    start, end = "<!-- format:start -->\n", "<!-- format:end -->"
+    says = lambda works, v: "yes" if works else f"**no, in {v['failed_lives']:,} of {v['lives']:,} simulated lives**"
+    rows = "".join(f"| {v['what'][0].upper() + v['what'][1:]} | {says(v['forward'], v)} | {says(v['back'], v)} |\n" for v in load("timeline/format.json").values())
+    files["docs/RELEASE.md"] = page.split(start)[0] + start + "\n| Release | Can the new program open old stores? | Can the old program open new stores? |\n|---|---|---|\n" + rows + "\n" + end + page.split(end)[1]
     files["docs/data.js"] = "// Made by scripts/timeline.py write.\nwindow.MACHINED = " + json.dumps(everything, ensure_ascii=False, separators=(",", ":")) + ";\n"
     old = []
     for name, text in files.items():

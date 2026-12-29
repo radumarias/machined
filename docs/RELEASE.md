@@ -1,6 +1,6 @@
 # Releases that are easy to undo
 
-New behavior ships switched off, behind a flag. Switching it on is a step of its own, one node at a time. Switching it off needs no new program and no restart.
+New behavior ships switched off, behind a flag, which is an on/off switch in the running program. Switching it on is a step of its own, one node at a time. Switching it off needs no new program and no restart.
 
 ```mermaid
 flowchart TB
@@ -32,19 +32,18 @@ Each case ran five times. The numbers are the lowest and the highest.
 
 | What | Measured |
 |---|---:|
-| With the flag: from the restart to the bad health check | 1.07 to 1.21 s |
-| With the flag: from there until all nodes are well | 0.09 to 0.11 s |
-| With the flag: slowest write | 23 ms |
-| With the flag: how far the one node fell behind | 1,537 writes |
-| Without a flag: from the bad health check until all are well, with the old program at hand | 0.41 to 0.71 s |
-| Without a flag: slowest write | 275 ms |
-| Without a flag: building the old program first, if nobody kept it | 3.6 s more |
+| With the flag: from the restart to the bad health check | 1.07 to 1.09 s |
+| With the flag: from there until all nodes are well | 0.09 to 0.19 s |
+| With the flag: slowest write | 22 to 23 ms |
+| With the flag: how far the one node fell behind | 3,247 to 3,347 writes |
+| Without a flag: from the bad health check until all are well, with the old program at hand | 0.40 to 0.60 s |
+| Without a flag: slowest write | 216 to 277 ms |
 
 <!-- release:end -->
 
 What the numbers say, and what they don't:
 
-* **With the flag** only one node had trouble, no node had to restart to undo it, and nobody waited for a write.
+* **With the flag** only one node had trouble, no node had to restart to undo it, and no write took longer than usual.
 * **Without it** the old program had to go back to every node, one after the other. Each restart costs a new leader or a node that has to catch up, and some writes waited for that.
 * On one machine with the old program ready both are fast. In real life the difference is what comes on top without a flag: finding the last good version, building it, and rolling it out to machines far away.
 * The health check only sees what it looks for. If a bug gives wrong answers at full speed, this check says that all is well.
@@ -55,10 +54,14 @@ A flag switches behavior. It doesn't change files that were already written. If 
 
 [This was tried](../experiments/release/format.sh), also staged, with the check that compares every pull request with `main`:
 
+<!-- format:start -->
+
 | Release | Can the new program open old stores? | Can the old program open new stores? |
 |---|---|---|
-| Reads and writes the new form at once | yes | **no, in 20,000 of 20,000 simulated lives** |
-| First release: only reads the new form | yes | yes |
-| Second release, after the first runs everywhere: writes it | yes | yes, because the old one is now the first release |
+| One release that reads and writes the new form | yes | **no, in 20,000 of 20,000 simulated lives** |
+| First release: it only reads the new form | yes | yes |
+| Second release: it writes the new form too | yes | yes |
+
+<!-- format:end -->
 
 So a new form takes two releases. CI is red for anything that tries it in one.

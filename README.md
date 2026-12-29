@@ -4,6 +4,8 @@
 
 **New here? Start with [the tutorial](docs/TUTORIAL.md).** It needs no knowledge of Rust or of this project.
 
+*An agent is an AI that works on its own, step by step. A contract is a page in plain words that says what a program must do. A repo is the folder with all of the project and its history.*
+
 AI agents write code faster than people can review it, and they write the tests too. When the same model writes both, both can share the same mistake: the tests pass and the code is wrong. This project shows a way
 out, on something real enough to break: a key-value store that has to survive crashes and copy its data to other machines.
 
@@ -46,8 +48,8 @@ flowchart TB
 1. **Contract.** A person says in a few sentences what they want. An agent turns that into rules with examples, and lists every guess it made. [The contracts](human/contracts/CONTRACTS.md) can be read without knowing Rust.
 2. **Clash check.** Another agent compares the proposal with every rule and decision so far, before any code exists. The person decides each clash.
 3. **Hidden tests.** Another agent turns the acceptance criteria into tests that the coding agent never sees.
-4. **Tests first.** Unit, integration and end-to-end tests with real processes, then property tests and fuzzing for the inputs nobody thought of.
-5. **Heavier tools where there is state or a network.** Simulated crashes and lost messages, a TLA+ model, every thread interleaving, Miri and Kani.
+4. **Tests first.** Unit, integration and end-to-end tests with real processes, then thousands of random inputs that nobody thought of (property tests and fuzzing).
+5. **Heavier tools where there is state or a network.** Simulated crashes and lost messages, a model of the protocol in TLA+, and tools that try every order in which parallel steps can happen (loom) or look for forbidden memory access (Miri).
 6. **Two comparisons.** *With a reference:* a slow and simple store that is easy to believe gets the same input, and both must agree. That finds a wrong rewrite. *With the version on `main`:* every pull request must give the same answers, read the other's files and cost
    no more. That finds what a change broke by accident.
 7. **Links.** Each rule has a number and a version, and code and tests name the one they follow. [CI finds rules without a test and code behind an old version](docs/RULES.md).
@@ -65,13 +67,15 @@ flowchart TB
 | [Results](docs/RESULTS.md) | Planted bugs against every technique, mutation testing, what it costs |
 | [Tutorial](docs/TUTORIAL.md) | How to use the method, step by step, for people |
 | [AGENTS.md](AGENTS.md) and [skills](skills) | The same for coding agents |
-| [Interactive page](docs/index.html) | The story with moving diagrams. GitHub shows only its source; open the file in a browser |
+| [Interactive page](docs/index.html) | The story with moving diagrams. GitHub shows only its source: run `scripts/bundle-page.py` and open `.work/page.html` |
 | [Contracts](human/contracts/CONTRACTS.md), [rules](docs/RULES.md), [decisions](human/decisions) | What the program promises, and why |
 | [How the pieces fit together](docs/ARCHITECTURE.md) | The store, its nodes and its files |
 | [Releases](docs/RELEASE.md) | A release that goes wrong, and what a flag can't undo |
 | [Plan](PLAN.md) | What is built, what isn't |
 
 ## Try it
+
+You need Rust, and for the checks also Python with `pip install lizard==1.26.2`.
 
     cargo run -p minikv -- mydir put milk 2
     scripts/check.sh quick

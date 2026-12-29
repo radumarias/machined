@@ -566,9 +566,9 @@
    "criticality": "high",
    "path": "one person",
    "because": "it changes a test",
-   "ci": "before CI, run by hand",
    "state": "merged",
-   "issue": null
+   "issue": null,
+   "branch": null
   },
   {
    "n": 2,
@@ -579,9 +579,9 @@
    "criticality": "high",
    "path": "one person",
    "because": "it changes a rule",
-   "ci": "before CI, run by hand",
    "state": "merged",
-   "issue": null
+   "issue": null,
+   "branch": null
   },
   {
    "n": 3,
@@ -592,9 +592,9 @@
    "criticality": "high",
    "path": "one person",
    "because": "it changes the simulator",
-   "ci": "before CI, run by hand",
    "state": "merged",
-   "issue": null
+   "issue": null,
+   "branch": null
   },
   {
    "n": 4,
@@ -605,12 +605,9 @@
    "criticality": "high",
    "path": "one person",
    "because": "it changes the contract",
-   "ci": [
-    52453933835,
-    52456744792
-   ],
    "state": "merged",
-   "issue": null
+   "issue": null,
+   "branch": "add-node"
   },
   {
    "n": 6,
@@ -622,12 +619,8 @@
    "criticality": "low",
    "path": "one person",
    "because": "it is risky",
-   "ci": [
-    52460304174,
-    52460423493,
-    52462110363
-   ],
-   "state": "merged"
+   "state": "merged",
+   "branch": "compare-with-main"
   },
   {
    "n": 9,
@@ -639,10 +632,8 @@
    "criticality": "high",
    "path": "one person",
    "because": "it is critical",
-   "ci": [
-    52463661283
-   ],
-   "state": "merged"
+   "state": "merged",
+   "branch": "complexity"
   },
   {
    "n": 11,
@@ -654,11 +645,8 @@
    "criticality": "high",
    "path": "one person",
    "because": "it changes contracts",
-   "ci": [
-    52463992279,
-    52467886974
-   ],
-   "state": "merged"
+   "state": "merged",
+   "branch": "contracts"
   },
   {
    "n": 14,
@@ -670,15 +658,9 @@
    "criticality": "medium",
    "path": "one person",
    "because": "it is risky",
-   "ci": [
-    52468084428,
-    52471726122,
-    52472109507,
-    52472341402,
-    52475084782,
-    52479449669
-   ],
-   "state": "merged"
+   "state": "merged",
+   "branch": "method",
+   "failed_note": "the check for hidden tests was red twice for a page that needs none, its own mistake"
   },
   {
    "n": 15,
@@ -690,29 +672,22 @@
    "criticality": "high",
    "path": "one person",
    "because": "it is risky and critical",
-   "ci": [
-    52475086178,
-    52479452009
-   ],
-   "state": "merged"
+   "state": "merged",
+   "branch": "room-for-nodes"
   },
   {
    "n": 16,
    "issue": 7,
    "title": "Switch new behavior on and off while a node runs",
    "part": "flags",
-   "failed": 1,
+   "failed": 2,
    "risk": "medium",
    "criticality": "high",
    "path": "one person",
    "because": "it is risky and critical",
-   "ci": [
-    52472304694,
-    52474966985,
-    52475167047,
-    52479456221
-   ],
-   "state": "merged"
+   "state": "merged",
+   "branch": "flags",
+   "failed_note": "the hidden tests, then the linter after a merge"
   },
   {
    "n": 19,
@@ -724,14 +699,8 @@
    "criticality": "low",
    "path": "no person",
    "because": "both ratings are low",
-   "ci": [
-    52480794969,
-    52485810024,
-    52486219538,
-    52487950548,
-    52495010191
-   ],
-   "state": "merged"
+   "state": "merged",
+   "branch": "test-the-gaps"
   }
  ],
  "agent_runs": [
@@ -1163,7 +1132,7 @@
     "F21",
     "F26"
    ],
-   "better": "Eight skill texts changed after their first use.",
+   "better": "Two of the five skills changed after their first use.",
    "missed": "The gate could be passed in ten ways at first.",
    "person": "One decision: a yes to a contract covers the contract, not the code."
   },
@@ -1180,9 +1149,9 @@
     "F27",
     "F28"
    ],
-   "better": "Eight clashes and two wrong guesses gone before anybody wrote code.",
+   "better": "Six clashes and two wrong guesses corrected before anybody wrote code. Two more clashes were accepted as they are.",
    "missed": "",
-   "person": "A brief of six sentences, two corrections, eight small decisions and a yes."
+   "person": "A brief of nine sentences with its example, two corrections, eight small decisions and a yes."
   },
   {
    "id": 15,

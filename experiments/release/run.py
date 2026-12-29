@@ -41,9 +41,8 @@ def build(name, bug=False, always=False):
         raft = copy / "crates/minikv/src/raft.rs"
         assert "new_only: false" in raft.read_text()
         raft.write_text(raft.read_text().replace("new_only: false", "new_only: true"))
-    start = time.time()
     subprocess.run(["cargo", "build", "-q", "--release", "-p", "minikv"], cwd=copy, check=True, env=dict(os.environ, CARGO_TARGET_DIR=str(WORK / "target" / name)))
-    return WORK / "target" / name / "release/minikv", round(time.time() - start, 1)
+    return WORK / "target" / name / "release/minikv"
 
 
 class Cluster:
@@ -225,15 +224,17 @@ def without_flag(bad, good):
 
 
 def main():
-    good, seconds = build("good")
-    bad, _ = build("bad", bug=True)
-    always, _ = build("always", bug=True, always=True)
+    good = build("good")
+    bad = build("bad", bug=True)
+    always = build("always", bug=True, always=True)
     out = dict(staged=True, nodes=3, clients=4, health=f"a node stands still for {STANDS_STILL:g} second while the others move on by {BEHIND} writes or more",
-               good=with_flag("good", good), bad=with_flag("bad", bad), no_flag=without_flag(always, good), build_seconds=seconds)
+               good=with_flag("good", good), bad=with_flag("bad", bad), no_flag=without_flag(always, good))
     # The same again, to see how much the times move.
-    keep = ("restart_to_seen_s", "seen_to_well_s")
+    keep = ("restart_to_seen_s", "seen_to_well_s", "slowest_write_ms", "writes_behind")
+    behind = lambda r: max(b for t, *nodes in r["behind"] for b in nodes if b)
     for name, again in (("bad", lambda: with_flag("bad", bad)), ("no_flag", lambda: without_flag(always, good))):
-        out[name]["five_runs"] = [{k: r[k] for k in keep} for r in [out[name], *[again() for _ in range(4)]]]
+        runs = [out[name], *[again() for _ in range(4)]]
+        out[name]["five_runs"] = [{k: (r | {"writes_behind": behind(r)})[k] for k in keep} for r in runs]
     (ROOT / "timeline/release.json").write_text(json.dumps(out) + "\n")
 
 
