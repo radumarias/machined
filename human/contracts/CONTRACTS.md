@@ -151,7 +151,7 @@ Wrong usage exits with 2, a store error with 3 and a message on stderr.
 
 * **E1 Acknowledged means durable.** What was printed as `ok` is there after `kill -9` or a power cut.
 
-## 6. A node: `minikv node <dir> <id> <addr>,<addr>,...`
+## 6. A node: `minikv <dir> node <id> <addr>,<addr>,...`
 
 One member of a replicated store, as a real process. `<id>` is its place in the list of addresses, from 0. It listens on its own address for the other nodes and for clients. It runs `raft` and, on top, a `Store` that gets the committed entries in order. The election timeout is random, 150 to 300 ms, and a leader sends a heartbeat every 50 ms.
 
@@ -159,11 +159,11 @@ A client connects over TCP and sends lines. Each gets one line back:
 
 | Line | Answer |
 |---|---|
-| `put K V`, `del K` | `ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now |
+| `put K V`, `del K` | `ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now. After `retry` the write may still happen, so sending it again can apply it twice |
 | `get K` | `value V` or `none`, from this node's own store, which may be behind |
 | `status` | `<role> <term> <commit index> <applied index>`, with the role as `leader`, `follower` or `candidate` |
 
-How nodes talk to each other is the author's choice.
+How nodes talk to each other is the author's choice. All nodes must be given the same list of addresses, letter by letter. While a folder belongs to a node, `put`, `del` and `load` on it are refused with exit code 3, because a write outside `raft` would break N2.
 
 * **N1 Acknowledged means replicated.** A write answered with `ok` is in the store of every later leader, even if any one node is killed at any moment and its files stay.
 * **N2 Same order.** All nodes apply the same writes in the same order, each exactly once, also after a restart.
