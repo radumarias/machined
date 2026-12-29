@@ -1,0 +1,130 @@
+//! Example tests for replication. Rules R1 to R7, on hand-written message exchanges.
+use minikv::raft::{Entry, Envelope, Msg, Node, Role};
+use minikv::store::Error;
+use testkit::SimDisk;
+
+fn node(id: u8, disk: &SimDisk) -> Node<SimDisk> {
+    Node::open(id, (0..3).filter(|p| *p != id).collect(), disk.clone()).unwrap()
+}
+
+fn msg(from: u8, to: u8, msg: Msg) -> Envelope {
+    Envelope { from, to, msg }
+}
+
+fn append(term: u64, prev: (u64, u64), terms: &[u64], commit: u64) -> Envelope {
+    let entries = terms.iter().map(|t| Entry { term: *t, data: vec![*t as u8] }).collect();
+    msg(0, 1, Msg::Append { term, prev_index: prev.0, prev_term: prev.1, entries, commit })
+}
+
+fn reply(out: Vec<Envelope>) -> Msg {
+    assert_eq!(out.len(), 1, "{out:?}");
+    out.into_iter().next().unwrap().msg
+}
+
+/// Delivers everything until nothing is left.
+fn settle(nodes: &mut [Node<SimDisk>], mut mail: Vec<Envelope>) {
+    while let Some(env) = mail.pop() {
+        mail.extend(nodes[env.to as usize].step(env).unwrap());
+    }
+}
+
+#[test]
+fn an_election_and_a_write() {
+    let disks = [SimDisk::new(), SimDisk::new(), SimDisk::new()];
+    let mut nodes: Vec<_> = (0..3).map(|i| node(i, &disks[i as usize])).collect();
+    let mail = nodes[0].campaign().unwrap();
+    assert_eq!(mail.len(), 2);
+    settle(&mut nodes, mail);
+    assert_eq!(nodes[0].role(), Role::Leader);
+    let (index, mail) = nodes[0].propose(b"x".to_vec()).unwrap();
+    assert_eq!(index, 1);
+    settle(&mut nodes, mail);
+    assert_eq!(nodes[0].commit_index(), 1);
+    let mail = nodes[0].heartbeat().unwrap();
+    settle(&mut nodes, mail);
+    assert!(nodes.iter().all(|n| n.commit_index() == 1 && n.entry(1).unwrap().data == b"x"));
+    assert!(matches!(nodes[1].propose(b"y".to_vec()), Err(Error::Invalid(_))));
+}
+
+#[test]
+fn a_lone_node_leads_and_commits() {
+    let mut n = Node::open(0, vec![], SimDisk::new()).unwrap();
+    assert!(n.campaign().unwrap().is_empty());
+    assert_eq!((n.role(), n.term()), (Role::Leader, 1));
+    n.propose(b"x".to_vec()).unwrap();
+    assert_eq!(n.commit_index(), 1);
+}
+
+#[test]
+fn r1_one_vote_per_term_even_after_a_restart() {
+    let disk = SimDisk::new();
+    let mut n = node(1, &disk);
+    let ask = |from| msg(from, 1, Msg::RequestVote { term: 5, last_index: 0, last_term: 0 });
+    assert_eq!(reply(n.step(ask(0)).unwrap()), Msg::Vote { term: 5, granted: true });
+    assert_eq!(reply(n.step(ask(2)).unwrap()), Msg::Vote { term: 5, granted: false });
+    drop(n);
+    disk.crash_losing_all();
+    let mut n = node(1, &disk);
+    assert_eq!((n.term(), n.voted_for()), (5, Some(0)));
+    assert_eq!(reply(n.step(ask(2)).unwrap()), Msg::Vote { term: 5, granted: false });
+    assert_eq!(reply(n.step(ask(0)).unwrap()), Msg::Vote { term: 5, granted: true });
+}
+
+#[test]
+fn r3_no_vote_for_a_shorter_log() {
+    let mut n = node(1, &SimDisk::new());
+    n.step(append(2, (0, 0), &[1, 2], 0)).unwrap();
+    let ask = |last_index, last_term| msg(2, 1, Msg::RequestVote { term: 3, last_index, last_term });
+    assert_eq!(reply(n.step(ask(5, 1)).unwrap()), Msg::Vote { term: 3, granted: false });
+    assert_eq!(reply(n.step(ask(1, 2)).unwrap()), Msg::Vote { term: 3, granted: false });
+    assert_eq!(reply(n.step(ask(2, 2)).unwrap()), Msg::Vote { term: 3, granted: true });
+}
+
+#[test]
+fn r2_a_gap_is_refused_and_a_conflict_is_replaced() {
+    let mut n = node(1, &SimDisk::new());
+    assert_eq!(reply(n.step(append(1, (1, 1), &[1], 0)).unwrap()), Msg::AppendReply { term: 1, ok: false, match_index: 0 });
+    n.step(append(1, (0, 0), &[1, 1, 1], 0)).unwrap();
+    assert_eq!(reply(n.step(append(2, (1, 1), &[2], 0)).unwrap()), Msg::AppendReply { term: 2, ok: true, match_index: 2 });
+    assert_eq!((n.last_index(), n.entry(2).unwrap().term), (2, 2));
+}
+
+#[test]
+fn r6_an_old_append_removes_nothing() {
+    let mut n = node(1, &SimDisk::new());
+    n.step(append(1, (0, 0), &[1, 1, 1], 0)).unwrap();
+    assert_eq!(reply(n.step(append(1, (0, 0), &[1], 0)).unwrap()), Msg::AppendReply { term: 1, ok: true, match_index: 1 });
+    assert_eq!(n.last_index(), 3);
+}
+
+#[test]
+fn r6_commit_covers_only_what_the_message_proved() {
+    let mut n = node(1, &SimDisk::new());
+    n.step(append(1, (0, 0), &[1, 1, 1], 0)).unwrap();
+    // The new leader has only proved entry 1 so far; entries 2 and 3 may be wrong.
+    n.step(append(2, (1, 1), &[], 3)).unwrap();
+    assert_eq!(n.commit_index(), 1);
+}
+
+#[test]
+fn r4_the_log_survives_a_crash() {
+    let disk = SimDisk::new();
+    let mut n = node(1, &disk);
+    n.step(append(3, (0, 0), &[1, 3], 2)).unwrap();
+    n.step(append(4, (1, 1), &[4], 1)).unwrap();
+    drop(n);
+    disk.crash_losing_all();
+    let n = node(1, &disk);
+    assert_eq!((n.term(), n.last_index(), n.commit_index(), n.role()), (4, 2, 0, Role::Follower));
+    assert_eq!(n.entry(2).unwrap().term, 4);
+}
+
+#[test]
+fn r7_a_disk_failure_stops_the_node() {
+    let disk = SimDisk::new();
+    let mut n = node(1, &disk);
+    n.campaign().unwrap();
+    disk.error_after(0);
+    assert!(matches!(n.step(append(3, (0, 0), &[3], 0)), Err(Error::Io(_))));
+    assert!(matches!(n.step(append(3, (0, 0), &[3], 0)), Err(Error::Poisoned)));
+}
