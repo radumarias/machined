@@ -105,7 +105,12 @@ pub fn run(seed: u64) -> Result<Stats, String> {
                 drop(store);
                 stats.crashes += 1;
                 stats.disk_errors += failed as u64;
-                disk.crash(&mut rng);
+                // Sometimes only the process restarts after a disk error (decision 5).
+                if failed && !disk.is_off() && rng.percent(30) {
+                    disk.clear_fault();
+                } else {
+                    disk.crash(&mut rng);
+                }
                 failed = false;
                 // Power can fail again while the store recovers.
                 store = loop {

@@ -97,3 +97,16 @@ fn what_was_acknowledged_survives_kill_9() {
         acked = there;
     }
 }
+
+#[test]
+fn e1_folders_can_be_created_at_the_same_moment() {
+    for round in 0..30 {
+        let d = Dir::new(&format!("race-{round}"));
+        std::thread::scope(|s| {
+            for i in 0..6 {
+                let dir = d.0.join("missing").join(i.to_string());
+                s.spawn(move || minikv::disk::FsDisk::open(dir).expect("two stores under one new folder"));
+            }
+        });
+    }
+}
