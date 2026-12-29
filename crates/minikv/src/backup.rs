@@ -4,11 +4,12 @@
 //! part of `Disk`, so no simulated power cut reaches this file. What it assumes about them is in
 //! `human/contracts/disk.md`.
 
-use crate::{has_store, lock};
-use minikv::disk::FsDisk;
+use crate::{any_of, lock};
+use minikv::disk::{Disk, FsDisk};
+use minikv::raft::Node;
 use minikv::store::{Error, Store};
 use std::ffi::OsString;
-use std::fs::{self, DirBuilder, File};
+use std::fs::{self, DirBuilder, File, Metadata};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -18,19 +19,14 @@ use std::process::ExitCode;
 const MADE: [&str; 4] = ["wal", "snapshot", "wal.synced", "lock"];
 
 /// The error is the sentence for the person.
-// rule: E7 v1, E8 v1, E11 v1
+// rule: E7 v1, E8 v1, E11 v2
 pub(crate) fn run(dir: &Path, folder: &Path) -> Result<ExitCode, String> {
-    if !has_store(dir).map_err(|e| e.to_string())? {
+    if !is_store(dir)? {
         return Err(format!("there is no store in {} to copy", dir.display()));
     }
     let (folder, parent) = place(dir, folder)?;
-    let _lock = lock(dir).map_err(|e| match e.kind() {
-        ErrorKind::WouldBlock => format!("{} is in use: {e}", dir.display()),
-        _ => e.to_string(),
-    })?;
-    let store = open(dir).map_err(|e| e.to_string())?.ok_or_else(|| {
-        format!("the store in {0} is damaged, or a power cut left half a write at its end. Run `minikv {0} repair` first", dir.display())
-    })?;
+    let _lock = take(dir)?;
+    let store = open(dir)?;
     let (last_seq, _its_lock) = copy(&store, &folder)?;
     // From here on nothing is removed any more: the whole copy has its name.
     let said = File::open(parent).and_then(|p| p.sync_all()).and_then(|()| writeln!(io::stdout(), "ok {last_seq}"));
@@ -38,15 +34,93 @@ pub(crate) fn run(dir: &Path, folder: &Path) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// The store, or nothing if it isn't fine. That has to be asked first, because opening it can cut off its end.
-// rule: E8 v1, E11 v1
-fn open(dir: &Path) -> Result<Option<Store<FsDisk>>, Error> {
-    let disk = FsDisk::open(dir)?;
-    if Store::is_fine(&disk)? { Store::open(disk).map(Some) } else { Ok(None) }
+/// Only files count. A folder with such a name can be an earlier copy.
+// rule: E11 v2
+fn is_store(dir: &Path) -> Result<bool, String> {
+    any_of(dir, &["wal", "wal.synced", "snapshot"], Metadata::is_file).map_err(|e| e.to_string())
+}
+
+// rule: E11 v2
+fn take(dir: &Path) -> Result<File, String> {
+    lock(dir).map_err(|e| match e.kind() {
+        ErrorKind::WouldBlock => format!("{} is in use: {e}", dir.display()),
+        _ => e.to_string(),
+    })
+}
+
+/// The store, if all of it can be copied. Whether it is fine has to be asked first, because opening it can cut off
+/// its end.
+// rule: E8 v1, E11 v2, E13 v1
+fn open(dir: &Path) -> Result<Store<FsDisk>, String> {
+    let disk = FsDisk::open(dir).map_err(|e| e.to_string())?;
+    if !Store::is_fine(&disk).map_err(|e| e.to_string())? {
+        let dir = dir.display();
+        return Err(format!("the store in {dir} is damaged, or a power cut left half a write at its end. Run `minikv {dir} repair` first"));
+    }
+    let store = Store::open(disk).map_err(|e| e.to_string())?;
+    if any_of(dir, &["raft", "raft.synced"], Metadata::is_file).map_err(|e| e.to_string())? {
+        check_node(dir, store.last_seq())?;
+    }
+    Ok(store)
+}
+
+/// A node writes to its log before its store. What only the log has would be missing in the copy without a word.
+// rule: E13 v1
+fn check_node(dir: &Path, last_seq: u64) -> Result<(), String> {
+    let scan = format!("`minikv {} scan` still shows what the store has", dir.display());
+    let last_index = end_of_log(dir).map_err(|e| format!("the node's log can't be read: {e}. {scan}"))?;
+    if last_index > last_seq {
+        return Err(format!(
+            "the node's log goes on to entry {last_index}, but its store ends with write {last_seq}. To copy all of it, start the node \
+             again together with the others, let it catch up, stop it while nobody writes, and run `backup` again. If the others are gone \
+             for good, {scan}"
+        ));
+    }
+    Ok(())
+}
+
+/// The last entry in the log, read as the node itself reads it when it starts.
+// rule: E13 v1
+fn end_of_log(dir: &Path) -> Result<u64, Error> {
+    let disk = ReadOnly(FsDisk::open(dir)?);
+    // To a new node both are missing. Here one is there, so the other one got lost.
+    for name in ["raft", "raft.synced"] {
+        if disk.read(name)?.is_none() {
+            return Err(Error::Corrupt(format!("the file {name} is missing")));
+        }
+    }
+    Ok(Node::open(0, vec![], disk)?.last_index())
+}
+
+/// A node writes its files anew when it opens them. Here they stay as they are.
+struct ReadOnly(FsDisk);
+
+impl Disk for ReadOnly {
+    fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
+        self.0.read(name)
+    }
+    fn append(&mut self, _: &str, _: &[u8]) -> io::Result<()> {
+        Ok(())
+    }
+    fn truncate(&mut self, _: &str, _: u64) -> io::Result<()> {
+        Ok(())
+    }
+    fn sync(&mut self, _: &str) -> io::Result<()> {
+        Ok(())
+    }
+    fn rename(&mut self, _: &str, _: &str) -> io::Result<()> {
+        Ok(())
+    }
+    fn remove(&mut self, _: &str) -> io::Result<()> {
+        Ok(())
+    }
+    fn sync_dir(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 /// FOLDER without a slash at the end, and the folder it is in.
-// rule: E10 v1, E11 v1
+// rule: E10 v1, E11 v2
 fn place(dir: &Path, folder: &Path) -> Result<(PathBuf, PathBuf), String> {
     let folder: PathBuf = folder.components().collect();
     let shown = folder.display();
@@ -64,7 +138,7 @@ fn place(dir: &Path, folder: &Path) -> Result<(PathBuf, PathBuf), String> {
 }
 
 /// The folder that FOLDER is in, if no store gets hurt by a new folder there.
-// rule: E11 v1
+// rule: E11 v2
 fn harmless(dir: &Path, parent: &Path) -> Result<PathBuf, String> {
     let parent = if parent.as_os_str().is_empty() { Path::new(".") } else { parent };
     // Without links and `..`, so that no other way to write it leads into the store.
@@ -73,7 +147,7 @@ fn harmless(dir: &Path, parent: &Path) -> Result<PathBuf, String> {
     if parent.starts_with(&dir) {
         return Err(format!("it would be inside the store {}", dir.display()));
     }
-    if has_store(&parent).map_err(|e| e.to_string())? {
+    if is_store(&parent)? {
         return Err(format!("{} is a store", parent.display()));
     }
     Ok(parent)

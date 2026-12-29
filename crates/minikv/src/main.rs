@@ -6,7 +6,7 @@ use minikv::disk::FsDisk;
 use minikv::flags::Flags;
 use minikv::store::{Error, Store, MAX_TTL};
 use std::fmt::Display;
-use std::fs::{File, TryLockError};
+use std::fs::{File, Metadata, TryLockError};
 use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
@@ -114,10 +114,18 @@ fn refuse_plain_store(dir: &Path) -> io::Result<()> {
 /// A folder that can't be looked into is an error, and not one without a store.
 // rule: S21 v2
 fn has_store(dir: &Path) -> io::Result<bool> {
-    for name in ["wal", "wal.synced", "snapshot"] {
-        let exists = dir.join(name).try_exists();
-        if exists.map_err(|e| io::Error::new(e.kind(), format!("can't look for {name}: {e}")))? {
-            return Ok(true);
+    any_of(dir, &["wal", "wal.synced", "snapshot"], |_| true)
+}
+
+/// Whether one of these names is there and `counts`.
+fn any_of(dir: &Path, names: &[&str], counts: impl Fn(&Metadata) -> bool) -> io::Result<bool> {
+    for name in names {
+        match dir.join(name).metadata() {
+            Ok(found) if counts(&found) => return Ok(true),
+            Err(e) if e.kind() != io::ErrorKind::NotFound => {
+                return Err(io::Error::new(e.kind(), format!("can't look for {name}: {e}")));
+            }
+            _ => {}
         }
     }
     Ok(false)
