@@ -239,7 +239,7 @@ impl<D: Disk> Store<D> {
         self.check()?;
         self.on_disk(|s| {
             if s.last_seq > s.synced {
-                s.disk.sync(WAL)?;
+                // The note is synced, the log follows with the next one.
                 s.synced = s.last_seq;
             } else if s.owns_note {
                 return Ok(());
@@ -341,7 +341,7 @@ impl<D: Disk> Store<D> {
         let frame = encode_frame(&payload).expect("16 bytes fit in a frame");
         if self.owns_note {
             self.disk.append(SYNCED, &frame)?;
-            Ok(()) // one sync less
+            self.disk.sync(SYNCED)
         } else {
             self.replace(SYNCED, &frame)?;
             self.owns_note = true;
