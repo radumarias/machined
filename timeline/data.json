@@ -810,7 +810,7 @@
    "id": "F46",
    "mistake_in": "test",
    "title": "A test asked too early whether a login had ended",
-   "case": "It counted its 4.1 seconds from before the first command, and the key ends 4 seconds after that command has started. On a slow machine it was red once",
+   "case": "It counted its 4.1 seconds from before the first command, and the key ends 4 seconds after that command has started. On a slow machine it was red once, in another pull request (#44)",
    "found_by": "CI",
    "missed_by": [
     "the author agent",
@@ -1950,7 +1950,7 @@
    "at": "12:25",
    "title": "What was found after the merge",
    "who": "agent",
-   "what": "The bugs that the attack found in `repair` ([issue 42](https://github.com/radumarias/machined/issues/42)), the ways past the guards, and the flag that has done its work: each write is sent once now, in place of 10 to 257 times. The last one is the example for a change that only makes something faster, so the comparison with `main` had to find no other difference.",
+   "what": "The bugs that the attack found in `repair` ([issue 42](https://github.com/radumarias/machined/issues/42)), the ways past the guards, and the flag that has done its work: each write is sent once to each of the other nodes now, and it was 10 to 257 times for both together. The last one is the example for a change that only makes something faster, so the comparison with `main` had to find no other difference.",
    "findings": [
     "F43",
     "F44",
