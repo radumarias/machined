@@ -15,3 +15,11 @@ commits. Two things changed afterwards: one helper, see [decision 10](../decisio
 and the comments that name the rule of each test.
 
 In a real project, keep hidden tests in a repository or a CI secret that the agent can't read.
+
+## Change 7, flags
+
+Written by a separate agent from the [criteria](../changes/0007-flags.md), before the code was finished, and kept on a branch of its own that the coding agent was told not to open. 23 tests.
+
+```
+d1fca78942d6fd121c77357ade975a1992239d9932eaa036a1b487fd079da9d7  flags.rs
+```
