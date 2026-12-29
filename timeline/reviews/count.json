@@ -1,0 +1,19 @@
+{
+ "commit": "df78117742d4af78ab77770555c832d9d150556d",
+ "risk": "low",
+ "why_risk": "15 new lines of product code that only read, through the store's own `scan`. The other commands went into a function of their own without a change: 420 random commands, wrong ones included, gave the same answers, exit codes and files with this program and the one on main.",
+ "criticality": "low",
+ "why_criticality": "A mistake here would show a wrong number and harm no data. main.rs also holds the lock on the folder and what prints `ok`, but this change touches neither, and no file gets another form.",
+ "findings": [
+  "Nothing has to change.",
+  "Tried, the usage: it names `count [PREFIX]`, goes to stderr, and the exit code is 2.",
+  "Tried, when the number can't be printed: on a full disk and on a closed pipe there is a message on stderr and exit code 3, as with `scan`.",
+  "Measured, the cost: with 20,000 pairs of 2,000 bytes `count` took 208 ms and 83 MB, `scan` 193 ms and 83 MB, `get` 188 ms and 81 MB (median of 5 runs, highest memory). Opening the store is nearly all of it. `count PREFIX` copies every pair from PREFIX to the end of the store and not only those that fit. The contract allows that.",
+  "Tried: every hidden test passes, also as a user who isn't root, whom one of them needs.",
+  "Small, by reading: docs/RULES.md leads from E4 to `carry_out`. The refusals themselves happen before it, in `lock` and `Store::open`, which `run` calls. The comment on `carry_out` says so, so nobody is misled for long.",
+  "For the next change of the page, from the person: E4 says that damage in one place gives an error. One changed byte in `wal.synced` can also leave the right number, with exit code 0. It is never a wrong one.",
+  "Record: no failed attempt. The first run on GitHub was red only because the hidden tests and this review weren't there yet. What E2 to E4 say and no visible test would notice went to the person and not here, because the reviewer also wrote the hidden tests."
+ ],
+ "person_needed": false,
+ "why_person": "Both ratings are low, no file on the always-risky list changed, no test got weaker, and the contract was accepted before the code."
+}

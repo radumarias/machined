@@ -133,5 +133,14 @@
   "at": "2026-12-29T07:05:00Z",
   "quote": "",
   "about": "The brief, the corrections and the acceptance of flags."
+ },
+ {
+  "id": "sim-change-20",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0020-count.md",
+  "at": "2026-12-29T10:13:00Z",
+  "quote": "",
+  "about": "The corrections and the acceptance of counting, by the AI that plays the person."
  }
 ]
