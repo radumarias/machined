@@ -357,6 +357,8 @@ fn make_room(conn: &TcpStream, unknown: &mut VecDeque<Weak<TcpStream>>) -> Optio
 
 impl Drop for Place {
     fn drop(&mut self) {
+        // First the connection, then the place, or for a moment there is one too many.
+        self.only_for_nodes = None;
         self.door.taken.fetch_sub(1, Ordering::SeqCst);
     }
 }
@@ -422,7 +424,7 @@ fn receive(conn: TcpStream, place: Place, events: &SyncSender<Event>) -> Option<
     loop {
         let line = read_line(&mut conn, place.line_wait).ok()??;
         if let Some(hello) = line.strip_prefix(HELLO.as_bytes()) {
-            return receive_from_node(conn, place, hello, events);
+            return receive_from_node(place, conn, hello, events);
         }
         if place.only_for_nodes.is_some() {
             return None;
@@ -435,7 +437,7 @@ fn receive(conn: TcpStream, place: Place, events: &SyncSender<Event>) -> Option<
 
 /// The rest of a connection that said it is another node's. That one needs no place.
 // rule: N5 v1
-fn receive_from_node(mut conn: BufReader<TcpStream>, place: Place, hello: &[u8], events: &SyncSender<Event>) -> Option<()> {
+fn receive_from_node(place: Place, mut conn: BufReader<TcpStream>, hello: &[u8], events: &SyncSender<Event>) -> Option<()> {
     place.door.let_in(hello, conn.get_ref())?;
     drop(place);
     receive_messages(&mut conn, events);
