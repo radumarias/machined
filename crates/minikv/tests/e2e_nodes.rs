@@ -255,7 +255,8 @@ fn n5_a_client_that_sends_a_line_byte_by_byte_is_closed() {
         let closed = conn.write_all(b"x").is_err()
             || match conn.read(&mut [0; 64]) {
                 Ok(n) => n == 0,
-                Err(e) => !matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut),
+                // A signal can interrupt a read, also one that is meant for another test.
+                Err(e) => !matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted),
             };
         if closed {
             assert!(start.elapsed() > Duration::from_secs(8), "N5: closed after {after:?} already");
