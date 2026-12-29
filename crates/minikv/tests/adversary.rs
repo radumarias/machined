@@ -6,7 +6,7 @@
 //! The tests with real nodes run one at a time, because one of them measures time.
 use minikv::group::{GroupCommit, GroupError, LogSink};
 use minikv::raft::{Entry, Envelope, Msg, Node};
-use minikv::store::{Error, Store};
+use minikv::store::Error;
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
