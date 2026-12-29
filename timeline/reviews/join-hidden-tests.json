@@ -1,0 +1,20 @@
+{
+ "commit": "1820793b27c4c92348ce4ab28bfc132f1a4c66de",
+ "risk": "low",
+ "why_risk": "Only tests, their entries in Cargo.toml and pages change, no product code. All 119 tests are green here, and planted mistakes turn the corrected ones red.",
+ "criticality": "medium",
+ "why_criticality": "These tests protect saved data and its repair, and human/always-risky.json asks for at least medium for a Cargo.toml.",
+ "findings": [
+  "NO MUST FIX.",
+  "COMPARED LINE BY LINE with the four hidden branches. The hashes of the promised files are the ones in COMMITMENT.md. expiry.rs is the same to the byte, count.rs differs in its first lines, repair-keeps-more.rs in its first lines, two type names and the cases of s19 that run side by side with the same checks. No test is gone: 22, 44, 36 and 17.",
+  "repair-build.rs, nothing loosened. The count of readable writes takes a whole snapshot with bytes behind it, which is S16 v2 word for word. A store with a broken entry in its note is not fine, which is S17 v3 and S18 v3. s17 now demands copies in cases where it forbade them, and still compares every other case with 'open'. The two new checks in the S18 tests only guard that the case fits the test.",
+  "FROM THE CONTRACT, NOT THE CODE: each change has its sentence in human/contracts/store.md. The one thing that the contract leaves open is the form of the note. The test takes it as a row of frames, says so in its comment, and would turn red if that changed. As before, is_fine asks the store's own 'open' whether it takes the store, so a wrong 'open' has to be caught by other tests.",
+  "COMMITMENT.md, tried: the promised repair-build.rs against this code fails in exactly the three tests that the page names, and the other 33 pass.",
+  "PLANTED in store.rs and undone, run with the s16_any, s17_copies, s18 and s20_the tests of both versions. (1) Bytes behind a snapshot cost its writes: s16_any and s20_the_answer are red now, and were green in the old version. (2) A broken note counts as fine: s17_copies is red now, and was green in the old version. (3) Only the last entry of the note is looked at: s17_copies is red now, but it is red in the old version too, so this one doesn't tell them apart.",
+  "The rule markers fit what the tests say. contracts.py check: 0 problems.",
+  "SMALL, from reading: COMMITMENT.md says of S20 v3 that no test here has an earlier set that is the same. In s19 a repair that was stopped after its copies meets exactly such a set. No test here checks the number in that answer, and that is what the sentence should say. repair-keeps-more.rs is named for those cases.",
+  "Checks on GitHub for this commit when I looked: quick, hidden and compare green, deep still running, review red because this record was missing."
+ ],
+ "person_needed": true,
+ "why_person": "Hidden tests change, and that is always a person's. The question to decide: three tests of repair were changed after their promise, to follow the rules as corrected in change 42. Is that right? The advice is yes: they ask for what the corrected rules say, and nothing got easier to pass."
+}

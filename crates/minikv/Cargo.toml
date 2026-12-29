@@ -24,3 +24,19 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)', 'cfg(kani)'] }
 [[test]]
 name = "acceptance"
 path = "../../human/acceptance/acceptance.rs"
+
+[[test]]
+name = "hidden_count"
+path = "../../human/acceptance/count.rs"
+
+[[test]]
+name = "hidden_expiry"
+path = "../../human/acceptance/expiry.rs"
+
+[[test]]
+name = "hidden_repair_build"
+path = "../../human/acceptance/repair-build.rs"
+
+[[test]]
+name = "hidden_repair_keeps_more"
+path = "../../human/acceptance/repair-keeps-more.rs"
