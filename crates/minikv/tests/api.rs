@@ -77,9 +77,9 @@ mod disk {
 
 mod flags {
     use minikv::disk::Disk;
-    use minikv::flags::{Flags, Unknown, HOW_MANY};
+    use minikv::flags::{Flags, Unknown, NAMES};
 
-    const _: () = assert!(HOW_MANY == 0);
+    const _: () = assert!(NAMES.len() == 0);
     fn _unknown_can() {
         fn needs<T: std::fmt::Debug>() {}
         needs::<Unknown>();

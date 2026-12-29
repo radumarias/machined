@@ -36,9 +36,9 @@ classDiagram
 
 **Unknown:** Why a switch was refused: no flag has this name. Nothing changed.
 
-| Fixed number | Value | What for |
+| Fixed list | Value | What for |
 |---|---:|---|
-| `HOW_MANY` | 0 | How many flags `minikv` has. A new flag changes this number, and its name and what it does are written here, so a person agrees to it first |
+| `NAMES` | empty | The names of all flags of `minikv`, sorted. The program must have exactly these. A name that is added or swapped for another is a change of this page, so a person agrees to it first |
 
 | Call | Takes | Returns | Errors | For example |
 |---|---|---|---|---|
@@ -50,7 +50,7 @@ classDiagram
 
 | Say this | Answer | For example |
 |---|---|---|
-| `minikv-test-node <dir> <id> <addr>,<addr>,... <name>,<name>,...` | starts the same node as `minikv <dir> node <id> <addr>,<addr>,...`, but with the flags `<name>`, which do nothing. Only for tests | with `test-a,test-b` at the end, `flags` gives `test-a=off test-b=off` |
+| `minikv-test-node <dir> <id> <addr>,<addr>,... <name>,<name>,...` | starts a node like `minikv <dir> node <id> <addr>,<addr>,...`, but with the flags `<name>`, which do nothing. Only for tests. It doesn't lock the folder and doesn't refuse a plain store | with `test-a,test-b` at the end, `flags` gives `test-a=off test-b=off` |
 
 <!-- end of the generated part -->
 
@@ -76,8 +76,10 @@ A person switches by sending a line to the node: `flag <name> on`, `flag <name> 
 * The states of the flags are only in memory. No file changes, neither a new one nor one that already exists.
 * A flag never changes in the middle of a piece of work, such as answering one line, handling one message or sending one heartbeat.
 * The name of a flag is made of small letters, digits and hyphens. When its behavior is settled, the flag is removed, and its name is never used again. Used up so far: `new-send`.
-* While `minikv` has no flag, F1 to F8 are tested with made-up flags, in the program `minikv-test-node`. It runs the same code as a node of `minikv`, and only the list of flags differs. It is not part of a release, and `minikv` itself has no way to make up a flag.
-* A made-up flag does nothing. So it shows that the switch has turned when the answer comes, but not that a new behavior obeys the switch. Whoever brings a flag therefore also brings tests of [F3](#f3) and [F6](#f6) with what that flag does. Without them it doesn't go in.
+* The names of the flags are part of this contract, not only how many there are. At the moment the list is empty. A check compares it with the program, so a name that is added or swapped for another needs a person's yes.
+* While `minikv` has no flag, F1 to F8 are tested with made-up flags, in the program `minikv-test-node`. It runs the same code of a node, but two things that `minikv` does before it starts a node are not in it: it doesn't lock its folder, and it doesn't refuse a folder that holds a plain store. Both are tested with `minikv` itself.
+* `minikv-test-node` belongs to the test tools and not to the package of `minikv`, which is what we ship. A check fails if it is ever in there. `minikv` itself has no way to make up a flag.
+* **A gap, not tested at the moment:** that a switch really changes what a node does. A made-up flag does nothing. So the tests show that the switch turns in time and that switching loses no write, but not that a new behavior obeys the switch ([F3](#f3)), and not that nodes with a new behavior on and nodes with it off work together ([F6](#f6)). Whoever brings the next flag also brings tests of both with what that flag does. Without them it doesn't go in.
 * A behavior behind a flag sends no message and writes no file that a node without it couldn't read. If it has to, reading comes first, in a release of its own. A flag can't take back what is on a disk.
 * The switches themselves are not behind a flag, because flags can't be switched without them. Taking a flag out isn't behind one either.
 
@@ -94,4 +96,4 @@ If the connection breaks before the answer, the flag may or may not have been sw
 * Deciding by itself that something looks bad. A program outside the node can do that, with these lines.
 * Passwords. Whoever may write to a node may switch its flags.
 * The commands that work on a folder without a node, such as `minikv <dir> put K V`. They have no flags. They change only when their own contract says so. For example, `load` reads a time in some of its lines since [E5](cli.md#e5).
-* Nodes that run different versions of the program, and going back to an older program. For the change that took `new-send` out, [N7](node.md#n7) covers both.
+* Nodes that run different versions of the program, and going back to an older program. [N7](node.md#n7) covers both once, for the change that took `new-send` out.

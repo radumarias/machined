@@ -2,12 +2,12 @@
 # `scripts/contracts.py write` makes the diagram and the tables in flags.md from it, and a test
 # that doesn't compile when the code differs. `rust` is for that test; people can skip it.
 part = "flags"
-use = ["minikv::flags::{Flags, Unknown, HOW_MANY}"]
+use = ["minikv::flags::{Flags, Unknown, NAMES}"]
 
 [[const]]
-name = "HOW_MANY"
-value = "0"
-says = "How many flags `minikv` has. A new flag changes this number, and its name and what it does are written here, so a person agrees to it first"
+name = "NAMES"
+names = []
+says = "The names of all flags of `minikv`, sorted. The program must have exactly these. A name that is added or swapped for another is a change of this page, so a person agrees to it first"
 
 [[type]]
 name = "Flags"
@@ -62,5 +62,5 @@ rust = "fn(&Flags) -> Vec<(&'static str, bool)>"
 
 [[command]]
 say = "minikv-test-node <dir> <id> <addr>,<addr>,... <name>,<name>,..."
-answer = "starts the same node as `minikv <dir> node <id> <addr>,<addr>,...`, but with the flags `<name>`, which do nothing. Only for tests"
+answer = "starts a node like `minikv <dir> node <id> <addr>,<addr>,...`, but with the flags `<name>`, which do nothing. Only for tests. It doesn't lock the folder and doesn't refuse a plain store"
 example = "with `test-a,test-b` at the end, `flags` gives `test-a=off test-b=off`"

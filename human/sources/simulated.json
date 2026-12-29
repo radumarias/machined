@@ -160,5 +160,14 @@
   "at": "2026-12-29T10:57:00Z",
   "quote": "",
   "about": "The correction of E5, after the code was written."
+ },
+ {
+  "id": "sim-change-18",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0018-settle-new-send.md",
+  "at": "2026-12-29T11:21:00Z",
+  "quote": "",
+  "about": "The brief, the answers, the corrections and the acceptance of the new way of sending as the only one."
  }
 ]
