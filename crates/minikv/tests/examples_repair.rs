@@ -1,0 +1,384 @@
+//! Example tests for `Store::repair`. Rules S16 to S21.
+use minikv::codec::decode_frame;
+use minikv::disk::Disk;
+use minikv::store::{Error, SetAside, Store};
+use testkit::{Rng, SimDisk};
+
+const FILES: [&str; 4] = ["wal", "wal.synced", "snapshot", "store.tmp"];
+type Pairs = Vec<(Vec<u8>, Vec<u8>)>;
+
+/// The writes `k1 v1`, `k2 v2` and so on, each in a run of its own, with a compaction after some of them.
+fn store_with(writes: u64, compact_after: &[u64]) -> SimDisk {
+    let disk = SimDisk::new();
+    for i in 1..=writes {
+        let mut s = Store::open(disk.clone()).unwrap();
+        assert_eq!(s.put(format!("k{i}").as_bytes(), format!("v{i}").as_bytes()).unwrap(), i);
+        s.sync().unwrap();
+        if compact_after.contains(&i) {
+            s.compact().unwrap();
+        }
+    }
+    disk
+}
+
+fn first(writes: u64) -> Pairs {
+    let mut pairs: Pairs = (1..=writes).map(|i| (format!("k{i}").into(), format!("v{i}").into())).collect();
+    pairs.sort();
+    pairs
+}
+
+fn files(disk: &SimDisk) -> Vec<(String, Vec<u8>)> {
+    disk.file_names().into_iter().map(|name| (name.clone(), disk.file(&name).unwrap())).collect()
+}
+
+/// Where the frames of the log end. The first one ends at `ends[1]`.
+fn frame_ends(disk: &SimDisk) -> Vec<usize> {
+    let wal = disk.file("wal").unwrap();
+    let mut ends = vec![0];
+    while let Ok((_, used)) = decode_frame(&wal[*ends.last().unwrap()..]) {
+        ends.push(ends.last().unwrap() + used);
+    }
+    ends
+}
+
+fn damage(disk: &SimDisk, name: &str, at: usize) {
+    let mut bytes = disk.file(name).unwrap();
+    bytes[at] ^= 0x20;
+    disk.set_file(name, bytes);
+}
+
+/// Damages the `n`th frame of the log, in the middle.
+fn damage_frame(disk: &SimDisk, n: usize) {
+    let ends = frame_ends(disk);
+    damage(disk, "wal", (ends[n - 1] + ends[n]) / 2);
+}
+
+/// Ten writes, the seventh damaged.
+fn the_brief() -> SimDisk {
+    let disk = store_with(10, &[]);
+    damage_frame(&disk, 7);
+    assert!(matches!(Store::open(disk.fork()), Err(Error::Corrupt(_))));
+    disk
+}
+
+/// Repairs, and checks that exactly `kept` writes are there, now and after a power cut, and that writing goes on.
+fn repaired(disk: &SimDisk, kept: u64) -> Option<SetAside> {
+    let (s, aside) = Store::repair(disk.clone()).expect("S16: no store after repair");
+    assert_eq!((s.last_seq(), s.scan(b"", None)), (kept, first(kept)), "S16");
+    drop(s);
+    let after = disk.fork();
+    after.crash_losing_all();
+    let mut s = Store::open(after.clone()).expect("S19: refused again after a power cut");
+    assert_eq!((s.last_seq(), s.scan(b"", None)), (kept, first(kept)), "S19: after a power cut");
+    assert_eq!(s.put(b"new", b"1").unwrap(), kept + 1, "S16: the next number");
+    s.sync().unwrap();
+    drop(s);
+    after.crash_losing_all();
+    assert_eq!(Store::open(after).unwrap().last_seq(), kept + 1, "S16: S4 goes on");
+    aside
+}
+
+fn check_set_aside(before: &[(String, Vec<u8>)], disk: &SimDisk, n: u64) {
+    for (name, bytes) in before {
+        let aside = disk.file(&format!("{name}.damaged-{n}"));
+        if FILES.contains(&name.as_str()) {
+            assert_eq!(aside.as_ref(), Some(bytes), "S17: {name} as it was");
+        } else {
+            assert_eq!(aside, None, "S17: a copy of {name}");
+            assert_eq!(disk.file(name).as_ref(), Some(bytes), "S17: {name} changed");
+        }
+    }
+}
+
+// rule: S16 v1, S17 v1, S20 v1
+#[test]
+fn s16_everything_before_the_damaged_write_is_kept() {
+    let disk = the_brief();
+    let before = files(&disk);
+    let aside = repaired(&disk, 6).expect("S20: nothing said");
+    assert_eq!((aside.number, aside.given_up), (1, Some(4)));
+    check_set_aside(&before, &disk, 1);
+}
+
+// rule: S16 v1
+#[test]
+fn s16_damage_after_and_inside_a_compaction() {
+    let disk = store_with(10, &[5]);
+    damage_frame(&disk, 3);
+    assert_eq!(repaired(&disk, 7).unwrap().given_up, Some(3));
+
+    let disk = store_with(10, &[5]);
+    let before = files(&disk);
+    damage(&disk, "snapshot", before.iter().find(|f| f.0 == "snapshot").unwrap().1.len() / 2);
+    let damaged = files(&disk);
+    assert_eq!(repaired(&disk, 0).unwrap().given_up, Some(10));
+    check_set_aside(&damaged, &disk, 1);
+}
+
+// rule: S16 v1, S20 v1
+#[test]
+fn s16_a_log_that_is_cut_or_missing() {
+    let disk = store_with(10, &[]);
+    let wal = disk.file("wal").unwrap();
+    disk.set_file("wal", wal[..frame_ends(&disk)[6]].to_vec());
+    assert_eq!(repaired(&disk, 6).unwrap().given_up, Some(4));
+
+    for (compactions, kept) in [(&[][..], 0), (&[4], 4)] {
+        let mut disk = store_with(10, compactions);
+        disk.remove("wal").unwrap();
+        disk.sync_dir().unwrap();
+        let before = files(&disk);
+        assert_eq!(repaired(&disk, kept).unwrap().given_up, Some(10 - kept));
+        check_set_aside(&before, &disk, 1);
+        assert_eq!(disk.file("wal.damaged-1"), None, "S17: a copy of a file that wasn't there");
+    }
+}
+
+/// Without the note nothing says how much was synced, but every write in the log can still be read.
+// rule: S16 v1, S20 v1
+#[test]
+fn s20_a_damaged_note_loses_nothing_and_says_that_it_cant_tell() {
+    for compactions in [&[][..], &[4], &[10]] {
+        let disk = store_with(10, compactions);
+        disk.set_file("wal.synced", disk.file("wal.synced").unwrap().iter().map(|b| !b).collect());
+        let aside = repaired(&disk, 10).unwrap();
+        assert_eq!((aside.number, aside.given_up), (1, None));
+    }
+}
+
+/// An older snapshot than the log goes on from: the writes in between are gone.
+// rule: S16 v1
+#[test]
+fn s16_a_missing_or_older_snapshot() {
+    let mut disk = store_with(10, &[4, 8]);
+    let older = store_with(4, &[4]).file("snapshot").unwrap();
+    let missing = disk.fork();
+    disk.set_file("snapshot", older);
+    assert_eq!(repaired(&disk, 4).unwrap().given_up, Some(6));
+    disk = missing;
+    disk.remove("snapshot").unwrap();
+    disk.sync_dir().unwrap();
+    assert_eq!(repaired(&disk, 0).unwrap().given_up, Some(10));
+}
+
+/// While a compaction is stopped halfway, the log and the snapshot both have the writes.
+// rule: S16 v1, S17 v1
+#[test]
+fn s16_in_the_middle_of_a_compaction_one_good_file_is_enough() {
+    let mut seen = 0;
+    for calls in 0..20 {
+        let disk = store_with(10, &[]);
+        disk.power_off_after(calls);
+        let _ = Store::open(disk.clone()).and_then(|mut s| s.compact());
+        disk.crash_losing_all();
+        if disk.file("snapshot").is_none() || disk.file("wal").unwrap().is_empty() {
+            continue;
+        }
+        seen += 1;
+        let (log, snapshot) = (disk.fork(), disk.fork());
+        damage_frame(&log, 7);
+        assert!(repaired(&log, 10).is_some());
+        damage(&snapshot, "snapshot", 40);
+        assert!(repaired(&snapshot, 10).is_some());
+    }
+    assert!(seen > 0, "no stop left both files, so this shows nothing");
+}
+
+/// Damage after the last sync looks like a torn write, and `open` cuts it off without a word.
+// rule: S17 v1, S18 v1, S20 v1
+#[test]
+fn s18_what_open_would_cut_off_is_set_aside_first() {
+    let disk = SimDisk::new();
+    let mut s = Store::open(disk.clone()).unwrap();
+    for i in 1..=10 {
+        s.put(format!("k{i}").as_bytes(), format!("v{i}").as_bytes()).unwrap();
+    }
+    drop(s);
+    damage_frame(&disk, 7);
+    assert_eq!(Store::open(disk.fork()).unwrap().last_seq(), 6);
+    let before = files(&disk);
+    let aside = repaired(&disk, 6).expect("S18: writes 7 to 10 cut off without a copy");
+    assert_eq!((aside.number, aside.given_up), (1, None));
+    check_set_aside(&before, &disk, 1);
+}
+
+// rule: S18 v1, S20 v1
+#[test]
+fn s18_a_good_store_stays_as_it_is() {
+    for compactions in [&[][..], &[4], &[10]] {
+        let disk = store_with(10, compactions);
+        let before = files(&disk);
+        assert!(repaired(&disk, 10).is_none());
+        assert_eq!(files(&disk), before, "S18: a file changed");
+    }
+    let disk = the_brief();
+    repaired(&disk, 6);
+    let before = files(&disk);
+    assert!(repaired(&disk, 6).is_none(), "S18: repaired twice");
+    assert_eq!(files(&disk), before, "S18: a file changed");
+}
+
+/// What a stopped program left half done is no damage.
+// rule: S18 v1
+#[test]
+fn s18_unsynced_writes_and_a_stopped_compaction_are_tidied_as_open_does() {
+    let disk = store_with(3, &[]);
+    let mut s = Store::open(disk.clone()).unwrap();
+    s.put(b"k4", b"v4").unwrap();
+    drop(s);
+    let (opened, before) = (disk.fork(), disk.file_names());
+    assert!(repaired(&disk, 4).is_none());
+    drop(Store::open(opened.clone()).unwrap());
+    assert_eq!(files(&disk), files(&opened));
+    assert_eq!(disk.file_names(), before);
+
+    for calls in 0..20 {
+        let disk = store_with(3, &[]);
+        disk.power_off_after(calls);
+        let _ = Store::open(disk.clone()).and_then(|mut s| s.compact());
+        disk.crash_losing_all();
+        let opened = disk.fork();
+        assert!(repaired(&disk, 3).is_none(), "S18: stopped after {calls} calls");
+        drop(Store::open(opened.clone()).unwrap());
+        assert_eq!(files(&disk), files(&opened));
+    }
+}
+
+// rule: S17 v1
+#[test]
+fn s17_each_repair_gets_the_next_number_and_copies_no_copy() {
+    let disk = the_brief();
+    for name in ["lock", "raft", "raft.synced", "store.tmp"] {
+        disk.set_file(name, name.into());
+    }
+    let before = files(&disk);
+    assert_eq!(repaired(&disk, 6).unwrap().number, 1);
+    check_set_aside(&before, &disk, 1);
+
+    damage_frame(&disk, 3);
+    let before = files(&disk);
+    let aside = repaired(&disk, 2).unwrap();
+    assert_eq!((aside.number, aside.given_up), (2, Some(4)));
+    check_set_aside(&before, &disk, 2);
+
+    // One file with a number is enough for the number to be taken.
+    let disk = the_brief();
+    disk.set_file("snapshot.damaged-1", b"earlier".to_vec());
+    assert_eq!(repaired(&disk, 6).unwrap().number, 2);
+    assert_eq!(disk.file("snapshot.damaged-1").unwrap(), b"earlier");
+}
+
+// rule: S21 v1
+#[test]
+fn s21_without_a_store_there_is_nothing_to_repair() {
+    for name in [None, Some("raft"), Some("store.tmp"), Some("wal.damaged-1"), Some("lock")] {
+        let disk = SimDisk::new();
+        if let Some(name) = name {
+            disk.set_file(name, b"something".to_vec());
+        }
+        let before = files(&disk);
+        assert!(matches!(Store::repair(disk.clone()), Err(Error::Invalid(_))), "S21: with {name:?}");
+        assert_eq!((files(&disk), disk.changes_done()), (before, 0), "S21: something changed");
+    }
+    for name in ["wal", "wal.synced", "snapshot"] {
+        repaired(&SimDisk::with_file(name, b"x".to_vec()), 0);
+    }
+}
+
+/// Every kind of store that needs a repair, with the number of writes that are left.
+fn damaged_stores() -> Vec<(SimDisk, u64)> {
+    let (snapshot, note, after) = (store_with(10, &[5]), store_with(10, &[5]), store_with(10, &[5]));
+    damage(&snapshot, "snapshot", 40);
+    note.set_file("wal.synced", b"?".to_vec());
+    damage_frame(&after, 3);
+    let mut no_log = store_with(10, &[5]);
+    no_log.remove("wal").unwrap();
+    no_log.sync_dir().unwrap();
+    let mut no_snapshot = store_with(10, &[5]);
+    no_snapshot.remove("snapshot").unwrap();
+    no_snapshot.sync_dir().unwrap();
+    let torn = store_with(10, &[]);
+    torn.set_file("wal", [torn.file("wal").unwrap(), vec![7; 9]].concat());
+    let with_tmp = the_brief();
+    with_tmp.set_file("store.tmp", b"half a file".to_vec());
+    vec![(the_brief(), 6), (snapshot, 0), (note, 10), (after, 7), (no_log, 5), (no_snapshot, 0), (torn, 10), (with_tmp, 6)]
+}
+
+fn is_whole_somewhere(disk: &SimDisk, name: &str, bytes: &[u8]) -> bool {
+    let is = |name: &str| disk.file(name).as_deref() == Some(bytes);
+    is(name) || (1..5).any(|n| is(&format!("{name}.damaged-{n}")))
+}
+
+/// Stops at every disk call in turn. Then the machine is off, or only the program, or a call failed.
+// rule: S16 v1, S17 v1, S19 v1, S21 v1
+#[test]
+fn s19_a_repair_can_be_stopped_at_any_call_and_run_again() {
+    for (which, (damaged, kept)) in damaged_stores().into_iter().enumerate() {
+        let before = files(&damaged);
+        for calls in 0.. {
+            let mut finished = false;
+            for how in 0..6u64 {
+                let disk = damaged.fork();
+                if how == 0 { disk.error_after(calls) } else { disk.power_off_after(calls) }
+                finished |= Store::repair(disk.clone()).is_ok();
+                let what = format!("S19: store {which}, stopped after {calls} calls, way {how}");
+                match how {
+                    0 => disk.clear_fault(),
+                    1 => disk.crash_losing_all(),
+                    _ => disk.crash(&mut Rng::new(how * 1000 + calls)),
+                }
+                for (name, bytes) in &before {
+                    assert!(is_whole_somewhere(&disk, name, bytes), "{what}: {name} is gone");
+                }
+                for (name, bytes) in files(&disk) {
+                    if let Some((old, _)) = name.split_once(".damaged-") {
+                        assert!(before.iter().any(|f| f.0 == old && f.1 == bytes), "{what}: {name} is not whole");
+                    }
+                }
+                match Store::open(disk.fork()) {
+                    Ok(s) => assert_eq!((s.last_seq(), s.scan(b"", None)), (kept, first(kept)), "{what}"),
+                    Err(Error::Corrupt(_)) => {}
+                    Err(e) => panic!("{what}: {e:?}"),
+                }
+                repaired(&disk, kept);
+                for (name, bytes) in &before {
+                    assert!(is_whole_somewhere(&disk, name, bytes), "{what}: {name} is gone after the second repair");
+                }
+            }
+            if finished {
+                break;
+            }
+        }
+    }
+}
+
+/// A disk that is full at every call leaves no half copy with the name of a whole one, and doesn't fill up with tries.
+// rule: S19 v1
+#[test]
+fn s19_tries_that_fail_leave_at_most_one_unfinished_copy() {
+    let disk = the_brief();
+    let names = disk.file_names().len();
+    for _ in 0..10 {
+        disk.error_after(1);
+        assert!(matches!(Store::repair(disk.clone()), Err(Error::Io(_))));
+        assert!(disk.file_names().len() <= names + 1, "S19: {:?}", disk.file_names());
+        assert!(disk.file_names().iter().all(|n| !n.contains(".damaged-")));
+    }
+    repaired(&disk, 6);
+}
+
+/// A sync that failed says nothing about what is on the disk. A repair after it may not trust the old files.
+// rule: S19 v1
+#[test]
+fn s19_after_a_failed_sync_the_repair_is_durable() {
+    let disk = store_with(6, &[]);
+    let mut s = Store::open(disk.clone()).unwrap();
+    s.put(b"k7", b"v7").unwrap();
+    disk.error_after(0);
+    assert!(s.sync().is_err());
+    drop(s);
+    disk.clear_fault();
+    let mut wal = disk.clone();
+    wal.append("wal", &[1, 2, 3]).unwrap();
+    assert!(repaired(&disk, 7).is_some());
+}

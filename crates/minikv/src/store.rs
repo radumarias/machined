@@ -59,6 +59,15 @@ impl From<io::Error> for Error {
     }
 }
 
+/// What `repair` did to a store that was not fine.
+#[derive(Debug)]
+pub struct SetAside {
+    /// The number at the end of the names of the files that were set aside.
+    pub number: u64,
+    /// How many writes at least were given up. `None` if nothing can tell whether any are missing.
+    pub given_up: Option<u64>,
+}
+
 #[derive(Debug)]
 pub struct Store<D> {
     disk: D,
@@ -109,6 +118,10 @@ impl<D: Disk> Store<D> {
             }
         }
         Ok(store)
+    }
+
+    pub fn repair(_disk: D) -> Result<(Self, Option<SetAside>), Error> {
+        Err(Error::Invalid("not built yet"))
     }
 
     /// Reads and checks everything, and changes nothing. The store is not safe to use before

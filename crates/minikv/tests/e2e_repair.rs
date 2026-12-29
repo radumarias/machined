@@ -1,0 +1,149 @@
+//! End to end: `minikv <dir> repair` with the real program and real files. Rules S16 to S21.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+struct Dir(PathBuf);
+
+impl Dir {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("minikv-repair-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        Dir(dir)
+    }
+    /// The exit code, stdout and stderr.
+    fn run(&self, args: &[&str]) -> (i32, String, String) {
+        let out = Command::new(env!("CARGO_BIN_EXE_minikv")).arg(&self.0).args(args).output().unwrap();
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (out.status.code().unwrap(), text(out.stdout), text(out.stderr))
+    }
+    fn ok(&self, args: &[&str]) -> String {
+        let (code, out, err) = self.run(args);
+        assert_eq!((code, err.as_str()), (0, ""), "{args:?}");
+        out
+    }
+    fn write(&self, from: usize, to: usize) {
+        for i in from..=to {
+            assert_eq!(self.ok(&["put", &format!("k{i}"), &format!("v{i}")]), format!("ok {i}\n"));
+        }
+    }
+    fn read(&self, name: &str) -> Vec<u8> {
+        std::fs::read(self.0.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
+    }
+    fn change(&self, name: &str, change: impl FnOnce(&mut Vec<u8>)) {
+        let mut bytes = self.read(name);
+        change(&mut bytes);
+        std::fs::write(self.0.join(name), bytes).unwrap();
+    }
+    fn files(&self) -> Vec<(String, Vec<u8>)> {
+        let names = std::fs::read_dir(&self.0).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap());
+        let mut files: Vec<_> = names.map(|n| (n.clone(), self.read(&n))).collect();
+        files.sort();
+        files
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// `put k1 v1` takes 31 bytes in the log, and so does each up to `put k9 v9`.
+const FRAME: usize = 31;
+
+fn the_brief(name: &str) -> Dir {
+    let d = Dir::new(name);
+    d.write(1, 10);
+    d.change("wal", |b| b[6 * FRAME + 20] ^= 1);
+    assert_eq!(d.run(&["get", "k1"]).0, 3);
+    d
+}
+
+// rule: S16 v1, S17 v1, S18 v1, S20 v1
+#[test]
+fn s16_the_example_from_the_brief() {
+    let d = the_brief("brief");
+    let before = d.files();
+    let line = "minikv: files were set aside with the number 1, and at least 4 writes were given up\n";
+    assert_eq!(d.run(&["repair"]), (0, "ok 6\n".into(), line.into()));
+    for name in ["wal", "wal.synced"] {
+        assert_eq!(d.read(&format!("{name}.damaged-1")), before.iter().find(|f| f.0 == name).unwrap().1);
+    }
+    let after = d.files();
+    assert_eq!(after.len(), before.len() + 2, "no other new file");
+    assert_eq!(d.run(&["repair"]), (0, "ok 6\n".into(), String::new()));
+    assert_eq!(d.files(), after);
+
+    for i in 1..=10 {
+        let expected = if i <= 6 { (0, format!("v{i}\n"), String::new()) } else { (1, String::new(), String::new()) };
+        assert_eq!(d.run(&["get", &format!("k{i}")]), expected);
+    }
+    assert_eq!(d.ok(&["put", "k7", "new"]), "ok 7\n");
+}
+
+// rule: S20 v1
+#[test]
+fn s20_the_line_fits_one_write_and_an_unreadable_note() {
+    let d = Dir::new("lines");
+    d.write(1, 2);
+    d.change("wal", |b| b.truncate(FRAME));
+    let line = "minikv: files were set aside with the number 1, and at least 1 write was given up\n";
+    assert_eq!(d.run(&["repair"]), (0, "ok 1\n".into(), line.into()));
+    d.change("wal.synced", |b| b.iter_mut().for_each(|b| *b ^= 1));
+    let line = "minikv: files were set aside with the number 2, and minikv can't tell whether writes are missing\n";
+    assert_eq!(d.run(&["repair"]), (0, "ok 1\n".into(), line.into()));
+}
+
+// rule: S16 v1, S18 v1
+#[test]
+fn s18_a_good_store_and_one_with_a_damaged_compaction() {
+    let d = Dir::new("compacted");
+    d.write(1, 5);
+    d.ok(&["compact"]);
+    d.write(6, 10);
+    let before = d.files();
+    assert_eq!(d.ok(&["repair"]), "ok 10\n");
+    assert_eq!(d.files(), before);
+
+    d.change("snapshot", |b| {
+        let middle = b.len() / 2;
+        b[middle] ^= 1;
+    });
+    let snapshot = d.read("snapshot");
+    assert_eq!(d.run(&["repair"]).1, "ok 0\n");
+    assert_eq!(d.ok(&["scan"]), "");
+    assert_eq!(d.ok(&["put", "a", "1"]), "ok 1\n");
+    assert_eq!(d.read("snapshot.damaged-1"), snapshot);
+}
+
+// rule: S21 v1
+#[test]
+fn s21_a_mistyped_folder_is_an_error_and_not_a_new_store() {
+    let refused = |d: &Dir| {
+        let (code, out, err) = d.run(&["repair"]);
+        assert_eq!((code, out.as_str()), (3, ""));
+        assert!(!err.is_empty());
+    };
+    let d = Dir::new("missing");
+    refused(&d);
+    assert!(!Path::new(&d.0).exists());
+    std::fs::create_dir(&d.0).unwrap();
+    refused(&d);
+    assert_eq!(d.files(), []);
+    std::fs::write(d.0.join("raft"), "").unwrap();
+    refused(&d);
+    assert_eq!(d.files().len(), 1);
+}
+
+// rule: S16 v1
+#[test]
+fn s16_a_store_in_use_is_not_repaired() {
+    let d = the_brief("in-use");
+    let before = d.files();
+    let lock = std::fs::File::create(d.0.join("lock")).unwrap();
+    lock.try_lock().unwrap();
+    assert_eq!(d.run(&["repair"]).0, 3);
+    drop(lock);
+    assert_eq!(d.files(), before);
+    assert_eq!(d.run(&["repair", "now"]).0, 2);
+}
