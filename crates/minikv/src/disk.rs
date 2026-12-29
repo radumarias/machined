@@ -59,7 +59,11 @@ fn create_folder(dir: &Path) -> io::Result<()> {
         if let Some(parent) = dir.parent().filter(|p| !p.as_os_str().is_empty()) {
             create_folder(parent)?;
         }
-        std::fs::create_dir(dir)?;
+        // Another process may create it between the check and this call.
+        match std::fs::create_dir(dir) {
+            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => return Err(e),
+            _ => {}
+        }
     } else if dir.read_dir()?.next().is_some() {
         // Something is in it, so an earlier call got past this point.
         return Ok(());
