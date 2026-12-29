@@ -1,14 +1,15 @@
-If a crash cut the last write off, the copy is empty and it says ok.
+If a crash cut the last write off and others are left in the log, the copy is empty and it says ok.
 Caught by: backup-contents
 --- a/crates/minikv/src/main.rs
 +++ b/crates/minikv/src/main.rs
-@@ -180,9 +180,11 @@
+@@ -180,9 +180,12 @@
      let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
      let target = parent.join(name);
      refuse_existing(&target)?;
 +    let long = std::fs::metadata(dir.join("wal")).map(|m| m.len()).ok();
      let store = Store::open(FsDisk::open(dir)?)?;
-+    let cut = std::fs::metadata(dir.join("wal")).map(|m| m.len()).ok() != long;
++    let now = std::fs::metadata(dir.join("wal")).map(|m| m.len()).ok();
++    let cut = now != long && now != Some(0);
      let unfinished = new_folder(parent, name)?;
 -    let copied = write_copy(&store, &unfinished).and_then(|()| {
 +    let copied = if cut { Ok(()) } else { write_copy(&store, &unfinished) }.and_then(|()| {

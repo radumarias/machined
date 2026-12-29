@@ -1,6 +1,7 @@
 //! End to end: three real node processes that talk over TCP. One is killed with `kill -9`
 //! in the middle of writes and started again. Rules N1 to N5, and F1 to F8 for the flags.
 //! Where a flag is needed, the nodes run `minikv-test-node`, because `minikv` has none.
+use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -514,10 +515,11 @@ fn n5_a_thousand_silent_connections_never_hold_many_more_than_the_limit() {
     c.write("put a 1", FIRST);
     let port: u16 = c.addrs[0].rsplit(':').next().unwrap().parse().unwrap();
     // What the node holds, seen from its own side. One that waits to be accepted has no inode yet.
+    // Reading the table takes several calls. If other tests open or close connections meanwhile, a row can come twice, so count inodes.
     let held = || {
         let table = std::fs::read_to_string("/proc/net/tcp").unwrap();
         let rows = table.lines().skip(1).map(|l| l.split_whitespace().collect::<Vec<_>>());
-        rows.filter(|r| r[1].ends_with(&format!(":{port:04X}")) && r[3] != "0A" && r[9] != "0").count()
+        rows.filter(|r| r[1].ends_with(&format!(":{port:04X}")) && r[3] != "0A" && r[9] != "0").map(|r| r[9]).collect::<HashSet<_>>().len()
     };
     let id = c.nodes[0].as_ref().unwrap().id().to_string();
     let signal = |name: &str| assert!(Command::new("kill").args(["-s", name, &id]).status().unwrap().success());
