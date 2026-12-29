@@ -913,7 +913,7 @@ fn s10_in_load_the_time_starts_with_its_own_line() {
 
 // --- E5: which lines have a time --------------------------------------------------------------
 
-// rule: E5 v1
+// rule: E5 v2
 #[test]
 fn e5_c7_the_lines_of_load() {
     let d = Dir::new("load");
@@ -926,7 +926,7 @@ fn e5_c7_the_lines_of_load() {
     assert_eq!(d.ok(&["get", "a"]), "ttl 5\n", "this line has no time");
 }
 
-// rule: E5 v1
+// rule: E5 v2
 #[test]
 fn e5_c7_a_value_in_quotes_is_kept() {
     let d = Dir::new("quotes");
@@ -936,7 +936,7 @@ fn e5_c7_a_value_in_quotes_is_kept() {
     assert_eq!(d.ok(&["get", "note"]), "see ttl 5\n");
 }
 
-// rule: E5 v1
+// rule: E5 v2
 #[test]
 fn e5_c7_an_empty_value_can_have_a_time() {
     for by_load in [true, false] {
@@ -950,7 +950,7 @@ fn e5_c7_an_empty_value_can_have_a_time() {
     }
 }
 
-// rule: E5 v1
+// rule: E5 v2
 #[test]
 fn e5_c7_only_the_exact_form_is_a_time() {
     let d = Dir::new("exact");
@@ -961,7 +961,7 @@ fn e5_c7_only_the_exact_form_is_a_time() {
     assert_eq!(d.ok(&["scan"]), "a\tx ttl  1\nb\tx ttl 1 \nc\tx  TTL 1\nsession\tanna TTL 1800\n");
 }
 
-// rule: E5 v1
+// rule: E5 v2
 #[test]
 fn e5_only_the_end_of_the_line_is_the_time() {
     let (d, _) = alive_within("twice", 3, |d| {
@@ -972,7 +972,7 @@ fn e5_only_the_end_of_the_line_is_the_time() {
     assert_eq!(d.ok(&["scan"]), "");
 }
 
-// rule: E5 v1
+// rule: E5 v2
 #[test]
 fn e5_as_a_command_only_the_five_words_give_a_time() {
     let d = Dir::new("words");
@@ -1027,7 +1027,7 @@ fn e6_c7_a_wrong_time_stops_load() {
     assert_eq!(d.ok(&["put", "f", "1"]), "ok 6\n");
 }
 
-// rule: E6 v1, E5 v1
+// rule: E6 v1, E5 v2
 #[test]
 fn e6_a_line_without_the_seconds_stops_load() {
     // Decided by the person after the first version of this file: a space at the end, and no seconds after it.
