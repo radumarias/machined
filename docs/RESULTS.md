@@ -72,14 +72,14 @@ cargo-mutants 27.1 changes the code in small ways and runs the tests. The number
 
 | Check | Good runs | Middle time |
 |---|---:|---:|
-| deep | 60 | 295 s |
-| quick | 90 | 90 s |
-| compare | 82 | 65 s |
-| hidden | 76 | 9 s |
-| review | 20 | 5 s |
+| deep | 62 | 296 s |
+| quick | 93 | 90 s |
+| compare | 84 | 65 s |
+| hidden | 79 | 9 s |
+| review | 21 | 5 s |
 | test | 6 | 95 s |
 
-135 runs so far, 1053 minutes as GitHub counts them, about $6.32 at list price.
+139 runs so far, 1089 minutes as GitHub counts them, about $6.53 at list price.
 
 ### Agents
 
@@ -166,6 +166,8 @@ Recorded as the phases ran. `total_tokens` is the one number the tool reports fo
 | reviewer | the report on three ways | 244,299 | 5.9 min |
 | reviewer | the report on three ways, second look | 251,283 | 5.9 min |
 | the person, played | the report on three ways | 145,100 | 0.4 min |
-| **all** | | **16,875,478** | |
+| reviewer | a test that counted twice | 211,493 | 15.9 min |
+| the person, played | a test that counted twice | 139,308 | 0.4 min |
+| **all** | | **17,226,279** | |
 
 A large part of each run is the same every time: the instructions of the tool that runs the agents. The agent that led the project isn't in this table.

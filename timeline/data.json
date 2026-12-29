@@ -931,7 +931,7 @@
     "the author agent",
     "review"
    ],
-   "outcome": "It counts each connection once. The node was right all the time"
+   "outcome": "It counts each connection once. The node was right all the time. A node that is only a few over can still get past this test, which is open in issue 60"
   }
  ],
  "pull_requests": [
@@ -1323,10 +1323,10 @@
    "part": "tests",
    "failed": 0,
    "risk": "low",
-   "criticality": "low",
-   "path": "no person",
-   "because": "",
-   "state": "open",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "the criticality is medium",
+   "state": "merged",
    "branch": "steady-count"
   }
  ],
@@ -1883,6 +1883,20 @@
    "total_tokens": 145100,
    "seconds": 25.6,
    "pr": 57
+  },
+  {
+   "role": "reviewer",
+   "what": "a test that counted twice",
+   "total_tokens": 211493,
+   "seconds": 955.9,
+   "pr": 59
+  },
+  {
+   "role": "the person, played",
+   "what": "a test that counted twice",
+   "total_tokens": 139308,
+   "seconds": 21.9,
+   "pr": 59
   }
  ],
  "mutation": {
