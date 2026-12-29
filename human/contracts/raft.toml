@@ -103,14 +103,6 @@ rust = "fn(&mut Node<D>) -> Result<Vec<Envelope>, Error>"
 
 [[call]]
 on = "Node"
-name = "send_new_only"
-takes = ["yes or no"]
-returns = "nothing. A leader now sends each entry once, or again with every new one"
-example = "with yes, three proposals in a row send one entry each to node 1. With no, they send one, two and three"
-rust = "fn(&mut Node<D>, bool)"
-
-[[call]]
-on = "Node"
 name = "propose"
 takes = ["data"]
 returns = "the index of the new entry, and the messages that carry it to the others"

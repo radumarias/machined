@@ -3,7 +3,7 @@
 
 # Replication
 
-Page version 2. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md), [Store](store.md) and [Disk](disk.md). In the code: `minikv::raft`.
+Page version 3. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md), [Store](store.md) and [Disk](disk.md). In the code: `minikv::raft`.
 
 ## 1. Goal
 
@@ -26,7 +26,6 @@ classDiagram
     open(its number, the numbers of the other nodes, a disk)
     campaign()
     heartbeat()
-    send_new_only(yes or no)
     propose(data)
     step(a message for this node)
     role()
@@ -126,7 +125,6 @@ classDiagram
 | `Node.open` | its number, the numbers of the other nodes, a disk | the node as its files have it, as a follower | Corrupt, Io | `open 0, [1, 2]` on an empty disk: a follower in term 0 with an empty log |
 | `Node.campaign` | nothing | a request for a vote to every other node. The caller says that it is time for an election. A leader ignores it and returns no messages | Invalid, Poisoned, Io | node 0 in term 0: it is a candidate in term 1 now, and there are two messages, for nodes 1 and 2 |
 | `Node.heartbeat` | nothing | from a leader: an `Append` for every other node. From any other node: no messages | Poisoned | leader 0 gives two messages, for nodes 1 and 2 |
-| `Node.send_new_only` | yes or no | nothing. A leader now sends each entry once, or again with every new one | none | with yes, three proposals in a row send one entry each to node 1. With no, they send one, two and three |
 | `Node.propose` | data | the index of the new entry, and the messages that carry it to the others | Invalid, also when this node is not the leader. Poisoned, Io | `propose milk` on a new leader gives index 1 and two messages |
 | `Node.step` | a message for this node | the messages to send because of it | Invalid, Poisoned, Io | node 1 gets a request for a vote from node 0 and gives one message back: yes or no |
 | `Node.role` | nothing | what this node is at the moment | none | after a majority said yes: Leader |
@@ -151,15 +149,17 @@ An entry's data is bytes. The examples show it as words, in a cluster of the nod
   *Decided in:* [decision 5](../decisions/0005-a-failed-sync-and-a-warm-restart.md)
 * <a id="r5"></a>**R5 v1 Own term only.** A leader moves its commit index only to an entry of its own term, once a majority, itself included, has it.
 * <a id="r6"></a>**R6 v1 Old news is harmless.** Messages can be lost, repeated, delayed and reordered. An old `Append` never removes an entry that matches it, and `match_index` covers only what that message proved: `prev_index` plus its entries, or 0 when `ok` is false.
-* <a id="r8"></a>**R8 v1 Send once.** After `send_new_only(true)`, a leader that sent an entry to a node sends it to this node again only with a heartbeat, or when an answer from this node shows that it is missing there. After `send_new_only(false)`, and in a new node, each new entry travels together with all those that this node hasn't confirmed yet. It may be switched at any moment, and R1 to R7 hold either way.
+* <a id="r8"></a>**R8 v2 Send once.** A leader that sent an entry to a node sends it to this node again only with a heartbeat, or when an answer from this node shows that it is missing there.
   *Depends on:* [R3 v1](#r3), [R6 v1](#r6)
-  *Decided in:* [change 7](../changes/0007-flags.md)
+  *Decided in:* [change 7](../changes/0007-flags.md), [change 18](../changes/0018-settle-new-send.md)
 
 ## 4. Constraints
 
 * The caller decides when an election starts and carries the messages, so there is no clock and no network inside.
 * Its log is the file `raft`. How it is laid out is the author's choice, but every record is a codec frame.
 * The list of other nodes that `open` takes excludes the node's own number.
+* There is one way of sending, and nothing to choose. Until [change 18](../changes/0018-settle-new-send.md) a leader could also send everything unconfirmed again with each new entry. Nodes that still do so are in [N7](node.md#n7).
+* The messages and the file `raft` keep the form they had before that change.
 
 ## 5. When things fail
 

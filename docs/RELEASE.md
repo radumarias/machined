@@ -28,6 +28,8 @@ second while the others move on by 100 writes or more is not well.
 
 Each case ran five times. The numbers are the lowest and the highest.
 
+The flag was `new-send`. It is settled and gone since [change 18](../human/changes/0018-settle-new-send.md), so the script builds the program from the last commit that has it.
+
 <!-- release:start -->
 
 | What | Measured |

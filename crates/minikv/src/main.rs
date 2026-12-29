@@ -1,6 +1,7 @@
 //! The command line. Sections 5 and 6 of `human/contracts/CONTRACTS.md`.
 
 use minikv::disk::FsDisk;
+use minikv::flags::Flags;
 use minikv::store::{Error, Store, MAX_TTL};
 use std::fs::{File, TryLockError};
 use std::io::{self, BufRead, BufWriter, Write};
@@ -89,7 +90,7 @@ fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
         refuse_plain_store(dir)?;
         let _lock = lock(dir)?;
         refuse_plain_store(dir)?;
-        minikv::node::run(dir, id, &addrs)
+        minikv::node::run(dir, id, &addrs, Flags::new())
     };
     let Err(e) = run();
     store_error(e)

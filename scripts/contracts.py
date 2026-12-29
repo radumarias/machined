@@ -226,6 +226,18 @@ def diagram(api):
     return "\n".join(out + ["```"]) if api.get("type") else ""
 
 
+def const_value(c):
+    """A number, or a list of names: `names = ["a", "b"]`."""
+    return c["value"] if "names" not in c else ", ".join(f"`{n}`" for n in c["names"]) or "empty"
+
+
+def const_check(c):
+    """The names themselves are compared, because a count wouldn't notice one that is swapped for another."""
+    if "names" not in c:
+        return f"{c['name']} == {c['value'].replace(',', '_')}"
+    return " && ".join([f"{c['name']}.len() == {len(c['names'])}"] + [f'matches!({c["name"]}[{i}].as_bytes(), b"{n}")' for i, n in enumerate(c["names"])])
+
+
 def tables(api):
     out = []
     for t in api.get("type", []):
@@ -234,7 +246,7 @@ def tables(api):
         if rows:
             out += ["| Part | What it is |" if t.get("field") else "| One of | When |", "|---|---|"] + [f"| {a} | {cell(b)} |" for a, b in rows] + [""]
     if api.get("const"):
-        out += ["| Fixed number | Value | What for |", "|---|---:|---|"] + [f"| `{c['name']}` | {c['value']} | {cell(c['says'])} |" for c in api["const"]] + [""]
+        out += [f"| Fixed {'list' if all('names' in c for c in api['const']) else 'number'} | Value | What for |", "|---|---:|---|"] + [f"| `{c['name']}` | {const_value(c)} | {cell(c['says'])} |" for c in api["const"]] + [""]
     if api.get("call"):
         out += ["| Call | Takes | Returns | Errors | For example |", "|---|---|---|---|---|"]
         for c in api["call"]:
@@ -252,7 +264,7 @@ def rust_for(api):
     kinds = {t["name"]: t.get("kind", "struct") for t in api.get("type", [])}
     body = [f"mod {api['part']} {{", "    use minikv::disk::Disk;", *(f"    use {u};" for u in api["use"]), ""]
     for c in api.get("const", []):
-        body.append(f"    const _: () = assert!({c['name']} == {c['value'].replace(',', '_')});")
+        body.append(f"    const _: () = assert!({const_check(c)});")
     for t in api.get("type", []):
         name, type_args = t["name"], f"<{generic[t['name']].split(':')[0]}>" if t["name"] in generic else ""
         bounds = f"<{generic[name]}>" if name in generic else ""

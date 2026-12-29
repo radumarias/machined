@@ -1,0 +1,19 @@
+[package]
+name = "replace"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Simulated clusters with nodes of two versions, for the one check of rule N7."
+
+# On its own, because the older version is only there after scripts/prev.sh.
+[workspace]
+
+[dependencies]
+minikv = { path = "../../crates/minikv" }
+minikv-prev = { path = "../../.prev" }
+testkit = { path = "../../crates/testkit" }
+
+[profile.release]
+debug-assertions = true
+overflow-checks = true

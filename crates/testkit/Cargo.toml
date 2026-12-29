@@ -17,3 +17,7 @@ path = "src/bin/dst.rs"
 [[bin]]
 name = "trace"
 path = "src/bin/trace.rs"
+
+[[bin]]
+name = "minikv-test-node"
+path = "src/bin/minikv-test-node.rs"

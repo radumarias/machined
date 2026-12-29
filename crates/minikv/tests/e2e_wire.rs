@@ -1,5 +1,6 @@
 //! One real node, and this test plays the two others. Only from there can one see what a node
-//! really sends, and so whether a flag reaches the replication.
+//! really sends. The form of the messages is written out here once more, so it can't change by
+//! mistake, and nodes with the program from before can read it (N7).
 
 use minikv::codec::{decode_frame, encode_frame};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -75,9 +76,9 @@ fn first_with(seen: &Receiver<(u64, u64)>, index: u64) -> u64 {
     }
 }
 
-// rule: F3 v1, R8 v1
+// rule: N7 v1, R8 v2
 #[test]
-fn f3_a_flag_changes_what_a_node_really_sends() {
+fn r8_a_real_node_sends_each_entry_once() {
     let listeners: Vec<_> = (0..3).map(|_| TcpListener::bind("127.0.0.1:0").unwrap()).collect();
     let addrs = listeners.iter().map(|l| l.local_addr().unwrap().to_string()).collect::<Vec<_>>().join(",");
     let dir = std::env::temp_dir().join(format!("minikv-wire-{}", std::process::id()));
@@ -107,17 +108,9 @@ fn f3_a_flag_changes_what_a_node_really_sends() {
         }
         panic!("no answer to {line}");
     };
-    // Node 2 never confirms anything. So the old way sends it everything again with each write.
-    let put = || {
+    // Node 2 never confirms anything.
+    for _ in 0..4 {
         let index = ask("put milk 2").strip_prefix("ok ").unwrap().parse().unwrap();
-        (index, first_with(&seen, index))
-    };
-    let old_way = [put(), put(), put()];
-    assert!(old_way.iter().all(|(index, sent)| sent == index), "off: everything unconfirmed goes out each time, {old_way:?}");
-    assert_eq!(ask("flag new-send on"), "ok");
-    let new_way = [put(), put(), put()];
-    assert!(new_way.iter().all(|(_, sent)| *sent == 1), "on: only the new entry goes out, {new_way:?}");
-    assert_eq!(ask("flag new-send off"), "ok");
-    let (index, sent) = put();
-    assert_eq!(sent, index, "off again: everything unconfirmed goes out");
+        assert_eq!(first_with(&seen, index), 1, "R8: only the new entry goes out with write {index}");
+    }
 }
