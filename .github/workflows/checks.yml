@@ -12,3 +12,17 @@ jobs:
         with: { path: "~/.cargo/registry\ntarget", key: "five-${{ hashFiles('Cargo.lock') }}" }
       - run: cargo clippy --workspace --all-targets -q -- -D warnings
       - run: cargo test --workspace -q
+  # The random tests that stay: each target that is in fuzz/ runs every time.
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\n~/.cargo/bin/cargo-fuzz\nfuzz/target", key: "five-fuzz-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.toml') }}" }
+      - run: rustup toolchain install nightly --profile minimal
+      - run: command -v cargo-fuzz || cargo install --locked cargo-fuzz
+      - run: |
+          for target in $(cargo +nightly fuzz list); do
+            cargo +nightly fuzz run "$target" -- -max_total_time=20 -verbosity=0
+          done

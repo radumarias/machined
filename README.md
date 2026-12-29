@@ -13,3 +13,5 @@ The other commands are `del`, `scan`, `count`, `load`, `compact`, `repair`, `bac
 - `crates/reference`: a slow and simple store that the tests compare the real one with.
 
 `cargo test --workspace` runs everything.
+
+`fuzz/` has programs that try random input. They run on GitHub for each pull request: `cargo +nightly fuzz run decode`, `open` and `ops`.
