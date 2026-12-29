@@ -265,11 +265,31 @@ impl Client {
 // rule: N3 v1, N5 v1
 #[test]
 fn n5_a_node_comes_back_when_clients_hold_every_place() {
-    let mut c = Cluster::start("full");
+    comes_back("full", 0);
+}
+
+/// The same, while others connect, say nothing, and connect again as soon as they are closed.
+// rule: N3 v1, N5 v1
+#[test]
+fn n5_a_node_comes_back_when_silent_connections_keep_coming() {
+    comes_back("full-silent", 200);
+}
+
+fn comes_back(name: &str, silent: usize) {
+    let mut c = Cluster::start(name);
     let (full, _) = c.write("put a 1", FIRST);
     let (back, third) = ((full + 1) % 3, (full + 2) % 3);
     let mut writer = Client::connect(&c.addrs[full]).unwrap();
-    let _crowd = Crowd::hold(&c, full);
+    let crowd = Crowd::hold(&c, full);
+    for _ in 0..silent {
+        let (stop, addr) = (crowd.0.clone(), c.addrs[full].clone());
+        std::thread::spawn(move || {
+            while !stop.load(Ordering::SeqCst) {
+                let _ = TcpStream::connect(&addr).and_then(|mut conn| conn.read(&mut [0]));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        });
+    }
     c.kill(back);
     // More than one message holds. To get the rest, the node has to answer the first one.
     for i in 0..8 {
