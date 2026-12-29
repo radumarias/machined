@@ -61,3 +61,4 @@ Word for word, as speech recognition wrote it down, with its mistakes. The tool 
 * <a id="sim-change-18-later"></a>**sim-change-18-later**, 2026-12-29 12:26 UTC, this repository, human/changes/0018-settle-new-send.md: What to say about the way back, asked while the code was being tried, and the pages joined with repair.
 * <a id="sim-change-22"></a>**sim-change-22**, 2026-12-29 10:16 UTC, this repository, human/changes/0022-repair.md: The brief, the corrections and the acceptance of repair.
 * <a id="sim-change-22-later"></a>**sim-change-22-later**, 2026-12-29 11:02 UTC, this repository, human/changes/0022-repair.md: The corrections of S18, S20 and S21, after the code was written, and the pages joined with counting and with keys that end.
+* <a id="sim-change-42"></a>**sim-change-42**, 2026-12-29 12:22 UTC, this repository, human/changes/0042-repair-keeps-more.md: The answers to what an attack on repair found after the merge.

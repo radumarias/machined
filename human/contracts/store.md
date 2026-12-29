@@ -3,7 +3,7 @@
 
 # Store
 
-Page version 3. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
+Page version 7. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -39,6 +39,7 @@ classDiagram
   class SetAside {
     the number at the end of the names of the files that were set aside
     how many writes at least were given up, or nothing if it cant tell whether writes are missing
+    whether it may only have been a power cut nothing was broken but some entries of the note in wal.synced, and not all of them
   }
   class Error {
     <<one of>>
@@ -63,6 +64,7 @@ classDiagram
 |---|---|
 | `number` | the number at the end of the names of the files that were set aside |
 | `given_up` | how many writes at least were given up, or nothing if it can't tell whether writes are missing |
+| `perhaps_power_cut` | whether it may only have been a power cut: nothing was broken but some entries of the note in `wal.synced`, and not all of them |
 
 **Error:** Why a call was refused.
 
@@ -132,9 +134,10 @@ About `repair`:
 
 * The files that it sets aside are named `<old name>.damaged-<n>`, for example `wal.damaged-1`. `n` is the smallest number from 1 that no file set aside earlier has, and all files of one repair get the same.
 * Only the files of the store are set aside. Not `lock`, not `raft`, not `raft.synced`, and no files that an earlier `repair` set aside.
-* Nothing in `minikv` uses the content of a file that was set aside, and nothing changes or removes it.
+* Nothing in `minikv` uses the content of a file that was set aside, and nothing changes or removes it. The one exception: `repair` reads it to compare it with the store ([S17](#s17)), and never brings anything from it back.
+* A power cut while the note is written can leave its last entry half there. Nothing is lost then, but nobody can tell it from damage. So `repair` sets the files aside, and if nothing else was broken, its sentence says that it may only have been a power cut. If every entry of the note is broken it doesn't say so, because a power cut can't do that.
 * The files set aside can still hold keys that were deleted or have ended. If they hold something secret, delete them yourself when you no longer need them. `minikv` never does.
-* It needs free space for a second copy of the store. It uses the same layout as before, so a program without `repair` can read a repaired store if it could read it before the damage.
+* It needs free space for a second copy of the store, and for the new files until they replace the old ones. It uses the same layout as before, so a program without `repair` can read a repaired store if it could read it before the damage.
 * If another command opened the store first, it may already have cut off the end, and `repair` can't bring that back.
 * On a store that is fine, `repair` only reports the last write it can read. This answer doesn't make that write any safer than it was. When `repair` did set files aside, its answer promises as much as a `sync`.
 * It is not behind a flag. Flags belong to a running node, and nothing changes until somebody calls it.
@@ -149,16 +152,16 @@ About `repair`:
   *Depends on:* [C2 v1](codec.md#c2)
 * <a id="s14"></a>**S14 v1 A time that can't be.** `put_ttl` with 0 seconds or more than `MAX_TTL` is `Invalid`. Nothing changes and no number is used.
   *Depends on:* [S2 v1](#s2)
-* <a id="s16"></a>**S16 v1 Repair keeps the start.** After `repair` the state is exactly the first `p` writes, with `last_seq() == p`, and `p` is the largest number for which every write from 1 to `p` can still be read. This holds whatever bytes the files hold. A write can be read if it is undamaged in the log, or if a compaction put it into `snapshot` and that whole file is undamaged. The writes after `p` count as never made: the next write gets `p + 1`, and S2, S3 and S4 go on from `p`.
+* <a id="s16"></a>**S16 v2 Repair keeps the start.** After `repair` the state is exactly the first `p` writes, with `last_seq() == p`, and `p` is the largest number for which every write from 1 to `p` can still be read. This holds whatever bytes the files hold. A write can be read if it is undamaged in the log, or if a compaction put it into `snapshot` and everything that the compaction wrote there is undamaged. Bytes that stand behind it in that file don't count, and they are gone from it after `repair`. The writes after `p` count as never made: the next write gets `p + 1`, and S2, S3 and S4 go on from `p`.
   *Depends on:* [C4 v1](codec.md#c4), [S2 v1](#s2), [S3 v1](#s3), [S4 v1](#s4)
-* <a id="s17"></a>**S17 v1 Repair destroys nothing.** If `open` would return `Corrupt`, or if `repair` would cut something off the log, `repair` first sets the files aside: each file that the store had, damaged or not, is afterwards there byte for byte as it was, under its name with `.damaged-<n>` added. Files that were set aside earlier stay as they are, and get no copy.
+* <a id="s17"></a>**S17 v3 Repair destroys nothing.** If `open` would return `Corrupt`, or if `repair` would cut something off the log, or if any entry of the note in `wal.synced` is damaged or only half there, `repair` first sets the files aside: each file that the store had, damaged or not, is afterwards there byte for byte as it was, under its name with `.damaged-<n>` added. Files that were set aside earlier stay as they are, and get no copy. If any earlier set is byte for byte what the store has now, with no file more or less, `repair` uses that set and its number and makes no new one. New files that `repair` writes have names that end in `.unfinished` until they are whole, and never `store.tmp`. So a try that failed adds no file to the store, and trying again after a full disk doesn't need more room.
   *Depends on:* [S6 v1](#s6)
-* <a id="s18"></a>**S18 v2 Repair leaves a good store alone.** A store is fine if `open` takes it and `repair` would cut nothing off the log. Then `repair` does what `open` does, and sets no file aside. It also makes sure that the names of the files survive a power cut. This changes no file. If that fails, there is an error and no `ok`. So if the last program that used the store ended normally, no file changes and none is added. Whenever `repair` would cut something off the log, it first sets the files aside, even if the other commands take the store.
-  *Depends on:* [S17 v1](#s17)
+* <a id="s18"></a>**S18 v3 Repair leaves a good store alone.** A store is fine if `open` takes it, `repair` would cut nothing off the log, and every entry of the note in `wal.synced` is whole. Then `repair` does what `open` does, and sets no file aside. It also makes sure that the names of the files survive a power cut. This changes no file. If that fails, there is an error and no `ok`. So if the last program that used the store ended normally, no file changes and none is added. Whenever a store isn't fine, `repair` first sets the files aside, even if the other commands take the store.
+  *Depends on:* [S17 v3](#s17)
 * <a id="s19"></a>**S19 v1 Repair can be interrupted.** After `repair` returned the store, a crash takes back nothing that it repaired. If a crash or a failed disk stops `repair` at any moment, `open` afterwards returns `Corrupt`, or gives the store that S16 promises, and never anything else. Every file from before is there as a whole, under its old name or set aside, and a further `repair` ends with the same `p`. A file with `.damaged-<n>` in its name is always whole. A copy that isn't finished has another name, and not the name of a file of the store. The next `repair` may remove it.
-  *Depends on:* [the disk's crash rules](disk.md), [S16 v1](#s16), [S17 v1](#s17)
-* <a id="s20"></a>**S20 v2 Repair says what it gave up.** If `repair` set files aside, it answers with their number `n`. If the note in `wal.synced`, as it was before, can be read and shows a higher number than the last write kept, the answer also has the difference: at least so many writes were given up. If not, it says that it can't tell whether writes are missing. On a store that is fine it says none of this. If `repair` fails after it set files aside, its error message says the same, and that `repair` should run again.
-  *Depends on:* [S16 v1](#s16), [S18 v2](#s18)
+  *Depends on:* [the disk's crash rules](disk.md), [S16 v2](#s16), [S17 v3](#s17)
+* <a id="s20"></a>**S20 v3 Repair says what it gave up.** If `repair` set files aside or used an earlier set, it answers with their number `n`. If the note in `wal.synced`, as it was before, can be read and shows a higher number than the last write kept, the answer also has the difference: at least so many writes were given up. If not, it says that it can't tell whether writes are missing. On a store that is fine it says none of this. If `repair` fails after it set files aside, its error message says the same, and that `repair` should run again.
+  *Depends on:* [S16 v2](#s16), [S18 v3](#s18)
 * <a id="s21"></a>**S21 v2 No store, no repair.** If none of the files `wal`, `wal.synced` and `snapshot` is there, `repair` returns `Invalid` and changes nothing. A `repair` that was stopped halfway never leads to this when it runs again. If the folder doesn't exist, `repair` doesn't make it. In a folder that exists, an empty file `lock` may stay behind. It is not a store.
 
 ## 6. Out of scope

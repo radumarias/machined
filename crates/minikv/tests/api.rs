@@ -187,9 +187,10 @@ mod store {
         needs::<SetAside>();
     }
     fn _setaside_is(x: SetAside) {
-        let SetAside { number, given_up } = x;
+        let SetAside { number, given_up, perhaps_power_cut } = x;
         let _: u64 = number;
         let _: Option<u64> = given_up;
+        let _: bool = perhaps_power_cut;
     }
     fn _error_can() {
         fn needs<T: std::fmt::Debug + std::fmt::Display + std::error::Error>() {}

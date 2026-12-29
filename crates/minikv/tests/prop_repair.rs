@@ -1,6 +1,6 @@
 //! Random stores with random damage in one place, and what must be left of them. Rules S16 to S20.
 //! What can still be read is worked out here from where each write ended in the log, and not by reading it again.
-use minikv::codec::Op;
+use minikv::codec::{decode_frame, Op};
 use minikv::disk::Disk;
 use minikv::store::{Error, Store};
 use testkit::store_sim::random_op_at;
@@ -62,6 +62,11 @@ fn spoil(bytes: &mut Vec<u8>, at: usize, rng: &mut Rng) {
     }
 }
 
+/// Whether every entry of the note is whole. If not, S17 wants the files set aside, also when `open` takes the store.
+fn is_whole(note: Option<&Vec<u8>>) -> bool {
+    note.is_none_or(|bytes| bytes.chunks(24).all(|entry| decode_frame(entry).is_ok()))
+}
+
 /// Damages one file. Returns how many writes can still be read.
 fn damage(made: &Made, rng: &mut Rng) -> usize {
     let all = made.states.len() - 1;
@@ -69,6 +74,12 @@ fn damage(made: &Made, rng: &mut Rng) -> usize {
     let name = &names[rng.below(names.len())];
     let mut bytes = made.disk.file(name).unwrap();
     let at = rng.below(bytes.len());
+    if name == "snapshot" && rng.percent(40) {
+        // Behind the snapshot, and all of it can still be read.
+        let extra = if rng.percent(50) { bytes.clone() } else { rng.bytes(1 + at) };
+        made.disk.set_file(name, [bytes, extra].concat());
+        return all;
+    }
     if rng.percent(10) {
         let mut disk = made.disk.clone();
         disk.remove(name).unwrap();
@@ -86,7 +97,7 @@ fn damage(made: &Made, rng: &mut Rng) -> usize {
     }
 }
 
-// rule: S12 v1, S16 v1, S17 v1, S18 v2, S19 v1, S20 v2
+// rule: S12 v1, S16 v2, S17 v3, S18 v3, S19 v1, S20 v3
 #[test]
 fn s16_after_any_damage_every_write_before_it_is_there() {
     for seed in 0..3000 {
@@ -95,6 +106,7 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
         let kept = if rng.percent(90) { damage(&made, &mut rng) } else { made.states.len() - 1 };
         let disk = &made.disk;
         let before: Vec<_> = disk.file_names().into_iter().map(|n| (n.clone(), disk.file(&n).unwrap())).collect();
+        let note_is_whole = is_whole(disk.file("wal.synced").as_ref());
         let as_opened = disk.fork();
         let opened = Store::open(as_opened.clone());
 
@@ -117,13 +129,19 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
         assert_eq!(seen(disk), made.states[kept], "S16, S12: seed {seed}");
 
         if !stopped {
+            let opens = opened.is_ok();
             match (&aside, opened) {
                 (None, Err(e)) => panic!("S17: seed {seed}: nothing set aside, but open said {e:?}"),
-                (None, Ok(s)) => assert_eq!(s.last_seq(), kept as u64, "S18: seed {seed}"),
+                (None, Ok(s)) => {
+                    assert_eq!(s.last_seq(), kept as u64, "S18: seed {seed}");
+                    assert!(note_is_whole, "S17: seed {seed}: a damaged note without a copy");
+                }
                 (Some(aside), opened) => {
                     assert_eq!(aside.number, 1, "S17: seed {seed}");
-                    assert!(opened.is_err() || disk.file("wal.damaged-1") != disk.file("wal"), "S18: seed {seed}: a good store was set aside");
+                    assert!(opened.is_err() || !note_is_whole || disk.file("wal.damaged-1") != disk.file("wal"), "S18: seed {seed}: a good store was set aside");
                     assert!(aside.given_up.is_none_or(|n| n > 0 && n as usize <= made.synced - kept), "S20: seed {seed}: {aside:?}");
+                    // Only one file was damaged. If it was the note, nothing else was.
+                    assert_eq!(aside.perhaps_power_cut, opens && !note_is_whole, "S20: seed {seed}: {aside:?}");
                 }
             }
             if aside.is_none() {
@@ -147,7 +165,7 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
 }
 
 /// Files that no store ever wrote, some with whole frames in them.
-// rule: S16 v1, S21 v2
+// rule: S16 v2, S21 v2
 #[test]
 fn s16_any_files_can_be_repaired() {
     for seed in 0..3000 {

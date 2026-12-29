@@ -56,3 +56,11 @@ Written by a separate agent from the [criteria](../changes/0018-settle-new-send.
 ffc1cf63df9b1ed4b75a9fbd0e9fb66c89f4f3e908abb542f75e5a3ab64efaf6  new-send-only.rs
 428c0ca501882c6dc236612b396cddfb9d060d27f92640dda9164026447ff07a  new-send-only-once.rs
 ```
+
+## Change 42, repair gives up less
+
+Written by a separate agent from the [criteria](../changes/0042-repair-keeps-more.md), without reading any code of the change or the code of the store before it, and kept on a branch of its own that the coding agent was told not to open. 17 tests.
+
+```
+5470a50307e36b458409475823a815e88711cc31089c51d313c28461d7de6498  repair-keeps-more.rs
+```
