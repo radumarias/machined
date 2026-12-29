@@ -26,7 +26,7 @@ One agent made 20 small changes to the finished code, at commit `8954b17`. 16 br
 
 **All tools together: 13 of 16.** No tool alone found more than 7. What got past all of them: b05 (decode_record no longer rejects a payload above MAX_PAYLOAD, so it accepts records that encode_record refuses); b11 (The time limit for a line became a limit for each read, so a client that sends a byte now and then keeps its place forever); b18 (The size of an entry's header leaves out the tag byte, so data one byte too large passes the check and then doesn't fit in a frame).
 
-**The blind review found 16 of 16, and cleared the harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews were the first to find F5, F8, F12, F16, F18, F21, F22, F26, F27, F28, F30, F39, F40, F43, F45, F47, F48 and F49, and missed F7, F9, F11, F13, F17, F26, F31, F32, F37, F41, F46, F48, F50 and F51.
+**The blind review found 16 of 16, and cleared the harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews were the first to find F5, F8, F12, F16, F18, F21, F22, F26, F27, F28, F30, F39, F40, F43, F45, F47, F48 and F49, and missed F7, F9, F11, F13, F17, F26, F31, F32, F37, F41, F46, F48, F50, F51 and F52.
 
 **Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.
 
@@ -72,14 +72,14 @@ cargo-mutants 27.1 changes the code in small ways and runs the tests. The number
 
 | Check | Good runs | Middle time |
 |---|---:|---:|
-| deep | 59 | 295 s |
-| quick | 89 | 89 s |
-| compare | 81 | 64 s |
-| hidden | 75 | 9 s |
+| deep | 60 | 295 s |
+| quick | 90 | 90 s |
+| compare | 82 | 65 s |
+| hidden | 76 | 9 s |
 | review | 20 | 5 s |
 | test | 6 | 95 s |
 
-133 runs so far, 1036 minutes as GitHub counts them, about $6.22 at list price.
+135 runs so far, 1053 minutes as GitHub counts them, about $6.32 at list price.
 
 ### Agents
 
@@ -164,6 +164,8 @@ Recorded as the phases ran. `total_tokens` is the one number the tool reports fo
 | author | backup: E13 a second time, not used, because two agents were told to build it | 262,750 | 13.5 min |
 | the person, played | backup: the second yes | 153,239 | 0.7 min |
 | reviewer | the report on three ways | 244,299 | 5.9 min |
-| **all** | | **16,479,095** | |
+| reviewer | the report on three ways, second look | 251,283 | 5.9 min |
+| the person, played | the report on three ways | 145,100 | 0.4 min |
+| **all** | | **16,875,478** | |
 
 A large part of each run is the same every time: the instructions of the tool that runs the agents. The agent that led the project isn't in this table.
