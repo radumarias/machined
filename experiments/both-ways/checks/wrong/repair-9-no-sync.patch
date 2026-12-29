@@ -1,0 +1,15 @@
+repair-9-no-sync: copies the damaged file without a sync before the old one is replaced
+Caught by: repair-crash
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:58.018560256 +0000
+@@ -202,7 +202,7 @@
+                         break;
+                     }
+                 }
+-                s.replace(&copy, data)?;
++                s.disk.append(&copy, data)?;
+             }
+             Ok(())
+         })?;

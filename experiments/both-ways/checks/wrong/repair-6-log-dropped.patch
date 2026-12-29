@@ -1,0 +1,14 @@
+repair-6-log-dropped: with a damaged snapshot the log is replaced, and no copy of it stays
+Caught by: repair-snapshot
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.998364333 +0000
+@@ -195,6 +195,7 @@
+         store.on_disk(|s| {
+             for (name, data) in &old {
+                 let Some(data) = data else { continue };
++                if *name == WAL && read_log(&s.disk, read_note(&s.disk).ok().flatten()).is_ok_and(|l| !l.bad_tail) { continue; }
+                 let mut copy = String::new();
+                 for n in 1.. {
+                     copy = format!("{name}.damaged-{n}");

@@ -54,6 +54,8 @@ A flag switches behavior. It doesn't change files that were already written. If 
 
 [This was tried](../experiments/release/format.sh), also staged, with the check that compares every pull request with `main`:
 
+A *simulated life* is one run of the store on a pretend disk: a few dozen writes in a random order, with power cuts and failing disk calls in between, and then a look at what is left.
+
 <!-- format:start -->
 
 | Release | Can the new program open old stores? | Can the old program open new stores? |

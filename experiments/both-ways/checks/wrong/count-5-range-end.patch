@@ -1,0 +1,19 @@
+count-5-range-end: the end of the range is the prefix with 1 added to its last byte, which 0xff has no room for
+Caught by: count-bytes
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.840099858 +0000
+@@ -305,7 +305,11 @@
+     pub fn count(&self, prefix: &[u8]) -> usize {
+         let now = now();
+         let from = (Bound::Included(prefix), Bound::Unbounded);
+-        self.map.range::<[u8], _>(from).take_while(|(k, _)| k.starts_with(prefix)).filter(|(_, e)| alive(e, now)).count()
++        self.map.range::<[u8], _>(from).take_while(|(k, _)| {
++            let mut end = prefix.to_vec();
++            if let Some(last) = end.last_mut() { *last = last.wrapping_add(1); }
++            end.is_empty() || k.as_slice() < end.as_slice()
++        }).filter(|(_, e)| alive(e, now)).count()
+     }
+ 
+     /// The number of the last write, 0 when there is none.

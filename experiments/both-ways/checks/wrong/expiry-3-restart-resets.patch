@@ -1,0 +1,33 @@
+expiry-3-restart-resets: the seconds count from when the store is opened
+Caught by: ttl-restarts
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.887829417 +0000
+@@ -220,7 +220,7 @@
+ 
+     /// Until this many seconds from now.
+     pub fn put_for(&mut self, key: &[u8], value: &[u8], seconds: u64) -> Result<u64, Error> {
+-        let until = now().saturating_add(seconds.saturating_mul(1000));
++        let until = seconds.saturating_mul(1000);
+         self.write(vec![Op::PutUntil { key: key.to_vec(), value: value.to_vec(), until }])
+     }
+ 
+@@ -280,7 +280,7 @@
+             let (key, value) = (key.clone(), entry.0.clone());
+             let op = match entry.1 {
+                 None => Op::Put { key, value },
+-                Some(until) => Op::PutUntil { key, value, until },
++                Some(until) => Op::PutUntil { key, value, until: until.saturating_sub(now) },
+             };
+             snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
+         }
+@@ -371,7 +371,7 @@
+     for op in ops {
+         match op {
+             Op::Put { key, value } => map.insert(key, (value, None)),
+-            Op::PutUntil { key, value, until } => map.insert(key, (value, Some(until))),
++            Op::PutUntil { key, value, until } => map.insert(key, (value, Some(now().saturating_add(until)))),
+             Op::Delete { key } => map.remove(&key),
+         };
+     }

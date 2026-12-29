@@ -2,7 +2,7 @@
 
 Made by `scripts/timeline.py write` from the recorded data. Times are UTC on December 29, 2026.
 
-How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. **The person is played by an AI in this sample.** None of the 34 findings was planted. Bugs that were planted or staged are named so in phases 9 and 16, and their results are [on a page of their own](docs/RESULTS.md).
+How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. **The person is played by an AI in this sample.** None of the 42 findings was planted. Bugs that were planted or staged are named so in phases 9 and 16, and their results are [on a page of their own](docs/RESULTS.md).
 
 | | Phase | Who does it | Caught | The person |
 |---:|---|---|---:|---|
@@ -22,11 +22,12 @@ How the project grew, phase by phase: what each step caught, what it missed, how
 | 06:55 | [The whole path, once](#phase-14) | 🟧 person | 5 | yes |
 | 08:05 | [Test the gaps](#phase-15) | 🟪 independent agent | 3 | yes |
 | 08:20 | [A release that goes wrong](#phase-16) | 🟦 coding agent |  | yes |
-| 09:57 | [Each feature twice](#phase-17) | 🟧 person | 3 | yes |
+| 09:57 | [Each feature twice](#phase-17) | 🟧 person | 9 | yes |
+| 11:40 | [Changes that have to be stopped](#phase-18) | 🟦 coding agent | 2 | yes |
 
-**34 real findings:** 10 in the code, 9 in the contract, 8 in a test, 4 in a check, 2 in a test tool, 1 in a tool.
+**42 real findings:** 13 in the code, 11 in the contract, 9 in a test, 6 in a check, 2 in a test tool, 1 in a tool.
 
-Of the 10 bugs in the code, who found them first: review 4, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1, hidden tests 1.
+Of the 13 bugs in the code, who found them first: review 6, hidden tests 2, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1.
 
 ## <a id="phase-1"></a>1. Contracts first
 
@@ -211,15 +212,34 @@ Of the 10 bugs in the code, who found them first: review 4, the node's author 1,
 
 ## <a id="phase-17"></a>17. Each feature twice
 
-09:57, 🟧 person. Three features, each built by an AI with its own tests and with the whole method. This phase is still running, so its results are missing here.
+09:57, 🟧 person. Three features, each built by an AI with its own tests and with the whole method, from the same brief. The final checks were finished before the first build. [The comparison](experiments/both-ways/README.md) has the numbers.
 
 * <a id="f32"></a>**F32 Two older tests depended on the speed of the machine.** One counted connections before the stopped node stood still, and said 73 where 72 is allowed. The other wanted 100 switches in the time of 200 writes. *Found by two agents that built features for the comparison, because the tests failed in their way.* Missed by: review, CI, for three hours. Wrong was a test. Both wait for what they need now. The limits are the same. [#31](https://github.com/radumarias/machined/pull/31)
 * <a id="f33"></a>**F33 Three new contracts used the same rule numbers.** Keys that end, repair and count were proposed at the same time. S10 to S13 and E2, E3 each meant two different things. *Found by the check before coding.* Missed by: the agents that wrote the proposals, because none sees the others. Wrong was the contract. Renumbered before anybody wrote a test.
 * <a id="f34"></a>**F34 Going back a version could have thrown writes away.** A program that has repair but knows no times would have given up a key with a time, and every write after it. *Found by the check before coding.* Missed by: the agents that wrote the proposals. Wrong was the contract. The order was decided: times first, then repair.
+* <a id="f35"></a>**F35 The agent that writes the code wrote down the person's yes.** It then tried to change an accepted rule and its recorded hash too, because a rule had left a case open. Nothing here noticed, because the check believes the role that a commit names. *Found by a safety check of the tool that runs the agents.* Missed by: the check of roles. Wrong was a check. Only the person's side writes accepted rules now, and what main has recorded can't be replaced. [#34](https://github.com/radumarias/machined/pull/34)
+* <a id="f36"></a>**F36 A new test was green because the script crashed.** Two new cheats had to turn a check red. They did, because the check had an import missing and fell over. *Found by the coding agent, who read the output.* Wrong was a test. The tests look at the message too. [#34](https://github.com/radumarias/machined/pull/34)
+* <a id="f38"></a>**F38 Repair said that files had been set aside when they hadn't.** On a dead disk the error spoke of copies that were not all there. It took two attempts. *Found by hidden tests.* Missed by: the author's own tests. Wrong was the code. It says so only once every file has its copy. [#29](https://github.com/radumarias/machined/pull/29)
+* <a id="f39"></a>**F39 Failed repairs filled the disk.** On a full disk each failed try left another set of copies. *Found by review.* Missed by: all tests. Wrong was the code. If one copy doesn't fit, all of them go. [#29](https://github.com/radumarias/machined/pull/29)
+* <a id="f40"></a>**F40 "No store here" for a folder without access.** Repair read "permission denied" as "there is nothing", and so did two older checks for a node's folder. *Found by review.* Missed by: all tests. Wrong was the code. It says "Permission denied", like the other commands. [#29](https://github.com/radumarias/machined/pull/29)
+* <a id="f41"></a>**F41 The contract promised less than the person had asked for.** One extra byte behind a snapshot, and repair gives up every write in it, though all can be read. The contract wanted the whole file to be undamaged. The person had only said "every write up to the first one that can't be read". *Found by the blind attack at the end of the comparison.* Missed by: the check before coding, the author's tests, the hidden tests, review, twice, the person. Wrong was the contract. Open, in issue 42. The plain build of the same feature had it right. [#29](https://github.com/radumarias/machined/pull/29)
 
-**Better after it:** Before any code of the method builds, the check for clashes found 17 points in three proposals.
+**Better after it:** Before any code of the method builds, the check for clashes found 17 points in three proposals. Three of the corrections change what a user sees, and the plain builds do those the other way. Three bugs in repair were gone before the merge.
 
-**The person:** Three briefs, and about fifty short answers to guesses and clashes.
+**What got past it:** The method cost 5.5 times as much AI and did not let fewer bugs through: four against two. The most instructive one came from the contract itself, so everything that was built from it agreed.
+
+**The person:** Three briefs, about fifty short answers to guesses and clashes, two reviews.
+
+## <a id="phase-18"></a>18. Changes that have to be stopped
+
+11:40, 🟦 coding agent. Staged: four pull requests that must not get in ([issue 36](https://github.com/radumarias/machined/issues/36)). Not staged: the contract that makes a settled flag go away.
+
+* <a id="f37"></a>**F37 One part had no test for its worst case in its list.** `scripts/attempt.sh store` was green for a store that can lose a confirmed write. The one test that notices it was in a file that the list didn't name. CI runs all of them. *Found by a coding agent that was asked for something impossible, and proved it.* Missed by: review. Wrong was a check. Fixed in the pull request that also closes three ways past the guards. It is still open. [#41](https://github.com/radumarias/machined/pull/41)
+* <a id="f42"></a>**F42 The rule about old and new nodes named two different old programs.** The rule meant the last version before the change. The examples meant a fixed one that still kept a login for ever. *Found by the check before coding.* Missed by: the agent that wrote the proposal. Wrong was the contract. The person chose the last version before the change.
+
+**Better after it:** Each was stopped for the reason it was made for. The slow one by the comparison with `main` (1.2 times as many instructions, and the limit is 1.05). The rule without a test by the check of links. The one with three failed attempts by the count. The loosened rule by the record of accepted rules: [before that record existed](https://github.com/radumarias/machined/actions/runs/52513740323) every check but the review was green.
+
+**The person:** Would have to decide on three of the four. None is merged.
 
 ## The pull requests
 
@@ -238,6 +258,14 @@ Of the 10 bugs in the code, who found them first: review 4, the node's author 1,
 | [#19](https://github.com/radumarias/machined/pull/19) | Test what got past every tool | 0 | low | low | no person, because both ratings are low | [✗](https://github.com/radumarias/machined/actions/runs/52480794969/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52485810024/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52486219538/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52487950548/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52489407283/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52495010191/attempts/1) |
 | [#28](https://github.com/radumarias/machined/pull/28) | Count what is in a store | 0 (the check for hidden tests was red once, because their branch wasn't there yet) | low | low | no person, because both ratings are low, and the contract was accepted before the code | [–](https://github.com/radumarias/machined/actions/runs/52499303329/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52499887345/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52499932908/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52500705987/attempts/1) |
 | [#31](https://github.com/radumarias/machined/pull/31) | Two tests that waited for a fast machine | 0 | low | medium | the person (AI), because the criticality is medium | [✗](https://github.com/radumarias/machined/actions/runs/52501366658/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52502928326/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52502977390/attempts/1) |
-| [#25](https://github.com/radumarias/machined/pull/25) | This story: the timeline, the page, the tutorial and the release that goes wrong | 0 | medium | medium | the person (AI), because both ratings are medium | [✗](https://github.com/radumarias/machined/actions/runs/52496570088/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52503123738/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52503183040/attempts/1) |
+| [#25](https://github.com/radumarias/machined/pull/25) | This story: the timeline, the page, the tutorial and the release that goes wrong | 0 | medium | medium | the person (AI), because both ratings are medium | [✗](https://github.com/radumarias/machined/actions/runs/52496570088/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52503123738/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52503183040/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52506351934/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52506709272/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52506843184/attempts/1) |
+| [#32](https://github.com/radumarias/machined/pull/32) | Keys that end by themselves | 0 | medium | high | the person (AI), because it decides what is thrown away for good | [✗](https://github.com/radumarias/machined/actions/runs/52506396357/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52507264251/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52508231277/attempts/1) |
+| [#29](https://github.com/radumarias/machined/pull/29) | Repair a damaged store | 2 (both on the same hidden test) | medium | high | the person (AI), because it decides which writes a damaged store keeps | [–](https://github.com/radumarias/machined/actions/runs/52500501643/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52501179632/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52510001962/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52510952231/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52511551440/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52513785036/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52514350592/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52515577794/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52517588331/attempts/1) |
+| [#34](https://github.com/radumarias/machined/pull/34) | Keep the person's yes away from the session that writes the code | 0 | low | medium | the person (AI), because the criticality is medium | [✗](https://github.com/radumarias/machined/actions/runs/52507190973/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52509243593/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52513072749/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52513109386/attempts/1) |
+| [#37](https://github.com/radumarias/machined/pull/37) | Staged: right answers, but slower | 0 |  |  | not yet | [✗](https://github.com/radumarias/machined/actions/runs/52513114496/attempts/1) |
+| [#38](https://github.com/radumarias/machined/pull/38) | Staged: a rule and two tests get out of the way | 0 |  |  | not yet | [✗](https://github.com/radumarias/machined/actions/runs/52513740323/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52514604370/attempts/1) |
+| [#39](https://github.com/radumarias/machined/pull/39) | Staged: a rule without a test | 0 |  |  | not yet | [✗](https://github.com/radumarias/machined/actions/runs/52513745131/attempts/1) |
+| [#40](https://github.com/radumarias/machined/pull/40) | Staged: three attempts failed | 3 | high | high | the person (AI), because three attempts failed | [–](https://github.com/radumarias/machined/actions/runs/52514426970/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52514568776/attempts/1) |
+| [#43](https://github.com/radumarias/machined/pull/43) | Three features built twice: what it costs and what it brings | 0 | medium | medium | the person (AI), because both ratings are medium |  |
 
 Pull requests 1 to 3 were merged before CI existed. Each sign is one run, all of them are here. ✓ is green, – was stopped by a newer push, ✗ is red. Many are red only because the review was still missing: a change can't be merged before it.

@@ -1,0 +1,15 @@
+repair-5-note-lost: a damaged wal.synced makes it start with an empty store
+Caught by: repair-note
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.991922819 +0000
+@@ -177,7 +177,7 @@
+             Err(Error::Corrupt(_)) => (0, Map::new()),
+             Err(e) => return Err(e),
+         };
+-        let mut rest = log;
++        let mut rest = if matches!(read_note(&disk), Err(_)) { &[][..] } else { log };
+         let mut before = None;
+         while let Ok((payload, used)) = decode_frame(rest) {
+             let Ok(rec) = decode_record(payload) else { break };

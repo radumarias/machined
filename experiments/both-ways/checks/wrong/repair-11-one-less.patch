@@ -1,0 +1,14 @@
+repair-11-one-less: prints and keeps one write less than it could
+Caught by: repair-example
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:58.031905999 +0000
+@@ -185,6 +185,7 @@
+                 break;
+             }
+             before = Some(rec.seq);
++            if rec.seq == last + 1 && decode_frame(&rest[used..]).is_err() && rest.len() > used { break; }
+             if rec.seq == last + 1 {
+                 last = rec.seq;
+                 apply(&mut map, rec.ops);

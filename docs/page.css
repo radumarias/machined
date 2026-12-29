@@ -220,3 +220,11 @@ td.num { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The guesses that a reader can change. */
+.guesses { display: grid; gap: .8rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin: 1rem 0; }
+.guesses label { display: flex; flex-direction: column; gap: .25rem; }
+.guesses label.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: .5rem; }
+.guesses input[type=number] { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--control); border-radius: 6px; padding: .4rem .6rem; min-height: 2.5rem; max-width: 12rem; }
+.guesses input[type=checkbox] { width: 1.2rem; height: 1.2rem; accent-color: var(--link); }
+#guess-result { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .8rem 1rem; }

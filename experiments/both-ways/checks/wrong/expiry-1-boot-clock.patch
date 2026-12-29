@@ -1,0 +1,20 @@
+expiry-1-boot-clock: counts from the start of the machine
+Caught by: ttl-reboot
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.873838997 +0000
+@@ -33,7 +33,12 @@
+ type Entry = (Vec<u8>, Option<u64>);
+ 
+ pub fn now() -> u64 {
+-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
++    {
++        extern "C" { fn clock_gettime(id: i32, t: *mut [i64; 2]) -> i32; }
++        let mut t = [0i64; 2];
++        unsafe { clock_gettime(1, &mut t) };
++        t[0] as u64 * 1000 + t[1] as u64 / 1_000_000
++    }
+ }
+ 
+ fn alive(entry: &Entry, now: u64) -> bool {

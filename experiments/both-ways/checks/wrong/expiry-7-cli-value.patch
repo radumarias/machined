@@ -1,0 +1,15 @@
+expiry-7-cli-value: the command line looks for a ttl inside the value too
+Caught by: ttl-cli-values
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:57.914156407 +0000
+@@ -33,7 +33,7 @@
+     let args: Vec<_> = std::env::args_os().skip(1).collect();
+     let bytes: Vec<&[u8]> = args.iter().map(|a| a.as_encoded_bytes()).collect();
+     let command = match bytes[..] {
+-        [_, b"put", key, value] => Command::Put(key, value),
++        [_, b"put", key, value] => with_ttl(key, value).unwrap_or(Command::Put(key, value)),
+         [_, b"put", key, value, b"ttl", seconds] => match parse_seconds(seconds) {
+             Some(seconds) => Command::PutFor(key, value, seconds),
+             None => return wrong_usage("ttl takes a whole number of seconds"),

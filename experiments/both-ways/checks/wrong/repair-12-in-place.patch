@@ -1,0 +1,17 @@
+repair-12-in-place: cuts the log in place and keeps no copy
+Caught by: repair-example
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:58.038624347 +0000
+@@ -194,7 +194,9 @@
+         let mut store = Store { disk, map, last_seq: last, synced: last, log_start: last, owns_note: false, poisoned: false };
+         store.on_disk(|s| {
+             for (name, data) in &old {
+-                let Some(data) = data else { continue };
++                let Some(_) = data else { continue };
++                if s.poisoned || !name.is_empty() { continue; }
++                let data = &Vec::new();
+                 let mut copy = String::new();
+                 for n in 1.. {
+                     copy = format!("{name}.damaged-{n}");

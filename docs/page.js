@@ -261,6 +261,63 @@ function pulls() {
   else $('open-pulls').remove();
 }
 
+// ---------------------------------------------------------------- each feature twice
+
+const dollars = n => `$${n.toFixed(2)}`;
+
+function twice() {
+  const { cases, estimates } = D.both_ways;
+  const both = ['plain', 'method'];
+  const all = (side, value) => sum(cases.map(c => value(c[side])));
+  const ai = { plain: all('plain', s => s.dollars), method: all('method', s => s.dollars) };
+  const through = side => all(side, s => s.blind.length);
+  $('twice-result').textContent = `The method cost ${(ai.method / ai.plain).toFixed(1)} times as much AI, ${dollars(ai.method)} against ${dollars(ai.plain)}. ${plural(through('method'), 'bug')} got through with it, and ${count(through('plain'))} without it.`;
+  const row = (name, value) => [name, ...cases.flatMap(c => both.map(side => value(c[side])))];
+  $('twice-table').append(table(['', ...cases.flatMap(c => [{ name: `${c.title}, plain`, num: true }, { name: 'With the method', num: true }])], [
+    row('AI, at list price', s => dollars(s.dollars)),
+    row('Time the AI worked', s => duration(s.ai_seconds)),
+    row('CI, minutes', s => count(s.ci_minutes)),
+    row('Changed lines of the product', s => count(s.changed_lines.product)),
+    row('Most complex function', s => count(s.highest_complexity)),
+    row('Final checks passed', s => `${s.final_checks[0]} of ${s.final_checks[1]}`),
+    row('Bugs that got through', s => count(s.blind.length)),
+    row('Pull request', s => pull(s.pr)),
+  ]));
+  const bugs = side => cases.flatMap(c => c[side].blind.map(b => h('li', {}, h('strong', {}, `${c.title}, ${b.severity}: `), rich(sentence(b.what)))));
+  $('twice-bugs').append(h('h4', {}, 'Plain'), h('ul', {}, bugs('plain')), h('h4', {}, 'With the method'), h('ul', {}, bugs('method')));
+  calculator(estimates, {
+    extra: ai.method - ai.plain,
+    lines: all('plain', s => s.changed_lines.product + s.changed_lines.tests),
+    words: all('method', s => s.words_to_read), answers: all('method', s => s.asked_before),
+    bugs: { plain: through('plain'), method: through('method') },
+  });
+}
+
+/** The guesses that a reader can change, and what they do to the total. */
+function calculator(guess, known) {
+  const fields = {
+    person_per_hour: 'Dollars for an hour of a person', review_lines_per_hour: 'Lines of plain code read in an hour',
+    reading_words_per_minute: 'Words read in a minute', minutes_per_answer: 'Minutes for each answer', hours_per_escaped_bug: 'Hours to repair a bug that got through',
+  };
+  const read = h('input', { type: 'checkbox', id: 'g-read', checked: true });
+  const input = id => h('input', { type: 'number', id: `g-${id}`, min: '0', step: 'any', inputmode: 'decimal', value: guess[id] });
+  $('guesses').append(h('label', { class: 'wide', for: 'g-read' }, read, ' A person reads all of the plain code'),
+    ...Object.entries(fields).map(([id, name]) => h('label', { for: `g-${id}` }, h('span', {}, name), input(id))));
+  const value = id => Math.max(0, Number($(`g-${id}`).value) || 0);
+  const per = (amount, id) => (value(id) ? amount / value(id) : 0);
+  const show = () => {
+    const reading = read.checked ? per(known.lines, 'review_lines_per_hour') : 0;
+    const asking = (per(known.words, 'reading_words_per_minute') + known.answers * value('minutes_per_answer')) / 60;
+    const repair = value('hours_per_escaped_bug');
+    const hours = { plain: reading + known.bugs.plain * repair, method: asking + known.bugs.method * repair };
+    const more = known.extra + (hours.method - hours.plain) * value('person_per_hour');
+    $('guess-result').textContent = `With these guesses a person spends ${hours.plain.toFixed(1)} hours on the plain builds and ${hours.method.toFixed(1)} on those with the method. `
+      + `Together with the measured AI cost, the method is ${dollars(Math.abs(more))} ${more > 0 ? 'more expensive' : 'cheaper'} for the three features.`;
+  };
+  $('guesses').addEventListener('input', show);
+  show();
+}
+
 // ---------------------------------------------------------------- costs
 
 function costs() {
@@ -637,6 +694,7 @@ release();
 timeline();
 planted();
 pulls();
+twice();
 costs();
 diagrams();
 document.documentElement.dataset.ready = 'yes';
