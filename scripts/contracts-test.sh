@@ -27,5 +27,13 @@ try "code that follows an old version" sed -i '0,/rule: S7 v1/s//rule: S7 v0/' c
 try "a rule without a test" sed -i '/rule: S7 v1/d' $tests crates/minikv/tests/adversary.rs crates/minikv/tests/dst.rs crates/minikv/tests/diff.rs
 try "a dead link" bash -c "echo '[nowhere](nowhere.md)' >>README.md"
 try "a rule nobody asked for" sed -i '0,/sim-contracts/s//nobody/' human/rules.json
+# What main has recorded stays. These two change the text and the recorded hash together, which looks like a rule that was just accepted.
+scripts/contracts.py recorded human/rules.json >/dev/null || { echo "the recorded rules are red without any cheating"; bad=1; }
+sed '0,/"hash": "[0-9a-f]*"/s//"hash": "0123456789abcdef"/' human/rules.json >"$work/replaced.json"
+sed '0,/"v1"/s//"v9"/' human/rules.json >"$work/gone.json"
+for name in replaced gone; do
+  # The words count too: a script that crashes is also red.
+  if [[ $(scripts/contracts.py recorded "$work/$name.json" 2>&1) == *"main has recorded this"* ]]; then echo "noticed: a recorded rule that was $name"; else echo "NOT NOTICED: a recorded rule that was $name"; bad=1; fi
+done
 (cd "$work/clean" && scripts/contracts.py check >/dev/null) || { echo "the check is red without any cheating"; bad=1; }
 exit $bad
