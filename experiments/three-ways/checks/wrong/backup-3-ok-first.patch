@@ -1,0 +1,20 @@
+`ok` comes before the copy has its name.
+Caught by: backup-crash
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -182,6 +182,7 @@
+     refuse_existing(&target)?;
+     let store = Store::open(FsDisk::open(dir)?)?;
+     let unfinished = new_folder(parent, name)?;
++    writeln!(io::stdout(), "ok {}", store.last_seq())?;
+     let copied = write_copy(&store, &unfinished).and_then(|()| {
+         refuse_existing(&target)?;
+         std::fs::rename(&unfinished, &target)?;
+@@ -193,7 +194,6 @@
+     }
+     copied?;
+     File::open(parent)?.sync_all()?;
+-    writeln!(io::stdout(), "ok {}", store.last_seq())?;
+     Ok(ExitCode::SUCCESS)
+ }
+ 

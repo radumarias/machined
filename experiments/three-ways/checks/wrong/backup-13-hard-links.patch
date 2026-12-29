@@ -1,0 +1,30 @@
+The copy has the same files as the store, not files of its own.
+Caught by: backup-own-store
+On: right/other-design
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -1,6 +1,6 @@
+ //! The command line.
+ 
+-use minikv::disk::FsDisk;
++use minikv::disk::{Disk, FsDisk};
+ use minikv::flags::Flags;
+ use minikv::store::{Error, Store, MAX_TTL};
+ use std::fs::{File, TryLockError};
+@@ -181,6 +181,16 @@
+     File::open(target.join(".."))?.sync_all()?;
+     let _target_lock = lock(target)?;
+     refuse_used(target)?;
++    for name in ["wal.synced", "snapshot", "wal"] {
++        if dir.join(name).exists() && std::fs::hard_link(dir.join(name), target.join(name)).is_ok() {
++            disk.sync(name)?;
++            disk.sync_dir()?;
++        }
++    }
++    if target.join("wal").exists() {
++        writeln!(io::stdout(), "ok {}", store.last_seq())?;
++        return Ok(ExitCode::SUCCESS);
++    }
+     if let Err(e) = store.copy_files(&mut disk) {
+         let _ = Store::<FsDisk>::remove_files(&mut disk);
+         return Err(e);

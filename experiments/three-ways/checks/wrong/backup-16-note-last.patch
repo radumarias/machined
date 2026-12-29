@@ -1,0 +1,13 @@
+The log comes first and the note last, so the first part of a copy passes for a small store.
+Caught by: backup-crash
+On: right/other-design
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -320,6 +320,7 @@
+             files.push((SNAPSHOT, snapshot));
+         }
+         files.push((WAL, read_file(&self.disk, WAL)?.unwrap_or_default()));
++        files.reverse();
+         for (name, bytes) in files {
+             to.append(name, &bytes)?;
+             to.sync(name)?;

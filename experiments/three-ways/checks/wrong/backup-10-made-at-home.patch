@@ -1,0 +1,13 @@
+The copy is made in the folder of the store and then renamed, which does not reach another disk.
+Caught by: backup-other-disk
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -181,7 +181,7 @@
+     let target = parent.join(name);
+     refuse_existing(&target)?;
+     let store = Store::open(FsDisk::open(dir)?)?;
+-    let unfinished = new_folder(parent, name)?;
++    let unfinished = new_folder(dir, name)?;
+     let copied = write_copy(&store, &unfinished).and_then(|()| {
+         refuse_existing(&target)?;
+         std::fs::rename(&unfinished, &target)?;

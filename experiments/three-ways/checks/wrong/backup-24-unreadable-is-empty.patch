@@ -1,0 +1,22 @@
+A log that the disk can't read is taken for an empty one.
+Caught by: backup-unreadable
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -412,7 +412,7 @@
+ 
+     let (synced, log_start) = note.unwrap_or((0, 0));
+     let last_seq = log.end.max(snapshot_seq);
+-    if last_seq < synced {
++    if last_seq < synced && disk.read(WAL).is_ok() {
+         return Err(Error::Corrupt(format!(
+             "write {synced} was synced, but the log is readable only up to write {last_seq}"
+         )));
+@@ -721,7 +721,7 @@
+ 
+ /// Reads the log up to the first bad frame.
+ fn read_log(disk: &impl Disk, note: Option<(u64, u64)>) -> Result<Log, Error> {
+-    let wal = read_file(disk, WAL)?;
++    let wal = read_file(disk, WAL).unwrap_or(Some(vec![]));
+     if wal.is_none() && note.is_some() {
+         return Err(corrupt("the log is missing"));
+     }

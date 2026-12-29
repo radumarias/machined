@@ -1,0 +1,155 @@
+Another right version: it fills the folder of the copy itself, file by file, with the note first and the log last, and
+copies the files as they are. It takes an empty folder, makes missing parents, copies a node's folder as a plain store, and
+takes a folder without a store for an empty one. The trial makes a new folder beside the copy, with one compacted
+snapshot, renames it, and refuses all of that.
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -167,61 +167,41 @@
+     Ok(ExitCode::SUCCESS)
+ }
+ 
+-/// Makes a folder that holds the same as the store. It gets its name only when all of it is on disk.
++/// Fills the folder of the copy file by file, in an order in which no part passes for a store.
+ fn backup(dir: &Path, target: &Path) -> Result<ExitCode, Error> {
+-    if !has_store(dir)? {
+-        return Err(Error::Invalid("there is no store in this folder to copy"));
+-    }
+     let _lock = lock(dir)?;
+-    if dir.join("raft").try_exists()? {
+-        return Err(io::Error::other("this store belongs to a node").into());
+-    }
+-    let Some(name) = target.file_name() else { return Err(Error::Invalid("the copy needs a folder with a name")) };
+-    let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+-    let target = parent.join(name);
+-    refuse_existing(&target)?;
+     let store = Store::open(FsDisk::open(dir)?)?;
+-    let unfinished = new_folder(parent, name)?;
+-    let copied = write_copy(&store, &unfinished).and_then(|()| {
+-        refuse_existing(&target)?;
+-        std::fs::rename(&unfinished, &target)?;
+-        Ok(())
+-    });
+-    if copied.is_err() {
+-        // The first error counts.
+-        let _ = std::fs::remove_dir_all(&unfinished);
++    if target.as_os_str().is_empty() {
++        return Err(Error::Invalid("the copy needs a folder"));
++    }
++    // Before anything is made in it.
++    refuse_used(target)?;
++    let mut disk = FsDisk::open(target)?;
++    // Makes the name of the folder durable, also if it was there.
++    File::open(target.join(".."))?.sync_all()?;
++    let _target_lock = lock(target)?;
++    refuse_used(target)?;
++    if let Err(e) = store.copy_files(&mut disk) {
++        let _ = Store::<FsDisk>::remove_files(&mut disk);
++        return Err(e);
+     }
+-    copied?;
+-    File::open(parent)?.sync_all()?;
+     writeln!(io::stdout(), "ok {}", store.last_seq())?;
+     Ok(ExitCode::SUCCESS)
+ }
+ 
+-fn write_copy(store: &Store<FsDisk>, folder: &Path) -> Result<(), Error> {
+-    store.copy_to(&mut FsDisk::open(folder)?)
+-}
+-
+-/// Also a link to nothing is something.
+-fn refuse_existing(target: &Path) -> io::Result<()> {
+-    match target.symlink_metadata() {
+-        Ok(_) => Err(io::Error::other("the folder for the copy is there already")),
+-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+-        Err(e) => Err(e),
+-    }
+-}
+-
+-/// A new folder next to the copy, for as long as the copy isn't whole.
+-fn new_folder(parent: &Path, name: &std::ffi::OsStr) -> io::Result<std::path::PathBuf> {
+-    for number in 1.. {
+-        let mut unfinished = name.to_os_string();
+-        unfinished.push(format!(".unfinished-{number}"));
+-        let path = parent.join(unfinished);
+-        match std::fs::create_dir(&path) {
+-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+-            other => return other.map(|()| path),
++/// Only a folder that isn't there or has nothing in it can take a copy.
++fn refuse_used(target: &Path) -> io::Result<()> {
++    let entries = match target.read_dir() {
++        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
++        other => other?,
++    };
++    for entry in entries {
++        let entry = entry?;
++        if entry.file_name() != "lock" || entry.metadata()?.len() > 0 {
++            return Err(io::Error::other("there is already something in the folder for the copy"));
+         }
+     }
+-    unreachable!()
++    Ok(())
+ }
+ 
+ fn get(store: &Store<FsDisk>, key: &[u8], out: &mut impl Write) -> Result<ExitCode, Error> {
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -295,23 +295,6 @@
+         // Also from memory, or a clock that is set back would show here what no file has.
+         let now = self.clock.now();
+         self.map.retain(|_, value| value.is_there(|| now));
+-        let snapshot = self.snapshot()?;
+-        self.on_disk(|s| {
+-            replace(&mut s.disk, SNAPSHOT, &snapshot)?;
+-            s.start_log()
+-        })
+-    }
+-
+-    /// Writes the whole store into an empty folder, as files that `open` finds nothing to do for.
+-    pub fn copy_to(&self, disk: &mut impl Disk) -> Result<(), Error> {
+-        for (name, bytes) in [(SNAPSHOT, self.snapshot()?), (WAL, vec![]), (SYNCED, note_frame(self.last_seq, self.last_seq))] {
+-            disk.append(name, &bytes)?;
+-            disk.sync(name)?;
+-        }
+-        Ok(disk.sync_dir()?)
+-    }
+-
+-    fn snapshot(&self) -> Result<Vec<u8>, Error> {
+         let mut snapshot = Vec::new();
+         for (key, Value { bytes, ends }) in &self.map {
+             let (key, value) = (key.clone(), bytes.clone());
+@@ -323,7 +306,34 @@
+             snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
+         }
+         snapshot.extend(snapshot_frame(self.last_seq, vec![])?);
+-        Ok(snapshot)
++        self.on_disk(|s| {
++            replace(&mut s.disk, SNAPSHOT, &snapshot)?;
++            s.start_log()
++        })
++    }
++
++    /// Copies the files as they are. `open` refuses the folder until the last one is whole: the note comes
++    /// first, and it promises all that the others hold.
++    pub fn copy_files(&self, to: &mut impl Disk) -> Result<(), Error> {
++        let mut files = vec![(SYNCED, note_frame(self.last_seq, self.log_start))];
++        if let Some(snapshot) = read_file(&self.disk, SNAPSHOT)? {
++            files.push((SNAPSHOT, snapshot));
++        }
++        files.push((WAL, read_file(&self.disk, WAL)?.unwrap_or_default()));
++        for (name, bytes) in files {
++            to.append(name, &bytes)?;
++            to.sync(name)?;
++            to.sync_dir()?;
++        }
++        Ok(())
++    }
++
++    /// Takes away what `copy_files` made, the note last.
++    pub fn remove_files(disk: &mut impl Disk) -> io::Result<()> {
++        [WAL, SNAPSHOT, SYNCED].iter().try_for_each(|name| {
++            disk.remove(name)?;
++            disk.sync_dir()
++        })
+     }
+ 
+     /// The pairs with `from <= key < to`, in order.

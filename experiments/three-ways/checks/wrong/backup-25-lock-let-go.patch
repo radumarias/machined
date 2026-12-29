@@ -1,0 +1,14 @@
+The store is free again before its files are copied.
+Caught by: backup-beside-put
+On: right/other-design
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -174,7 +174,7 @@
+     if target.as_os_str().is_empty() {
+         return Err(Error::Invalid("the copy needs a folder"));
+     }
+-    // Before anything is made in it.
++    drop(_lock);
+     refuse_used(target)?;
+     let mut disk = FsDisk::open(target)?;
+     // Makes the name of the folder durable, also if it was there.

@@ -1,0 +1,33 @@
+Bytes that are no text are replaced in the copy.
+Caught by: backup-bytes
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -304,13 +304,27 @@
+ 
+     /// Writes the whole store into an empty folder, as files that `open` finds nothing to do for.
+     pub fn copy_to(&self, disk: &mut impl Disk) -> Result<(), Error> {
+-        for (name, bytes) in [(SNAPSHOT, self.snapshot()?), (WAL, vec![]), (SYNCED, note_frame(self.last_seq, self.last_seq))] {
++        for (name, bytes) in [(SNAPSHOT, self.text()?), (WAL, vec![]), (SYNCED, note_frame(self.last_seq, self.last_seq))] {
+             disk.append(name, &bytes)?;
+             disk.sync(name)?;
+         }
+         Ok(disk.sync_dir()?)
+     }
+ 
++    fn text(&self) -> Result<Vec<u8>, Error> {
++        let mut all = Vec::new();
++        for (key, Value { bytes, ends }) in &self.map {
++            let (key, value) = (key.clone(), String::from_utf8_lossy(bytes).into_owned().into_bytes());
++            let op = match *ends {
++                None => Op::Put { key, value },
++                Some(ends) => Op::PutUntil { key, value, ends },
++            };
++            all.extend(snapshot_frame(self.last_seq, vec![op])?);
++        }
++        all.extend(snapshot_frame(self.last_seq, vec![])?);
++        Ok(all)
++    }
++
+     fn snapshot(&self) -> Result<Vec<u8>, Error> {
+         let mut snapshot = Vec::new();
+         for (key, Value { bytes, ends }) in &self.map {

@@ -1,0 +1,13 @@
+A damaged store is repaired on the way, so the copy misses writes and nobody is told.
+Caught by: backup-damaged
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -180,7 +180,7 @@
+     let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+     let target = parent.join(name);
+     refuse_existing(&target)?;
+-    let store = Store::open(FsDisk::open(dir)?)?;
++    let (store, _) = Store::repair(FsDisk::open(dir)?)?;
+     let unfinished = new_folder(parent, name)?;
+     let copied = write_copy(&store, &unfinished).and_then(|()| {
+         refuse_existing(&target)?;

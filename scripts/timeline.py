@@ -78,7 +78,7 @@ def three_ways(three, runs):
 def measured(build, price, runs):
     build["dollars"] = sum(s[what] * price[what] for s in build["sessions"] for what in ("input", "output", "cache_read", "cache_write")) / 1e6
     build["ai_seconds"] = sum(s["ai_seconds"] for s in build["sessions"])
-    its = [r for r in runs if r["branch"] == build["branch"]]
+    its = [r for r in runs if r["branch"] == build["branch"] and r["at"] <= build.get("ci_until", r["at"])]
     assert its, f"no CI run recorded for {build['branch']}"
     build["ci_minutes"], build["ci_runs"] = sum(billed(r["jobs"]) for r in its), len(its)
 
@@ -106,8 +106,9 @@ def three_ways_table(three):
     builds = three["builds"]
     out = ["", "| | " + " | ".join(b["title"] for b in builds) + " |", "|---|" + "---:|" * len(builds)]
     out += [f"| {name} | " + " | ".join(one(b) for b in builds) + " |" for name, one, _ in rows_of_builds()]
-    out += ["| Questions answered before the code | " + " | ".join(str(b["asked_before"]) for b in builds) + " |",
-            "| Bugs that its own checks and reviews stopped | " + " | ".join(str(b["stopped"]) for b in builds) + " |",
+    out += ["| Of these with data loss | " + " | ".join(str(sum(x["severity"] == "data loss" for x in b["blind"])) for b in builds) + " |",
+            "| Questions answered before the code | " + " | ".join(str(b["asked_before"]) for b in builds) + " |",
+            "| Changed because of its review | " + " | ".join(str(b["fixed_after_review"]) for b in builds) + " |",
             "| Pull request | " + " | ".join(link(b["pr"]) for b in builds) + " |", ""]
     return "\n".join(out) + "\n"
 

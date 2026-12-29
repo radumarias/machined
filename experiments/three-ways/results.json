@@ -1,0 +1,172 @@
+{
+ "note": "Measured. AI: from the usage that each session reports, at list price. CI: from GitHub's own times. The person was played by an AI, and what that cost isn't in here.",
+ "prices": {
+  "at": "2026-12-10",
+  "input": 4.0,
+  "output": 20.0,
+  "cache_read": 0.2,
+  "cache_write": 8.0,
+  "unit": "dollars for a million tokens. Cache writes are for one hour"
+ },
+ "builds": [
+  {
+   "id": "plain",
+   "title": "Plain",
+   "pr": 49,
+   "branch": "plain/backup",
+   "sessions": [
+    {
+     "what": "builder",
+     "input": 2542,
+     "output": 25166,
+     "cache_read": 5293202,
+     "cache_write": 275547,
+     "ai_seconds": 222
+    }
+   ],
+   "elapsed_minutes": 8.8,
+   "changed_lines": {
+    "product": 129,
+    "tests": 375
+   },
+   "highest_complexity": 13,
+   "final_checks": [
+    50,
+    50
+   ],
+   "asked_before": 0,
+   "fixed_after_review": 0,
+   "blind": [
+    {
+     "severity": "data loss",
+     "what": "The copy of a stopped node can lack writes that were answered with `ok`, and `backup` still says `ok`. The node has them in its `raft` log, and nobody looks there. After a power cut it can be all of them"
+    },
+    {
+     "severity": "stuck",
+     "what": "A copy with the name `snapshot` or `raft` in the folder of another store breaks that store until the copy is moved away"
+    },
+    {
+     "severity": "annoyance",
+     "what": "A store that only its owner may open gets a copy that everybody can read"
+    },
+    {
+     "severity": "annoyance",
+     "what": "If tidying up fails too, it doesn't say which folder stayed"
+    },
+    {
+     "severity": "annoyance",
+     "what": "A leftover `monday.unfinished` in which there is no file yet opens as an empty store"
+    },
+    {
+     "severity": "annoyance",
+     "what": "A name of nearly 255 bytes is refused as too long, because the working folder has a longer one"
+    }
+   ]
+  },
+  {
+   "id": "light",
+   "title": "Light",
+   "pr": 51,
+   "branch": "light/backup",
+   "sessions": [
+    {
+     "what": "builder",
+     "input": 7111,
+     "output": 51749,
+     "cache_read": 12071229,
+     "cache_write": 311022,
+     "ai_seconds": 470
+    },
+    {
+     "what": "reviewer",
+     "input": 2473,
+     "output": 19279,
+     "cache_read": 6790389,
+     "cache_write": 288158,
+     "ai_seconds": 218
+    }
+   ],
+   "elapsed_minutes": 69.8,
+   "changed_lines": {
+    "product": 241,
+    "tests": 691
+   },
+   "highest_complexity": 11,
+   "final_checks": [
+    50,
+    50
+   ],
+   "asked_before": 10,
+   "fixed_after_review": 3,
+   "blind": [
+    {
+     "severity": "stuck",
+     "what": "If most of the other nodes are gone for good, a node that has one unfinished write can't be backed up, and the message asks for something that can't happen. The same after damage in its `raft` log"
+    },
+    {
+     "severity": "annoyance",
+     "what": "If only the files of a store are private and not its folder, everybody can read the copy"
+    }
+   ]
+  },
+  {
+   "id": "full",
+   "title": "Full",
+   "pr": 54,
+   "branch": "backup",
+   "ci_until": "2026-12-29T15:12:00Z",
+   "sessions": [
+    {
+     "what": "builder",
+     "input": 9541,
+     "output": 103945,
+     "cache_read": 28411621,
+     "cache_write": 499528,
+     "ai_seconds": 952
+    },
+    {
+     "what": "independent checks",
+     "input": 9480,
+     "output": 104378,
+     "cache_read": 20252965,
+     "cache_write": 534703,
+     "ai_seconds": 997
+    }
+   ],
+   "elapsed_minutes": 86.4,
+   "changed_lines": {
+    "product": 226,
+    "tests": 1005
+   },
+   "highest_complexity": 10,
+   "final_checks": [
+    48,
+    50
+   ],
+   "asked_before": 27,
+   "fixed_after_review": 2,
+   "blind": [
+    {
+     "severity": "data loss",
+     "what": "The copy of a stopped node can lack writes that were answered with `ok`, and `backup` still says `ok`. The node has them in its `raft` log, and nobody looks there. After a power cut it can be all of them"
+    },
+    {
+     "severity": "stuck",
+     "what": "After a copy with the name `snapshot`, no other copy can go beside it. The message says that the folder around them is a store, and it isn't"
+    },
+    {
+     "severity": "annoyance",
+     "what": "A leftover `monday.unfinished` in which there is no file yet opens as an empty store"
+    },
+    {
+     "severity": "annoyance",
+     "what": "An empty folder that gets the name while `backup` runs is replaced"
+    },
+    {
+     "severity": "annoyance",
+     "what": "A name of nearly 255 bytes is refused as too long, because the working folder has a longer one"
+    }
+   ]
+  }
+ ]
+}

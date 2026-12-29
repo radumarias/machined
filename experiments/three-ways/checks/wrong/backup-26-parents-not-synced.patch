@@ -1,0 +1,13 @@
+New folders above the copy are not durable when it says ok.
+Caught by: backup-crash-target
+On: right/other-design
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -176,6 +176,7 @@
+     }
+     // Before anything is made in it.
+     refuse_used(target)?;
++    std::fs::create_dir_all(target)?;
+     let mut disk = FsDisk::open(target)?;
+     // Makes the name of the folder durable, also if it was there.
+     File::open(target.join(".."))?.sync_all()?;

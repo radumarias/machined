@@ -52,6 +52,7 @@
     <li><a href="#pulls">The pull requests</a></li>
     <li><a href="#rollback">Switching a bad change off</a></li>
     <li><a href="#twice">The same features without the method</a></li>
+    <li><a href="#three">A lighter way</a></li>
     <li><a href="#cost">What it cost</a></li>
     <li><a href="#limits">What this doesn't show</a></li>
     <li><a href="#try">How to try the method</a></li>
@@ -143,6 +144,23 @@
   <form id="guesses" class="guesses" onsubmit="return false"></form>
   <p id="guess-result" role="status"></p>
   <p>Two of the guesses have a source: <a href="https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/">advice to review fewer than 500 lines an hour</a>, and <a href="https://www.bps.org.uk/research-digest/most-comprehensive-review-date-finds-average-persons-reading-speed-slower">238 words a minute as the average reading speed</a>. The whole comparison, with its limits, is in <a href="https://github.com/radumarias/machined/blob/main/experiments/both-ways/README.md">the repository</a>.</p>
+</section>
+
+<section id="three" aria-labelledby="h-three">
+  <h2 id="h-three">A lighter way</h2>
+  <p>The method was too much for small changes. So one more feature, a copy of a store for another disk, was built three times from the same words: plain, with the whole method, and in a light way between them. <strong>Light</strong> means that the agent asks what is open before it writes code, tests its own work, and gets one review by another agent that has the person's words beside it.</p>
+  <p><strong id="three-result"></strong></p>
+  <div class="scroll" role="region" tabindex="0" aria-label="One feature built three ways, scrolls sideways" id="three-table"></div>
+  <h3>The serious bug</h3>
+  <p>A node says <code>ok</code> when a write is safe in its log. Its store gets the write a moment later. A copy of a stopped node looked only at the store, so it could lack confirmed writes and still say <code>ok</code>.</p>
+  <ul>
+    <li><strong>Plain:</strong> nobody noticed.</li>
+    <li><strong>Light:</strong> the one reviewer killed three nodes, made copies and counted. It was fixed before the end.</li>
+    <li><strong>Full:</strong> an agent had seen half of it before any code, and the person chose to warn on the command's page. After that the hidden tests, the review and the approval all followed the contract. The attack at the end found it, and it is corrected in <a href="https://github.com/radumarias/machined/pull/54">the pull request</a>.</li>
+  </ul>
+  <h3>What else got through</h3>
+  <div id="three-bugs"></div>
+  <p>This is one feature, built once in each way, by the same kind of AI. A second run could come out differently. <a href="https://github.com/radumarias/machined/blob/main/experiments/three-ways/README.md">The whole report</a> has the limits.</p>
 </section>
 
 <section id="cost" aria-labelledby="h-cost">

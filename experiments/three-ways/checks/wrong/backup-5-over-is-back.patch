@@ -1,0 +1,12 @@
+A key whose time was over before the copy is there again in it.
+Caught by: backup-ttl-over
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -318,6 +318,7 @@
+             // without a time, the same bytes as ever.
+             let op = match *ends {
+                 None => Op::Put { key, value },
++                Some(ends) if ends <= self.clock.now() => Op::Put { key, value },
+                 Some(ends) => Op::PutUntil { key, value, ends },
+             };
+             snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);

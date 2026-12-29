@@ -1,0 +1,13 @@
+After `compact` a key has no end any more.
+Caught by: old-ttl
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -318,7 +318,7 @@
+             // without a time, the same bytes as ever.
+             let op = match *ends {
+                 None => Op::Put { key, value },
+-                Some(ends) => Op::PutUntil { key, value, ends },
++                Some(_) => Op::Put { key, value },
+             };
+             snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
+         }

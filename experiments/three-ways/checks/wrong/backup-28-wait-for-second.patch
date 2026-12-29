@@ -1,0 +1,15 @@
+Two copies to one place: the later one replaces the earlier one, and both say ok.
+Caught by: backup-two-at-once
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -183,7 +183,9 @@
+     let store = Store::open(FsDisk::open(dir)?)?;
+     let unfinished = new_folder(parent, name)?;
+     let copied = write_copy(&store, &unfinished).and_then(|()| {
+-        refuse_existing(&target)?;
++        if target.is_dir() {
++            std::fs::remove_dir_all(&target)?;
++        }
+         std::fs::rename(&unfinished, &target)?;
+         Ok(())
+     });

@@ -1,0 +1,13 @@
+A copy in the current folder fails, because its name has no parent.
+Caught by: backup-paths
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -177,7 +177,7 @@
+         return Err(io::Error::other("this store belongs to a node").into());
+     }
+     let Some(name) = target.file_name() else { return Err(Error::Invalid("the copy needs a folder with a name")) };
+-    let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
++    let parent = target.parent().unwrap_or(Path::new("."));
+     let target = parent.join(name);
+     refuse_existing(&target)?;
+     let store = Store::open(FsDisk::open(dir)?)?;

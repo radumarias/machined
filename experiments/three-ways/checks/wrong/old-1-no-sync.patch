@@ -1,0 +1,13 @@
+`compact` renames its snapshot before it is durable.
+Caught by: old-crash
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -384,7 +384,7 @@
+ /// Puts a durable file in place in one step.
+ fn replace(disk: &mut impl Disk, name: &str, data: &[u8]) -> io::Result<()> {
+     disk.remove(TMP)?;
+-    let written = disk.append(TMP, data).and_then(|()| disk.sync(TMP)).and_then(|()| disk.rename(TMP, name));
++    let written = disk.append(TMP, data).and_then(|()| disk.rename(TMP, name));
+     if written.is_err() {
+         // The first error counts. On a full disk, a half-written file would only make it worse.
+         let _ = disk.remove(TMP);

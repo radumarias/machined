@@ -1,0 +1,16 @@
+The copy counts its writes from 1 again, one for each key.
+Caught by: backup-numbers
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -304,7 +304,10 @@
+ 
+     /// Writes the whole store into an empty folder, as files that `open` finds nothing to do for.
+     pub fn copy_to(&self, disk: &mut impl Disk) -> Result<(), Error> {
+-        for (name, bytes) in [(SNAPSHOT, self.snapshot()?), (WAL, vec![]), (SYNCED, note_frame(self.last_seq, self.last_seq))] {
++        let pairs = self.scan(b"", None).into_iter().zip(1..);
++        let log = pairs.map(|((key, value), seq)| snapshot_frame(seq, vec![Op::Put { key, value }])).collect::<Result<Vec<_>, _>>()?.concat();
++        let last = self.scan(b"", None).len() as u64;
++        for (name, bytes) in [(WAL, log), (SYNCED, note_frame(last, 0))] {
+             disk.append(name, &bytes)?;
+             disk.sync(name)?;
+         }

@@ -1,0 +1,14 @@
+A link to a folder that isn't there now, like a disk that isn't plugged in, is replaced.
+Caught by: backup-over-link
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -179,6 +179,9 @@
+     let Some(name) = target.file_name() else { return Err(Error::Invalid("the copy needs a folder with a name")) };
+     let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+     let target = parent.join(name);
++    if target.is_symlink() && !target.exists() {
++        std::fs::remove_file(&target)?;
++    }
+     refuse_existing(&target)?;
+     let store = Store::open(FsDisk::open(dir)?)?;
+     let unfinished = new_folder(parent, name)?;

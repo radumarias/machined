@@ -1,0 +1,12 @@
+What has the name of its unfinished folder is taken for its own and thrown away.
+Caught by: backup-over-neighbour
+--- a/crates/minikv/src/main.rs
++++ b/crates/minikv/src/main.rs
+@@ -216,6 +216,7 @@
+         let mut unfinished = name.to_os_string();
+         unfinished.push(format!(".unfinished-{number}"));
+         let path = parent.join(unfinished);
++        let _ = std::fs::remove_dir_all(&path);
+         match std::fs::create_dir(&path) {
+             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+             other => return other.map(|()| path),

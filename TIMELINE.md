@@ -2,7 +2,7 @@
 
 Made by `scripts/timeline.py write` from the recorded data. Times are UTC on December 29, 2026.
 
-How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. **The person is played by an AI in this sample.** None of the 47 findings was planted. Bugs that were planted or staged are named so in phases 9 and 16, and their results are [on a page of their own](docs/RESULTS.md).
+How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. **The person is played by an AI in this sample.** None of the 51 findings was planted. Bugs that were planted or staged are named so in phases 9 and 16, and their results are [on a page of their own](docs/RESULTS.md).
 
 | | Phase | Who does it | Caught | The person |
 |---:|---|---|---:|---|
@@ -25,10 +25,11 @@ How the project grew, phase by phase: what each step caught, what it missed, how
 | 09:57 | [Each feature twice](#phase-17) | 🟧 person | 9 | yes |
 | 11:40 | [Changes that have to be stopped](#phase-18) | 🟦 coding agent | 2 | yes |
 | 12:25 | [What was found after the merge](#phase-19) | 🟦 coding agent | 5 | yes |
+| 13:18 | [A lighter way](#phase-20) | 🟧 person | 4 | yes |
 
-**47 real findings:** 14 in the contract, 13 in the code, 10 in a test, 7 in a check, 2 in a test tool, 1 in a tool.
+**51 real findings:** 15 in the contract, 15 in the code, 11 in a test, 7 in a check, 2 in a test tool, 1 in a tool.
 
-Of the 13 bugs in the code, who found them first: review 6, hidden tests 2, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1.
+Of the 15 bugs in the code, who found them first: review 7, hidden tests 2, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1, the blind attack on the three builds 1.
 
 ## <a id="phase-1"></a>1. Contracts first
 
@@ -244,12 +245,12 @@ Of the 13 bugs in the code, who found them first: review 6, hidden tests 2, the 
 
 ## <a id="phase-19"></a>19. What was found after the merge
 
-12:25, 🟦 coding agent. The bugs that the attack found in `repair` ([issue 42](https://github.com/radumarias/machined/issues/42)), the ways past the guards, and the flag that has done its work: each write is sent once now, in place of 10 to 257 times. The last one is the example for a change that only makes something faster, so the comparison with `main` had to find no other difference.
+12:25, 🟦 coding agent. The bugs that the attack found in `repair` ([issue 42](https://github.com/radumarias/machined/issues/42)), the ways past the guards, and the flag that has done its work: each write is sent once to each of the other nodes now, and it was 10 to 257 times for both together. The last one is the example for a change that only makes something faster, so the comparison with `main` had to find no other difference.
 
 * <a id="f43"></a>**F43 A merge could undo what the person wrote.** The checks looked at commits, and at a merge only where it differs from both sides. A merge that simply keeps its own old side dropped a new sentence or an invariant of the person, and a rule could be replaced with a merge in between. *Found by review.* Missed by: all checks, the author of the guards. Wrong was a check. Each merge is compared with the one git would make by itself. Six cheats of this kind are tests now. It took three looks. [#41](https://github.com/radumarias/machined/pull/41)
 * <a id="f44"></a>**F44 The corrected contract had six clashes of its own.** One of them: a failed repair can leave a file behind, and then the second try would have needed more room after all, which the new rule forbids. *Found by the check before coding.* Missed by: the person's side, which wrote the rules. Wrong was the contract. Answered before any code. [#45](https://github.com/radumarias/machined/pull/45)
 * <a id="f45"></a>**F45 The new contract had a sentence for a case that can't happen.** It promised the words "it may only have been a power cut" also when every entry of the note is broken, which no power cut does. *Found by review.* Missed by: the check before coding, hidden tests. Wrong was the contract. The sentence was corrected, and the program stayed as it was. [#45](https://github.com/radumarias/machined/pull/45)
-* <a id="f46"></a>**F46 A test asked too early whether a login had ended.** It counted its 4.1 seconds from before the first command, and the key ends 4 seconds after that command has started. On a slow machine it was red once. *Found by CI.* Missed by: the author agent, review. Wrong was a test. It counts from after the command. [#45](https://github.com/radumarias/machined/pull/45)
+* <a id="f46"></a>**F46 A test asked too early whether a login had ended.** It counted its 4.1 seconds from before the first command, and the key ends 4 seconds after that command has started. On a slow machine it was red once, in another pull request (#44). *Found by CI.* Missed by: the author agent, review. Wrong was a test. It counts from after the command. [#45](https://github.com/radumarias/machined/pull/45)
 * <a id="f47"></a>**F47 Repair gives up writes without a word if the note is missing.** Ten writes, no note, and the seventh damaged: it prints "ok 6" and nothing else. Two things are damaged at once, and the contract covers one. *Found by review.* Missed by: all tests, the blind attack at the end of the comparison. Wrong was the contract. Open, in issue 46. The person wants a warning.
 
 **Better after it:** A rule that promised less than the brief was corrected at its source: contract first, then the tests, then the code. Before the flag went away, old and new programs ran side by side in 40 runs with 298,056 writes, and none was lost.
@@ -257,6 +258,21 @@ Of the 13 bugs in the code, who found them first: review 6, hidden tests 2, the 
 **What got past it:** The contract that was wrong had passed a check for clashes, a person and two reviews. None of them had compared it with the brief. The reviewer is told to do that now.
 
 **The person:** Four approvals, eight short answers. Twice the answer was "correct the contract".
+
+## <a id="phase-20"></a>20. A lighter way
+
+13:18, 🟧 person. One small feature, a copy of a store for another disk, built three ways from the same brief: plain, light and with the whole method. Light is asking first, own tests and one review. [The report](experiments/three-ways/README.md) has the numbers.
+
+* <a id="f48"></a>**F48 The copy of a stopped node could lack confirmed writes, and `backup` said `ok`.** A node answers when a write is in its own log, and its store gets it later. After a power cut the copy said "ok 0" for ten writes. The person had been asked about the power cut and chose a warning on the page. *Found by review, of the light build of the same feature.* Missed by: all tests, the final checks, review, twice, the person. Wrong was the contract. A new rule: no copy if the node's log goes on after its store. The approval was taken back until it was built. [#54](https://github.com/radumarias/machined/pull/54)
+* <a id="f49"></a>**F49 A clean-up that fails half way left an empty store.** After an error `backup` removed what it had made and went on when one file couldn't be removed. What stayed opened as an empty store. *Found by review.* Missed by: the author agent, hidden tests. Wrong was the code. It stops at the first file that can't be removed. [#54](https://github.com/radumarias/machined/pull/54)
+* <a id="f50"></a>**F50 A copy named `snapshot` blocked every other copy beside it.** `backup` took the folder around them for a store, because something in it had the name of a store's file. *Found by the blind attack on the three builds.* Missed by: all tests, review, twice. Wrong was the code. Only files count, not folders. [#54](https://github.com/radumarias/machined/pull/54)
+* <a id="f51"></a>**F51 Two checks knew one version of a rule by heart.** A hidden test of an older change and the cheats that test the checks named S7 v1. When S7 got version 2, the author's pull request was red for something that wasn't its fault. *Found by CI.* Missed by: review. Wrong was a test. The test was read against the new version and names it now, and the cheats work with any version. [#54](https://github.com/radumarias/machined/pull/54)
+
+**Better after it:** The light way cost 10.02 dollars, against 3.78 for plain and 22.25 for the full method, and it was the only one without the serious bug. The attack on all three found that bug in the full build before the merge, so it never reached `main`.
+
+**What got past it:** In the full build an agent had seen half of the bug before any code. The person's answer made it part of the contract, and after that nobody asked again.
+
+**The person:** One brief, ten short answers for the light build and 27 for the full one. One approval, taken back after the attack, and one more after the fix.
 
 ## The pull requests
 
@@ -287,6 +303,8 @@ Of the 13 bugs in the code, who found them first: review 6, hidden tests 2, the 
 | [#41](https://github.com/radumarias/machined/pull/41) | Close the ways past the checks that guard accepted rules | 0 | low | medium | the person (AI), because the criticality is medium | [✗](https://github.com/radumarias/machined/actions/runs/52515666889/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52520460617/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52520868114/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52521203207/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52521270135/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52521636469/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52522374384/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52522414385/attempts/1) |
 | [#44](https://github.com/radumarias/machined/pull/44) | Send each entry once, always, and take the flag new-send out | 0 | medium | high | the person (AI), because it is critical | [–](https://github.com/radumarias/machined/actions/runs/52521370067/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52522220938/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52523294573/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52523540212/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52523633477/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52523633477/attempts/2) |
 | [#45](https://github.com/radumarias/machined/pull/45) | Let repair keep more, and set every damaged file aside | 0 | medium | high | the person (AI), because it changes accepted rules | [–](https://github.com/radumarias/machined/actions/runs/52528017114/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52528678209/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52528810687/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52528953628/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52528994920/attempts/1) |
-| [#50](https://github.com/radumarias/machined/pull/50) | Let the hidden tests of finished changes join main | 0 | low | medium | the person (AI), because it changes promised tests | [–](https://github.com/radumarias/machined/actions/runs/52538364802/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52538996072/attempts/1) |
+| [#50](https://github.com/radumarias/machined/pull/50) | Let the hidden tests of finished changes join main | 0 | low | medium | the person (AI), because it changes promised tests | [–](https://github.com/radumarias/machined/actions/runs/52538364802/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52538996072/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52539109940/attempts/1) |
+| [#53](https://github.com/radumarias/machined/pull/53) | The last look at the whole project | 0 | low | medium | the person (AI), because the criticality is medium | [–](https://github.com/radumarias/machined/actions/runs/52542843982/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52543513381/attempts/1) [✓](https://github.com/radumarias/machined/actions/runs/52543639684/attempts/1) |
+| [#54](https://github.com/radumarias/machined/pull/54) | Make a copy of a store for another disk | 0 | medium | high | the person (AI), because it is critical | [–](https://github.com/radumarias/machined/actions/runs/52543663805/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52543696457/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52544391694/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52545052072/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52546947858/attempts/1) [–](https://github.com/radumarias/machined/actions/runs/52547271247/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52547953199/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52549271708/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52550479458/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52551413124/attempts/1) |
 
 Pull requests 1 to 3 were merged before CI existed. Each sign is one run, all of them are here. ✓ is green, – was stopped by a newer push, ✗ is red. Many are red only because the review was still missing: a change can't be merged before it.

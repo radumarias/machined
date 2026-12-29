@@ -1,0 +1,13 @@
+A failed sync of the copy is ignored.
+Caught by: backup-diskfail
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -306,7 +306,7 @@
+     pub fn copy_to(&self, disk: &mut impl Disk) -> Result<(), Error> {
+         for (name, bytes) in [(SNAPSHOT, self.snapshot()?), (WAL, vec![]), (SYNCED, note_frame(self.last_seq, self.last_seq))] {
+             disk.append(name, &bytes)?;
+-            disk.sync(name)?;
++            let _ = disk.sync(name);
+         }
+         Ok(disk.sync_dir()?)
+     }
