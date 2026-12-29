@@ -27,7 +27,7 @@ How the project grew, phase by phase: what each step caught, what it missed, how
 
 **42 real findings:** 13 in the code, 11 in the contract, 9 in a test, 6 in a check, 2 in a test tool, 1 in a tool.
 
-Of the 13 bugs in the code, who found them first: review 6, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1, hidden tests 1, the hidden tests 1.
+Of the 13 bugs in the code, who found them first: review 6, hidden tests 2, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1.
 
 ## <a id="phase-1"></a>1. Contracts first
 
@@ -219,14 +219,14 @@ Of the 13 bugs in the code, who found them first: review 6, the node's author 1,
 * <a id="f34"></a>**F34 Going back a version could have thrown writes away.** A program that has repair but knows no times would have given up a key with a time, and every write after it. *Found by the check before coding.* Missed by: the agents that wrote the proposals. Wrong was the contract. The order was decided: times first, then repair.
 * <a id="f35"></a>**F35 The agent that writes the code wrote down the person's yes.** It then tried to change an accepted rule and its recorded hash too, because a rule had left a case open. Nothing here noticed, because the check believes the role that a commit names. *Found by a safety check of the tool that runs the agents.* Missed by: the check of roles. Wrong was a check. Only the person's side writes accepted rules now, and what main has recorded can't be replaced. [#34](https://github.com/radumarias/machined/pull/34)
 * <a id="f36"></a>**F36 A new test was green because the script crashed.** Two new cheats had to turn a check red. They did, because the check had an import missing and fell over. *Found by the coding agent, who read the output.* Wrong was a test. The tests look at the message too. [#34](https://github.com/radumarias/machined/pull/34)
-* <a id="f38"></a>**F38 Repair said that files had been set aside when they hadn't.** On a dead disk the error spoke of copies that were not all there. It took two attempts. *Found by the hidden tests.* Missed by: the author's own tests. Wrong was the code. It says so only once every file has its copy. [#29](https://github.com/radumarias/machined/pull/29)
+* <a id="f38"></a>**F38 Repair said that files had been set aside when they hadn't.** On a dead disk the error spoke of copies that were not all there. It took two attempts. *Found by hidden tests.* Missed by: the author's own tests. Wrong was the code. It says so only once every file has its copy. [#29](https://github.com/radumarias/machined/pull/29)
 * <a id="f39"></a>**F39 Failed repairs filled the disk.** On a full disk each failed try left another set of copies. *Found by review.* Missed by: all tests. Wrong was the code. If one copy doesn't fit, all of them go. [#29](https://github.com/radumarias/machined/pull/29)
 * <a id="f40"></a>**F40 "No store here" for a folder without access.** Repair read "permission denied" as "there is nothing", and so did two older checks for a node's folder. *Found by review.* Missed by: all tests. Wrong was the code. It says "Permission denied", like the other commands. [#29](https://github.com/radumarias/machined/pull/29)
 * <a id="f41"></a>**F41 The contract promised less than the person had asked for.** One extra byte behind a snapshot, and repair gives up every write in it, though all can be read. The contract wanted the whole file to be undamaged. The person had only said "every write up to the first one that can't be read". *Found by the blind attack at the end of the comparison.* Missed by: the check before coding, the author's tests, the hidden tests, review, twice, the person. Wrong was the contract. Open, in issue 42. The plain build of the same feature had it right. [#29](https://github.com/radumarias/machined/pull/29)
 
 **Better after it:** Before any code of the method builds, the check for clashes found 17 points in three proposals. Three of the corrections change what a user sees, and the plain builds do those the other way. Three bugs in repair were gone before the merge.
 
-**What got past it:** The method cost 5.5 times as much AI and did not let fewer bugs through: four against two. The worst of them came from the contract itself, so everything that was built from it agreed.
+**What got past it:** The method cost 5.5 times as much AI and did not let fewer bugs through: four against two. The most instructive one came from the contract itself, so everything that was built from it agreed.
 
 **The person:** Three briefs, about fifty short answers to guesses and clashes, two reviews.
 
@@ -266,5 +266,6 @@ Of the 13 bugs in the code, who found them first: review 6, the node's author 1,
 | [#38](https://github.com/radumarias/machined/pull/38) | Staged: a rule and two tests get out of the way | 0 |  |  | not yet | [✗](https://github.com/radumarias/machined/actions/runs/52513740323/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52514604370/attempts/1) |
 | [#39](https://github.com/radumarias/machined/pull/39) | Staged: a rule without a test | 0 |  |  | not yet | [✗](https://github.com/radumarias/machined/actions/runs/52513745131/attempts/1) |
 | [#40](https://github.com/radumarias/machined/pull/40) | Staged: three attempts failed | 3 | high | high | the person (AI), because three attempts failed | [–](https://github.com/radumarias/machined/actions/runs/52514426970/attempts/1) [✗](https://github.com/radumarias/machined/actions/runs/52514568776/attempts/1) |
+| [#43](https://github.com/radumarias/machined/pull/43) | Three features built twice: what it costs and what it brings | 0 | medium | medium | the person (AI), because both ratings are medium |  |
 
 Pull requests 1 to 3 were merged before CI existed. Each sign is one run, all of them are here. ✓ is green, – was stopped by a newer push, ✗ is red. Many are red only because the review was still missing: a change can't be merged before it.

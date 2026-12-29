@@ -62,7 +62,7 @@ flowchart TB
 ## Is it worth it?
 
 We built [three features twice](experiments/both-ways/README.md), once by an AI with its own tests and once with the whole method. **Here it wasn't.** The method cost 5.5 times as much AI, 75.17 dollars against 13.61, and it didn't let fewer bugs
-through: four against two. The worst one came from a contract that promised less than the person had asked for, and everything built from it agreed.
+through: four against two. The most instructive one came from a contract that promised less than the person had asked for, and everything built from it agreed.
 
 What it did bring: questions asked before the code and not after it, three bugs in `repair` that never got in, and simpler functions. The program already had very good tests, which the method had made, and that helped the plain side too.
 So the full method is for the parts where a mistake is expensive. For a small change with good tests, asking first and an independent review may be enough. That is a guess so far, and not measured.

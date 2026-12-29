@@ -2,7 +2,9 @@
 
 The same three briefs were built once by an AI with its own tests, and once with the whole method of this repo. Then the same final checks and the same blind attack ran on all six.
 
-**The result: on these three features the method didn't find fewer bugs for its price.** It cost 5.5 times as much AI, and on `repair` it let more through than the plain build. What it did bring is below.
+**The result: on these three features the method cost 5.5 times as much AI and didn't let fewer bugs through.** On `repair` it let more through than the plain build. What it did bring is below.
+
+*Some words. The* log *is the file to which a store adds each write. A* snapshot *is one file with everything in it, made by `compact` so that the log can start again. The* note *says how far the log is safely on the disk. The* paths *of a function are the ways that lead through it: more ways are harder to follow and to test. S16 and names like it are rules of the [contract](../../human/contracts/store.md).*
 
 ## Measured
 
@@ -23,8 +25,9 @@ The same three briefs were built once by an AI with its own tests, and once with
 
 * **AI cost** is what each session reported (input, output, cache), at the list price of the model: 4 dollars for a million tokens in, 20 out, 0.20 read from the cache and 8 written to it, as listed on 2026-12-10. The same model for all. It is not a bill. The method's cost holds both of its sessions: the builder, and the one that checks the contract, writes the hidden tests and reviews.
 * **About 239,000 tokens of fixed instructions** are loaded by each session before it does anything, on both sides. The method pays for them twice.
-* **AI time** is the time in which the model worked. **Start to end** also has the tests, CI, and on the method's side waiting: for the person's answers, for the change before it, and once for the real owner's yes to a list of packages. So only the AI time can be compared.
+* **AI time** is the time in which the model worked, without the tests, CI and waiting. From start to end the plain builds took 5, 18 and 12 minutes, and those with the method 40, 80 and 138. On that side it includes waiting for the person's answers, for the change before it, and once for the real owner's yes to a list of packages. So these don't compare.
 * **CI** is every run of the branch, in whole minutes for each check, as GitHub counts.
+* **Changed lines** leave out the hidden tests of the method, 3,179 more. *Product* also holds the test tools that aren't tests themselves. In the program alone it is 437 against 602.
 * **Not in the table:** the agent that played the person, and the one that led the comparison.
 
 ## What got through
@@ -34,7 +37,7 @@ The same three briefs were built once by an AI with its own tests, and once with
 * In an empty folder it says that there is no store, where the check wants `ok` and a number. The person asked for that, so that a mistyped name doesn't look like an empty store.
 * If a write is in the log twice, it skips the second one and keeps all ten, where the check wants it to stop. Its rule S16 wants the ten.
 
-Both come from what the contract says and not from a slip. We count them as a different reading, and not as bugs.
+Both come from what the contract says and not from a slip. They aren't counted as bugs below. That was the judgement of the AI that led the comparison. Whoever counts them gets six against two.
 
 **The blind attack:** for each feature an agent got both programs, named X and Y, with the comments taken out of the source, and the brief. It had the same time for both.
 
@@ -42,14 +45,14 @@ Both come from what the contract says and not from a slip. We count them as a di
 |---|---|---|
 | Count | nothing | nothing |
 | Keys that end | `load` stops at a line like `put note my ttl setting`, which the old program stored | the same, but here the person knew it and had said yes to it |
-| Repair | If the log and the note of what was synced are both damaged, it says nothing and keeps no copy, and the next command cuts the damaged part off for good | **Three.** One extra byte behind a snapshot, and every write in it is given up, though it can be read (a copy stays). After a full disk the next try needs more room. A damaged note is replaced without a copy |
+| Repair | Rare, but silent and for good: if a write in the log is damaged and so are all entries of the note from there on, it says nothing and keeps no copy, and the next command cuts the damaged part off. With less damage in the note it says so and keeps copies | **Three.** One extra byte behind a snapshot, and every write in it is given up, though it can be read (it says so, and a copy stays). After a full disk the next try needs more room. A damaged note is replaced without a copy |
 
 The first of the three is the one to learn from. The contract said that a snapshot counts only if the whole file is undamaged. The brief didn't say that. **From then on everything agreed with the contract:** the code, the tests, the hidden tests and two reviews. The plain agent had only the brief, and did better. The three are in [issue 42](https://github.com/radumarias/machined/issues/42).
 
 ## What the method brought here
 
-* **The questions came before the code.** The person got 51 guesses, clashes and holes to answer. Three of the corrections change what a user sees, and the plain builds do all three the other way. A running node that is told `put session anna ttl 1800` keeps the login for ever and says `ok`. `repair` leaves some damage to the next command, which cuts it off without a copy. `repair` in an empty folder says `ok 0`. The plain agent did write its choices into the pull request, the first one too, but after the code.
-* **Bugs that never got in.** For `repair` a hidden test found one, and the review found two that every test had missed. All three were gone before the merge.
+* **The questions came before the code.** The person got 51 guesses, clashes and holes to answer. Three of the corrections change what a user sees, and the plain builds do all three the other way. A running node that is told `put session anna ttl 1800` keeps the login for ever and says `ok`. `repair` leaves some damage to the next command, which cuts it off without a copy (that is the plain bug above, seen from the other side). `repair` in an empty folder says `ok 0` (that is one of the two final checks). The plain agent wrote the first two into its pull request, after the code. Not every question came early here either: four rules had to be made clearer after the code was written.
+* **Bugs that never got in.** For `repair` a hidden test found one, and the review found two that every test had missed. All three were gone before the merge. The method's own build had made them. Whether the plain build had them too was tried for one of them, and it didn't.
 * **Simpler functions.** The most complex one has 10 paths, because of the limit. In the plain builds four functions are over it, up to 14.
 * **A record:** which rule each function and each test belongs to, who said yes to what, and why.
 
@@ -59,13 +62,14 @@ No person did this work, so their time is a guess. The page has a small calculat
 
 | | Plain | With the method |
 |---|---|---|
-| A person reads | the changed code, 1,246 lines. At 400 lines an hour: 3.1 hours. Or nobody reads it: 0 | three pages, 6,201 words. At 238 words a minute: 26 minutes |
+| A person reads | the changed code, 1,246 lines. At 400 lines an hour: 3.1 hours. Or nobody reads it: 0 | three pages, 5,774 words. At 238 words a minute: 24 minutes. The reviewers' records, about 1,300 words more, aren't in this |
 | A person answers | nothing | 51 points. At a minute each: 51 minutes |
 
 SmartBear's advice is to stay [under 500 lines an hour](https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/). 238 words a minute is [the average of 190 studies](https://www.bps.org.uk/research-digest/most-comprehensive-review-date-finds-average-persons-reading-speed-slower).
 
 * **If nobody would read the plain code,** the method is only more expensive here: 62 dollars more for the AI and about 1.3 hours of a person.
-* **If a person would read all of it,** the method saves about 1.8 hours of them. That pays for the 62 dollars from about 34 dollars an hour on.
+* **If a person would read all of it,** the method saves about 1.9 hours of reading. That alone pays for the 62 dollars from about 33 dollars an hour on.
+* **If the bugs that got through count too,** the method loses again. At 4 hours for each bug and 60 dollars an hour, which are the page's starting guesses, it is about 430 dollars more expensive, because four got through and not two.
 
 ## Why this may not hold elsewhere
 

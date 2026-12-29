@@ -144,6 +144,7 @@ Recorded as the phases ran. `total_tokens` is the one number the tool reports fo
 | attacker | both versions of repair, blind | 197,503 | 6.4 min |
 | reviewer | three more guards | 173,356 | 4.2 min |
 | the person, played | repair | 138,580 | 0.2 min |
-| **all** | | **12,316,559** | |
+| reviewer | the comparison | 206,811 | 3.0 min |
+| **all** | | **12,523,370** | |
 
 A large part of each run is the same every time: the instructions of the tool that runs the agents. The agent that led the project isn't in this table.

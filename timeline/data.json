@@ -664,7 +664,7 @@
    "mistake_in": "code",
    "title": "Repair said that files had been set aside when they hadn't",
    "case": "On a dead disk the error spoke of copies that were not all there. It took two attempts",
-   "found_by": "the hidden tests",
+   "found_by": "hidden tests",
    "missed_by": [
     "the author's own tests"
    ],
@@ -1022,6 +1022,19 @@
    "because": "three attempts failed",
    "state": "staged, not to be merged",
    "branch": "staged/three-attempts"
+  },
+  {
+   "n": 43,
+   "issue": null,
+   "title": "Three features built twice: what it costs and what it brings",
+   "part": "docs",
+   "failed": 0,
+   "risk": "medium",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "both ratings are medium",
+   "state": "open",
+   "branch": "both-ways"
   }
  ],
  "agent_runs": [
@@ -1423,6 +1436,13 @@
    "total_tokens": 138580,
    "seconds": 11.3,
    "pr": 29
+  },
+  {
+   "role": "reviewer",
+   "what": "the comparison",
+   "total_tokens": 206811,
+   "seconds": 180.4,
+   "pr": 43
   }
  ],
  "mutation": {
@@ -1686,7 +1706,7 @@
     "F41"
    ],
    "better": "Before any code of the method builds, the check for clashes found 17 points in three proposals. Three of the corrections change what a user sees, and the plain builds do those the other way. Three bugs in repair were gone before the merge.",
-   "missed": "The method cost 5.5 times as much AI and did not let fewer bugs through: four against two. The worst of them came from the contract itself, so everything that was built from it agreed.",
+   "missed": "The method cost 5.5 times as much AI and did not let fewer bugs through: four against two. The most instructive one came from the contract itself, so everything that was built from it agreed.",
    "person": "Three briefs, about fifty short answers to guesses and clashes, two reviews."
   },
   {
