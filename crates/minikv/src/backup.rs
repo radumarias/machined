@@ -4,19 +4,24 @@
 //! all of it is durable. So whatever stops it, a folder with the right name is a whole copy.
 
 use crate::disk::FsDisk;
+use crate::raft::Node;
 use crate::store::{Error, Store};
 use std::ffi::{OsStr, OsString};
-use std::fs::{self, File};
+use std::fs::{self, DirBuilder, File};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 const UNFINISHED: &str = ".unfinished-";
 
+/// A label that is longer than this is cut, so that the end fits behind it. Names have at most 255 bytes.
+const MAX_LABEL: usize = 220;
+
 /// Copies the store in the folder `dir` to `target`, a new name in a folder that is there.
 pub fn backup(store: &Store<FsDisk>, dir: &Path, target: &Path) -> Result<(), Error> {
+    refuse_behind(store, dir)?;
     let (parent, name) = find_place(dir, target)?;
     let place = parent.join(&name);
-    let unfinished = create_unfinished(&parent, &name)?;
+    let unfinished = create_unfinished(&parent, &name, dir)?;
     let made = fill(store, &unfinished).and_then(|()| Ok(give_name(&unfinished, &place, &parent)?));
     made.map_err(|e| {
         let left = fs::remove_dir_all(&unfinished).err().filter(|e| e.kind() != ErrorKind::NotFound);
@@ -43,6 +48,23 @@ fn is_unfinished(name: &OsStr) -> bool {
     let name = name.as_encoded_bytes();
     let digits = name.iter().rev().take_while(|b| b.is_ascii_digit()).count();
     digits > 0 && name[..name.len() - digits].ends_with(UNFINISHED.as_bytes())
+}
+
+/// A node confirms a write that is safe in its `raft` log. Its store gets it a little later and without a
+/// sync, so after a stop the log can have more. Only the node can tell which of that was confirmed.
+fn refuse_behind(store: &Store<FsDisk>, dir: &Path) -> Result<(), Error> {
+    let logged = Node::last_index_on(FsDisk::open(dir)?).map_err(|e| match e {
+        Error::Corrupt(what) => Error::Corrupt(format!("{what}; no copy was made")),
+        other => other,
+    })?;
+    if logged <= store.last_seq() {
+        return Ok(());
+    }
+    Err(io::Error::other(format!(
+        "no copy was made: the store of this node has {} of the {logged} writes in its log; start the node, let it catch up, stop it, and make the backup then",
+        store.last_seq()
+    ))
+    .into())
 }
 
 /// The folder that the copy goes into, and its name there. Changes nothing.
@@ -77,18 +99,47 @@ fn holds_store(dir: &Path) -> bool {
 }
 
 /// Creates the first one that isn't there. An older one stays as it is.
-fn create_unfinished(parent: &Path, name: &OsStr) -> io::Result<PathBuf> {
+fn create_unfinished(parent: &Path, name: &OsStr, like: &Path) -> io::Result<PathBuf> {
+    let (label, builder) = (label(name), as_private_as(like)?);
     for number in 1u64.. {
-        let mut unfinished = name.to_os_string();
+        let mut unfinished = label.clone();
         unfinished.push(format!("{UNFINISHED}{number}"));
         let path = parent.join(unfinished);
-        match fs::create_dir(&path) {
+        match builder.create(&path) {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
             Err(e) => return Err(io::Error::new(e.kind(), format!("can't create {path:?}: {e}"))),
         }
     }
     unreachable!("a folder can't hold that many")
+}
+
+/// What an unfinished folder is called before the end that says so.
+fn label(name: &OsStr) -> OsString {
+    if name.len() <= MAX_LABEL {
+        return name.into();
+    }
+    let mut len = 0;
+    let fits = |c: &char| {
+        len += c.len_utf8();
+        len <= MAX_LABEL
+    };
+    name.to_string_lossy().chars().take_while(fits).collect::<String>().into()
+}
+
+/// Nobody can look into the copy who can't look into the folder of the store, not even while it is made.
+fn as_private_as(like: &Path) -> io::Result<DirBuilder> {
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut builder = DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        // The owner has to be able to write the copy.
+        builder.mode(fs::metadata(like)?.permissions().mode() & 0o777 | 0o700);
+    }
+    #[cfg(not(unix))]
+    let _ = like;
+    Ok(builder)
 }
 
 fn fill(store: &Store<FsDisk>, unfinished: &Path) -> Result<(), Error> {

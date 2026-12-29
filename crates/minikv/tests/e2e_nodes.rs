@@ -97,6 +97,18 @@ impl Cluster {
             std::thread::sleep(Duration::from_millis(20));
         }
     }
+    /// The exit code, stdout and stderr of a backup of this node's folder.
+    fn backup(&self, id: usize, round: usize) -> (i32, String, String) {
+        let to = self.dir.join(format!("copy-{id}-{round}"));
+        let out = Command::new(env!("CARGO_BIN_EXE_minikv")).arg(self.dir.join(id.to_string())).arg("backup").arg(to).output().unwrap();
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (out.status.code().unwrap(), text(out.stdout), text(out.stderr))
+    }
+    fn keys_in_backup(&self, id: usize, round: usize) -> u64 {
+        let copy = self.dir.join(format!("copy-{id}-{round}"));
+        let out = Command::new(env!("CARGO_BIN_EXE_minikv")).arg(copy).args(["count", "k"]).output().unwrap();
+        String::from_utf8(out.stdout).unwrap().trim().parse().unwrap()
+    }
     /// Waits until every node has applied `index`.
     fn settled(&self, index: u64) {
         let start = Instant::now();
@@ -835,4 +847,46 @@ fn a_node_gets_back_what_repair_gave_up() {
     assert_eq!(on_folder(&dir, "scan").0, Some(3));
     assert_eq!(on_folder(&dir, "repair"), (Some(0), "ok 0\n".into()));
     catches_up(&mut c);
+}
+
+/// A follower's store gets a write a little after the client heard `ok`. When all nodes stop right then, a
+/// backup has every write that its node knows of, or there is none.
+#[test]
+fn a_backup_never_leaves_out_a_write_that_the_node_has() {
+    let mut c = Cluster::start("backup");
+    let (mut refused, mut writes) = (0, 0);
+    for round in 0..10 {
+        for _ in 0..10 {
+            writes += 1;
+            c.write(&format!("put k{writes} v"), Duration::from_secs(10));
+        }
+        (0..3).for_each(|id| c.kill(id));
+        for id in 0..3 {
+            let (code, said, err) = c.backup(id, round);
+            // Whether the write is in the node's log can be seen in the file.
+            let raft = std::fs::read(c.dir.join(id.to_string()).join("raft")).unwrap();
+            let last = format!("k{writes}");
+            let knows = raft.windows(last.len()).any(|w| w == last.as_bytes());
+            if code == 0 {
+                assert_eq!(c.keys_in_backup(id, round), if knows { writes } else { writes - 1 }, "node {id}: {said}");
+            } else {
+                assert!(err.contains("start the node"), "node {id}: {err}");
+                refused += 1;
+            }
+        }
+        (0..3).for_each(|id| c.up(id));
+        if refused > 0 {
+            break;
+        }
+    }
+    assert!(refused > 0, "no store was ever behind its log, so this test shows nothing");
+    // As the message says: run, catch up, stop.
+    let (_, last) = c.write("put end 1", Duration::from_secs(10));
+    c.settled(last);
+    (0..3).for_each(|id| c.kill(id));
+    for id in 0..3 {
+        let (code, said, err) = c.backup(id, 99);
+        assert_eq!((code, err.as_str()), (0, ""), "node {id}: {said}");
+        assert_eq!(c.keys_in_backup(id, 99), writes);
+    }
 }

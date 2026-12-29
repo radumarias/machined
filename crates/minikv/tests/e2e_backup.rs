@@ -2,8 +2,9 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -214,31 +215,122 @@ fn a_damaged_store_is_not_copied_until_it_is_repaired() {
     assert_eq!(p.names("usb/monday"), ["snapshot", "wal", "wal.synced"], "the damaged files stay behind");
 }
 
+/// A cluster of one node on `mydir`.
+struct OneNode {
+    addr: String,
+    child: Child,
+}
+
+impl OneNode {
+    fn start(p: &Place) -> Self {
+        let addr = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
+        let child = p.cmd(&["mydir", "node", "0", &addr]).stderr(Stdio::null()).spawn().unwrap();
+        OneNode { addr, child }
+    }
+    /// Asks until the answer starts with `want`, and returns the answer.
+    fn ask(&self, line: &str, want: &str) -> String {
+        let start = Instant::now();
+        loop {
+            assert!(start.elapsed() < Duration::from_secs(20), "the node never answers {want} to {line}");
+            let mut answer = String::new();
+            if let Ok(mut conn) = TcpStream::connect(&self.addr) {
+                let _ = writeln!(conn, "{line}").and_then(|()| BufReader::new(conn).read_line(&mut answer));
+            }
+            if answer.starts_with(want) {
+                return answer;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+    fn kill(mut self) {
+        self.child.kill().unwrap();
+        self.child.wait().unwrap();
+    }
+}
+
 #[test]
 fn a_stopped_node_gives_an_ordinary_store() {
     let p = Place::new("node");
-    let addr = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
-    let mut node = p.cmd(&["mydir", "node", "0", &addr]).stderr(Stdio::null()).spawn().unwrap();
-    let start = Instant::now();
-    let said = loop {
-        assert!(start.elapsed() < Duration::from_secs(20), "the node doesn't take the write");
-        std::thread::sleep(Duration::from_millis(50));
-        let Ok(mut conn) = std::net::TcpStream::connect(&addr) else { continue };
-        conn.write_all(b"put a 1\n").unwrap();
-        let mut line = String::new();
-        if BufReader::new(conn).read_line(&mut line).is_ok() && line.starts_with("ok") {
-            break line;
-        }
-    };
+    let node = OneNode::start(&p);
+    let (addr, said) = (node.addr.clone(), node.ask("put a 1", "ok"));
     let running = p.run(&["mydir", "backup", "usb/monday"]);
-    node.kill().unwrap();
-    node.wait().unwrap();
+    node.kill();
     assert!(running.0 == 3 && running.2.contains("another process is using this store"), "{running:?}");
     assert_eq!(p.ok(&["mydir", "backup", "usb/monday"]), said);
     assert_eq!(p.ok(&["usb/monday", "get", "a"]), "1\n");
     p.ok(&["usb/monday", "put", "b", "2"]);
     let (code, _, err) = p.run(&["usb/monday", "node", "0", &addr]);
     assert!(code == 3 && err.contains("belongs to no node"), "{err}");
+}
+
+/// The node confirms a write that is safe in its `raft` log. Its store never syncs, so a power cut can take the writes
+/// away there. They are not lost, but only the node can put them back.
+#[test]
+fn a_node_that_lost_its_power_has_to_catch_up_first() {
+    let p = Place::new("node-power");
+    let node = OneNode::start(&p);
+    for i in 1..=10 {
+        node.ask(&format!("put k{i} v{i}"), "ok");
+    }
+    node.kill();
+    let wal = fs::read(p.0.join("mydir/wal")).unwrap();
+    // The last write torn, half of them gone, all of them gone.
+    for left in [wal.len() - 1, wal.len() / 2, 0] {
+        fs::write(p.0.join("mydir/wal"), &wal[..left]).unwrap();
+        let (code, out, err) = p.run(&["mydir", "backup", "usb/monday"]);
+        assert_eq!((code, out.as_str(), err.lines().count()), (3, "", 1), "{left}: {err}");
+        assert!(err.contains("start the node"), "{left}: {err}");
+        assert!(p.names("usb").is_empty());
+    }
+    let node = OneNode::start(&p);
+    node.ask("get k10", "value v10");
+    node.kill();
+    p.ok(&["mydir", "backup", "usb/monday"]);
+    assert_eq!(p.ok(&["usb/monday", "count", "k"]), "10\n");
+}
+
+/// Nothing can tell then whether the store has every write.
+#[test]
+fn a_node_with_a_damaged_log_is_not_copied() {
+    let p = Place::new("node-damage");
+    let node = OneNode::start(&p);
+    node.ask("put a 1", "ok");
+    node.kill();
+    let (log, good) = (p.0.join("mydir/raft"), fs::read(p.0.join("mydir/raft")).unwrap());
+    fs::write(&log, &good[..good.len() - 1]).unwrap();
+    p.refused(&["mydir", "backup", "usb/monday"], "raft");
+    fs::remove_file(&log).unwrap();
+    p.refused(&["mydir", "backup", "usb/monday"], "raft");
+    fs::write(&log, &good).unwrap();
+    p.ok(&["mydir", "backup", "usb/monday"]);
+    assert_eq!(fs::read(&log).unwrap(), good);
+}
+
+/// A copy of a private folder is private, also while it is made.
+#[test]
+fn the_copy_is_as_private_as_the_store() {
+    let p = Place::with_ten("private");
+    let mode = |name: &str| fs::metadata(p.0.join(name)).unwrap().permissions().mode() & 0o777;
+    for (number, private) in [0o700, 0o750, 0o755].into_iter().enumerate() {
+        fs::set_permissions(p.0.join("mydir"), fs::Permissions::from_mode(private)).unwrap();
+        let name = format!("usb/copy{number}");
+        p.ok(&["mydir", "backup", &name]);
+        assert_eq!(mode(&name) & !private, 0, "{:o} became {:o}", private, mode(&name));
+        assert_eq!(mode(&name) & 0o700, 0o700);
+    }
+}
+
+/// `.unfinished-1` has to fit behind it.
+#[test]
+fn a_name_can_be_as_long_as_the_disk_allows() {
+    let p = Place::with_ten("long");
+    for name in ["m".repeat(243), "m".repeat(255), "ă".repeat(127)] {
+        let to = format!("usb/{name}");
+        assert_eq!(p.ok(&["mydir", "backup", &to]), "ok 10\n");
+        assert_eq!(p.ok(&[&to, "count"]), "10\n");
+    }
+    assert_eq!(p.names("usb").len(), 3);
+    p.refused(&["mydir", "backup", &format!("usb/{}", "m".repeat(256))], "");
 }
 
 /// What a power cut leaves has a name of its own. No command takes it, and it is in nobody's way.

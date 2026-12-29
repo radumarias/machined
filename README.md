@@ -17,7 +17,7 @@ This makes `/mnt/usb/monday`, a store of its own with what is in `mydir` now, an
 - `monday` has to be a new name, in a folder that is there and is not inside a store. Stop a `load` or a node that is running on `mydir` first.
 - If you see `monday`, it is the whole copy. Until then it is called `monday.unfinished-1`, and no command takes it. After a power cut or a `kill` such a folder can stay. It is in nobody's way, and you can delete it.
 - A key with a time ends in the copy when it ends in `mydir`.
-- The copy of a node's folder is an ordinary store, and can't be started as a node.
+- The copy of a node's folder is an ordinary store, and can't be started as a node. It has the writes that this node knows of. If the node was stopped before its store had all of them, `backup` says so and makes no copy: start the node, let it catch up, and stop it again.
 
 ## The parts
 

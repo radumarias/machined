@@ -108,7 +108,23 @@ pub struct Node<D> {
 
 impl<D: Disk> Node<D> {
     pub fn open(id: NodeId, peers: Vec<NodeId>, disk: D) -> Result<Self, Error> {
-        let file = disk.read(LOG).map_err(Error::Io)?.unwrap_or_default();
+        let (mut node, file) = Self::read(id, peers, disk)?;
+        // New files, not a sync of the old ones: if a sync of those failed before, a later one
+        // may say Ok without writing anything. The log goes first, so that the mark never
+        // claims more than is there.
+        replace(&mut node.disk, LOG, &file).map_err(Error::Io)?;
+        replace(&mut node.disk, MARKS, &frame(&node.file_len.to_le_bytes())).map_err(Error::Io)?;
+        Ok(node)
+    }
+
+    /// The index of the last entry on this disk, 0 when there is none. Changes nothing.
+    pub fn last_index_on(disk: D) -> Result<u64, Error> {
+        Self::read(0, vec![], disk).map(|(node, _)| node.last_index())
+    }
+
+    /// What the files say, and the part of the log that can be read. Changes nothing.
+    fn read(id: NodeId, peers: Vec<NodeId>, disk: D) -> Result<(Self, Vec<u8>), Error> {
+        let mut file = disk.read(LOG).map_err(Error::Io)?.unwrap_or_default();
         let marks = disk.read(MARKS).map_err(Error::Io)?;
         // `open` makes the marks durable before the log gets its first byte.
         if marks.is_none() && !file.is_empty() {
@@ -135,13 +151,8 @@ impl<D: Disk> Node<D> {
         if node.file_len < synced {
             return Err(Error::Corrupt(format!("bad frame at byte {file_end} of raft, which was synced up to byte {synced}")));
         }
-
-        // New files, not a sync of the old ones: if a sync of those failed before, a later one
-        // may say Ok without writing anything. The log goes first, so that the mark never
-        // claims more than is there.
-        replace(&mut node.disk, LOG, &file[..file_end]).map_err(Error::Io)?;
-        replace(&mut node.disk, MARKS, &frame(&node.file_len.to_le_bytes())).map_err(Error::Io)?;
-        Ok(node)
+        file.truncate(file_end);
+        Ok((node, file))
     }
 
     pub fn campaign(&mut self) -> Result<Vec<Envelope>, Error> {
