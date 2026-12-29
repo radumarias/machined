@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d); trap 'rm -r "$work"' EXIT
 mkdir "$work/clean"
-git ls-files -co --exclude-standard -z ':!compare' ':!experiments' | tar -c --null -T - | tar -x -C "$work/clean"
+git ls-files -co --exclude-standard -z ':!compare' | tar -c --null -T - | tar -x -C "$work/clean"
 bad=0
 try() {
   local name=$1; shift

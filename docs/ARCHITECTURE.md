@@ -27,5 +27,4 @@ flowchart TB
 | `flags` | Which new behavior is on, for one running node | A switch may come at any moment |
 | `Disk` | The only door to storage | In tests, a simulated disk stands behind it |
 
-`raft` has no clock, no network and no threads inside. That is what lets the simulator,
-and TLC, try orders of events that would take years to meet in production.
+`raft` has no clock, no network and no threads inside. That is what lets the simulator try orders of events that would take years to meet in production.

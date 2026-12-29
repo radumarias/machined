@@ -1,0 +1,23 @@
+{
+ "at_once": {
+  "what": "one release that reads and writes the new form",
+  "forward": true,
+  "back": false,
+  "failed_lives": 20000,
+  "lives": 20000
+ },
+ "read_first": {
+  "what": "first release: it only reads the new form",
+  "forward": true,
+  "back": true,
+  "failed_lives": 0,
+  "lives": 20000
+ },
+ "write_second": {
+  "what": "second release: it writes the new form too",
+  "forward": true,
+  "back": true,
+  "failed_lives": 0,
+  "lives": 20000
+ }
+}

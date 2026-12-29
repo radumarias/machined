@@ -1,16 +1,29 @@
-//! Property tests for the store, straight from rules S2 to S9.
+//! Property tests for the store, straight from rules S2 to S13.
 use minikv::codec::{decode_frame, decode_record, Op};
 use minikv::store::{Error, Store};
 use proptest::collection::vec;
 use proptest::prelude::*;
-use testkit::SimDisk;
+use testkit::{SimClock, SimDisk};
 
 fn op() -> impl Strategy<Value = Op> {
     let key = vec(prop_oneof![Just(b'a'), Just(b'b'), any::<u8>()], 1..4);
     prop_oneof![
         3 => (key.clone(), vec(any::<u8>(), 0..30)).prop_map(|(key, value)| Op::Put { key, value }),
-        1 => key.prop_map(|key| Op::Delete { key }),
+        1 => key.clone().prop_map(|key| Op::Delete { key }),
+        1 => (key, vec(any::<u8>(), 0..30), moment()).prop_map(|(key, value, ends)| Op::PutUntil { key, value, ends }),
     ]
+}
+
+/// Over long ago or never, so that the computer's clock changes no test. Tests of times take `soon`.
+fn moment() -> impl Strategy<Value = u64> {
+    prop_oneof![0..10u64, u64::MAX - 10..=u64::MAX]
+}
+
+/// Writes in which most keys end between 0 and 100, for a clock that the test moves.
+fn soon() -> impl Strategy<Value = Vec<Vec<Op>>> {
+    let key = vec(prop_oneof![Just(b'a'), Just(b'b')], 1..3);
+    let until = (key.clone(), vec(any::<u8>(), 0..5), 0..100u64).prop_map(|(key, value, ends)| Op::PutUntil { key, value, ends });
+    vec(vec(prop_oneof![3 => until, 1 => (key, vec(any::<u8>(), 0..5)).prop_map(|(key, value)| Op::Put { key, value })], 1..4), 1..12)
 }
 
 fn batches() -> impl Strategy<Value = Vec<Vec<Op>>> {
@@ -124,5 +137,47 @@ proptest! {
         let at = at.index(wal.len());
         wal.splice(at..at, junk);
         let _ = Store::open(SimDisk::with_file("wal", wal));
+    }
+
+    /// At every moment the state is the one of the reference, also after a power cut, and after a
+    /// compaction and a power cut.
+    // rule: S1 v1, S3 v1, S10 v1, S11 v1, S12 v1
+    #[test]
+    fn s10_s12_keys_end_at_their_moment_whatever_happened(batches in soon(), written in 0..100u64, compact in any::<bool>(), later in 0..110u64) {
+        let (disk, clock) = (SimDisk::new(), SimClock::at(written));
+        let mut model = reference::Store::at(written);
+        let mut s = Store::open_with_clock(disk.clone(), clock.for_store()).unwrap();
+        for ops in &batches {
+            s.write(ops.clone()).unwrap();
+            model.write(ops.iter().map(testkit::to_ref).collect());
+            prop_assert_eq!(s.scan(b"", None), model.state_at(model.last_seq()));
+        }
+        if compact { s.compact().unwrap() } else { s.sync().unwrap() }
+        drop(s);
+        disk.crash_losing_all();
+        clock.set(written + later);
+        model.now = clock.now();
+        let s = Store::open_with_clock(disk, clock.for_store()).unwrap();
+        prop_assert_eq!((s.scan(b"", None), s.last_seq()), (model.state_at(model.last_seq()), model.last_seq()));
+        for (key, _) in s.scan(b"", None) {
+            prop_assert!(s.get(&key).is_some());
+        }
+    }
+
+    /// With the clock set back, whatever is still in the files shows up again.
+    // rule: S8 v1, S13 v1
+    #[test]
+    fn s13_after_a_compaction_ended_keys_are_in_no_file(batches in soon(), now in 0..110u64) {
+        let (disk, clock) = (SimDisk::new(), SimClock::at(now));
+        let mut s = Store::open_with_clock(disk.clone(), clock.for_store()).unwrap();
+        for ops in &batches {
+            s.write(ops.clone()).unwrap();
+        }
+        let (state, last) = (s.scan(b"", None), s.last_seq());
+        s.compact().unwrap();
+        clock.set(0);
+        prop_assert_eq!(&s.scan(b"", None), &state);
+        let s = Store::open_with_clock(disk, clock.for_store()).unwrap();
+        prop_assert_eq!((s.scan(b"", None), s.last_seq()), (state, last));
     }
 }

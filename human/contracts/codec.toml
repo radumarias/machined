@@ -32,6 +32,7 @@ can = ["std::fmt::Debug", "Clone", "PartialEq", "Eq"]
 variant = [
   { name = "Put", rust = [["key", "Vec<u8>"], ["value", "Vec<u8>"]], says = "This key gets this value." },
   { name = "Delete", rust = [["key", "Vec<u8>"]], says = "This key goes away." },
+  { name = "PutUntil", rust = [["key", "Vec<u8>"], ["value", "Vec<u8>"], ["ends", "u64"]], says = "This key gets this value until a moment, `ends`. The moment is written as the milliseconds since the start of 1970, UTC." },
 ]
 
 [[type]]
