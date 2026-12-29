@@ -93,7 +93,7 @@ pub struct GroupError;   // Debug, Clone, PartialEq, Eq
 * **G1 Durable before Ok.** `commit` returns `Ok` only after a `sync` that began after this data was appended, and that succeeded.
 * **G2 Once, whole.** Each accepted item reaches the sink exactly once, in one `append` call of its own.
 * **G3 No stuck thread.** Every `commit` returns.
-* **G4 Failure is shared.** After the sink fails once, no waiting or later `commit` returns `Ok`, and the sink is not called again.
+* **G4 Failure is shared.** After the sink fails once, the sink is not called again and every later `commit` returns `GroupError`. A `commit` that is still waiting returns `Ok` if a sync already made its data durable (G1), and `GroupError` if not. So `GroupError` means "maybe in the log", never "not in the log".
 * **G5 Grouping.** The sink's `sync` runs without holding the lock that `commit` needs to queue data, so that one sync can serve many threads.
 
 ## 4. Replication: `minikv::raft`
