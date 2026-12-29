@@ -24,6 +24,22 @@ Written by a separate agent from the [criteria](../changes/0007-flags.md), befor
 d1fca78942d6fd121c77357ade975a1992239d9932eaa036a1b487fd079da9d7  flags.rs
 ```
 
+## Change 20, counting
+
+Written by a separate agent from the [criteria](../changes/0020-count.md), while the code was being written and without reading any of it, and kept on a branch of its own that the coding agent was told not to open. 22 tests. The code was pushed four minutes before this promise, so the commit on that branch is wrong where it says that the code doesn't exist yet.
+
+```
+89bc8ce593df89101974610b4e4b68839e4f8c93d6ae57f30ab804a1f87f731b  count.rs
+```
+
+## Change 21, keys that end by themselves
+
+Written by a separate agent from the [criteria](../changes/0021-expiry.md), before it saw any code of the change, and kept on a branch of its own that the coding agent was told not to open. 44 tests. The first version had 43 and the hash `59ef6a16`. The person then settled an open case of E5 and E6, and one test for it was added.
+
+```
+5f2f5552d94e21c5132da8ce87726f0b8e79f099b5884771effdae9411ab445c  expiry.rs
+```
+
 ## Change 22, repair
 
 Written by a separate agent from the [criteria](../changes/0022-repair.md), without reading the code of the change, and kept on a branch of its own that the coding agent was told not to open. 31 tests.

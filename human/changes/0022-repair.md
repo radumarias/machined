@@ -66,3 +66,21 @@ One more point came from the change with times: the files set aside can still ho
 
 By the simulated person, with the corrections above, before any code. The agent that proposed it writes the code too. Another one checked it, writes the hidden tests and
 does the review, and writes no code.
+
+## Corrected after the code was written
+
+The AI that writes the code found three places where the rules said too little. The person's answers:
+
+| Rule | What was open | Answer |
+|---|---|---|
+| S18 v2 | On a good store, `repair` also makes the names of the files durable, and "nothing else" forbids that | It is allowed and wanted. If it fails, there is an error and no `ok` |
+| S20 v2 | `repair` fails after it set files aside | The error says that files were set aside, what was given up, and that `repair` should run again |
+| S21 v2 | A folder that doesn't exist, and the file `lock` | `repair` never makes the folder. An empty `lock` in a folder that exists may stay behind |
+
+And one question of the person's: if the last step of `repair` failed and a `put` comes next, does its `ok` survive a power cut? S4 and E1 say it must. A test shows that it does.
+
+The AI that writes the code had recorded the first acceptance itself (36ba03c). That was wrong, see [change 21](0021-expiry.md#corrected-after-the-code-was-written). From here on only the person's side writes the rules.
+A recorded hash is never replaced, so the three rules have a new version, though their first one was never on `main`.
+
+Three changes were written at the same time and gave their pages the same version numbers. The one that comes last takes the next free number: `store.md` 3, `cli.md` 4 and `CONTRACTS.md` 5.
+They hold the rules of counting, of keys that end and of repair. Nothing was left out.

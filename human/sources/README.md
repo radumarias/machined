@@ -54,4 +54,8 @@ Word for word, as speech recognition wrote it down, with its mistakes. The tool 
 * <a id="sim-decision-10"></a>**sim-decision-10**, 2026-12-29 05:40 UTC, this repository, commit 22379ba: Decision 10: a hidden test was wrong
 * <a id="sim-always-risky"></a>**sim-always-risky**, 2026-12-29 06:25 UTC, this repository, human/always-risky.json: The files whose changes can never be rated low, and the two new lines in the review rules.
 * <a id="sim-change-7"></a>**sim-change-7**, 2026-12-29 07:05 UTC, this repository, human/changes/0007-flags.md: The brief, the corrections and the acceptance of flags.
+* <a id="sim-change-20"></a>**sim-change-20**, 2026-12-29 10:13 UTC, this repository, human/changes/0020-count.md: The corrections and the acceptance of counting, by the AI that plays the person.
+* <a id="sim-change-21"></a>**sim-change-21**, 2026-12-29 10:12 UTC, this repository, human/changes/0021-expiry.md: The brief, the answers, the corrections and the acceptance of keys that end by themselves.
+* <a id="sim-change-21-later"></a>**sim-change-21-later**, 2026-12-29 10:57 UTC, this repository, human/changes/0021-expiry.md: The correction of E5, after the code was written.
 * <a id="sim-change-22"></a>**sim-change-22**, 2026-12-29 10:16 UTC, this repository, human/changes/0022-repair.md: The brief, the corrections and the acceptance of repair.
+* <a id="sim-change-22-later"></a>**sim-change-22-later**, 2026-12-29 11:02 UTC, this repository, human/changes/0022-repair.md: The corrections of S18, S20 and S21, after the code was written, and the pages joined with counting and with keys that end.
