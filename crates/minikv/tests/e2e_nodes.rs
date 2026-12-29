@@ -340,11 +340,16 @@ fn n5_a_thousand_silent_connections_never_hold_many_more_than_the_limit() {
         let rows = table.lines().skip(1).map(|l| l.split_whitespace().collect::<Vec<_>>());
         rows.filter(|r| r[1].ends_with(&format!(":{port:04X}")) && r[3] != "0A" && r[9] != "0").count()
     };
+    let id = c.nodes[0].as_ref().unwrap().id().to_string();
+    let signal = |name: &str| assert!(Command::new("kill").args(["-s", name, &id]).status().unwrap().success());
     let (mut open, mut most) = (Vec::new(), 0);
     for i in 0..1000 {
         open.extend(TcpStream::connect(&c.addrs[0]));
         if i % 10 == 0 {
+            // Counting takes a moment. A running node would swap connections meanwhile, and one place count twice.
+            signal("STOP");
             most = most.max(held());
+            signal("CONT");
         }
     }
     assert!(open.len() > 900, "only {} connections", open.len());
