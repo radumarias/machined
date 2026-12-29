@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to test code that an AI wrote</title>
+<meta name="claude:search" content="An article with moving diagrams about testing code that an AI wrote. It follows a small key-value store in Rust from its first contract to a simulated release, phase by phase: which bugs turned up, which technique caught them, what was missed and what it cost.">
+<meta name="description" content="A small, runnable project that shows how to test code that an AI wrote: the method, the timeline, what each step caught, what was missed and what it cost.">
+<link rel="icon" href="data:,">
+<script>try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
+<link rel="stylesheet" href="vendor/mermaid-actions/mermaid-actions.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the article</a>
+<header class="top">
+  <div class="wrap">
+    <a class="name" href="#main">machined</a>
+    <a href="https://github.com/radumarias/machined">Code on GitHub</a>
+    <label class="theme">Colors
+      <select id="theme"><option value="system">as the system</option><option value="light">light</option><option value="dark">dark</option></select>
+    </label>
+  </div>
+</header>
+
+<main id="main" class="wrap" tabindex="-1">
+<h1>How to test code that an AI wrote</h1>
+<p class="lede">An AI can write code faster than people can read it. It can write the tests too. If the same AI writes both, both can contain the same mistake. Then the tests pass and the code is wrong.</p>
+<p>This page shows a way to deal with that. The example is a small project called machined. It is a key-value store, a program that saves values under names. It has to keep its data when the power goes, and it copies the data to other machines.</p>
+
+<div class="rule">
+  <h2>The one rule</h2>
+  <p>Whoever writes the code never decides what is correct.</p>
+</div>
+
+<p>So somebody else accepts the rules, writes some of the tests, looks for mistakes and rates the risk. On this page an <em>agent</em> is an AI that works on one task by itself. Two agents don't see each other's work unless they are given it.</p>
+<p>One example: at some point all tests, a simulator and a model of the protocol accepted code that could lose a write after the program had confirmed it. An agent that hadn't written the code found this by reading. It is <a href="#F5">F5</a> in the timeline.</p>
+
+<aside class="notice" aria-labelledby="played">
+  <h2 id="played">In this sample an AI also played the person</h2>
+  <p>In the method, a person writes a brief, accepts the contract, decides whether the code or the rule is wrong, and looks at risky changes. Here an AI did all of this, so that the example is complete.</p>
+  <p><strong>No person wrote, reviewed or approved the contracts, the hidden tests or the decisions.</strong> Where the page says "the person", it means an AI that played the person. The page doesn't show how well real people would do this work.</p>
+</aside>
+
+<nav class="contents" aria-label="On this page">
+  <h2>On this page</h2>
+  <ol>
+    <li><a href="#method">The method</a></li>
+    <li><a href="#timeline">The timeline</a></li>
+    <li><a href="#failing">A check that turns red</a></li>
+    <li><a href="#planted">Which technique catches what</a></li>
+    <li><a href="#pulls">The pull requests</a></li>
+    <li><a href="#rollback">Switching a bad change off</a></li>
+    <li><a href="#cost">What it cost</a></li>
+    <li><a href="#limits">What this doesn't show</a></li>
+    <li><a href="#try">How to try the method</a></li>
+  </ol>
+</nav>
+<noscript><p class="notice">This page needs JavaScript for the timeline, the tables and the diagrams. The same facts are in <a href="https://github.com/radumarias/machined/blob/main/TIMELINE.md">TIMELINE.md</a> and <a href="https://github.com/radumarias/machined/blob/main/docs/RESULTS.md">RESULTS.md</a>.</p></noscript>
+<p class="notice" id="not-running" hidden>The timeline, the tables and the diagrams are missing, because the script of this page didn't run. Browsers refuse it when the page is opened as a file from the disk. Run <code>scripts/bundle-page.py</code> and open <code>.work/page.html</code>, or read <a href="https://github.com/radumarias/machined/blob/main/TIMELINE.md">TIMELINE.md</a>.</p>
+<script>addEventListener('load', () => { if (!document.documentElement.dataset.ready) document.getElementById('not-running').hidden = false; });</script>
+
+<section id="method" aria-labelledby="h-method">
+  <h2 id="h-method">The method, from the brief to the merge</h2>
+  <p>The center of the method is the <em>contract</em>. It is a page in plain words that says what a part takes in, what it gives back and what must never happen. Every rule in it has a number, and code and tests name the rule they belong to.</p>
+  <p>The project didn't start with the whole path. It grew step by step, as the timeline shows. The change called flags, in phase 14, is the first one that began with a brief. An attacking agent isn't a part of every change. It went over the whole program once, in phase 6.</p>
+  <figure class="diagram" data-diagram="method" aria-label="The method, step by step"></figure>
+</section>
+
+<section id="timeline" aria-labelledby="h-timeline">
+  <h2 id="h-timeline">The timeline</h2>
+  <p id="timeline-intro"></p>
+  <p>Open a phase to see what it caught, what it missed and what changed after it. The numbers F1, F2 and so on are the findings. None of the findings here was planted.</p>
+  <div class="filter" role="group" aria-label="Show findings by what was wrong" id="filter"></div>
+  <p class="filter-state"><span id="filter-state" role="status"></span> <button type="button" class="plain" id="open-all">Open all phases</button></p>
+  <ol class="phases" id="phases"></ol>
+  <h3>Who found the bugs in the code first</h3>
+  <p id="first-finders-intro"></p>
+  <ul class="finders" id="first-finders"></ul>
+</section>
+
+<section id="failing" aria-labelledby="h-failing">
+  <h2 id="h-failing">A check that turns red</h2>
+  <p>This is a real case, <a href="#F23">F23</a>. Two changes were each right. Together they were wrong, and neither the merge nor the compiler could see that.</p>
+  <figure class="diagram" data-diagram="failing" aria-label="A check turns red, the change goes back and the check turns green"></figure>
+</section>
+
+<section id="planted" aria-labelledby="h-planted">
+  <h2 id="h-planted">Which technique catches what</h2>
+  <p id="planted-intro"></p>
+  <details class="more"><summary>What each technique does</summary><dl id="techniques" class="terms"></dl></details>
+  <ul class="legend" aria-label="Signs in the table">
+    <li><span class="cell caught" aria-hidden="true">✓</span> caught</li>
+    <li><span class="cell missed" aria-hidden="true">○</span> not caught</li>
+    <li><span class="cell quiet" aria-hidden="true">–</span> harmless change, no alarm, which is right</li>
+    <li><span class="cell alarm" aria-hidden="true">!</span> false alarm</li>
+  </ul>
+  <div class="scroll" role="region" tabindex="0" aria-label="Planted changes by technique, scrolls sideways" id="matrix"></div>
+  <p id="past-all" class="strong"></p>
+  <p id="blind"></p>
+  <p>Miri has catches in this table only because it runs the example tests, and those tests failed. It found no undefined behavior by itself.</p>
+  <h3>Small automatic changes</h3>
+  <p id="mutation"></p>
+</section>
+
+<section id="pulls" aria-labelledby="h-pulls">
+  <h2 id="h-pulls">The pull requests</h2>
+  <p>For each pull request another agent rated two things. <em>Risk</em> is how likely the change breaks something. <em>Criticality</em> is how bad that would be. If one of them is medium or high, a person has to look. A person also has to look when a contract changes, when a test gets weaker, and after three failed attempts. A failed attempt means that the agent said it was finished and a check failed.</p>
+  <div class="scroll" role="region" tabindex="0" aria-label="Pull requests, scrolls sideways" id="pull-table"></div>
+  <p>Red runs stay in the list on purpose. Pull requests 1 to 3 were merged before CI existed. CI means that the checks run on GitHub's machines for every pull request.</p>
+  <details class="more"><summary>All CI runs that were recorded, by branch</summary>
+    <p>Some runs are red only because the review was still missing. A run is stopped when a newer version of the same branch arrives.</p>
+    <div class="scroll" role="region" tabindex="0" aria-label="CI runs, scrolls sideways" id="run-table"></div>
+  </details>
+</section>
+
+<section id="rollback" aria-labelledby="h-rollback">
+  <h2 id="h-rollback">Switching a bad change off</h2>
+  <p>Tests don't find everything. So new behavior is behind a <em>flag</em>, a switch that can be changed while the program runs. Every flag is off when a node starts. A node is one machine, or one process, that holds a copy of the data.</p>
+  <div id="release-note"></div>
+  <figure class="diagram" data-diagram="rollback" aria-label="A flag goes on for one node, the health check is bad, the flag goes off"></figure>
+  <p><strong>What a flag can't undo:</strong> data that was already written to the disk. So the old code has to be able to read a new format before the flag goes on anywhere.</p>
+</section>
+
+<section id="cost" aria-labelledby="h-cost">
+  <h2 id="h-cost">What it cost</h2>
+  <p>These numbers are measured. The time that a person would need isn't measured, because no person did this work.</p>
+  <h3>Checks on GitHub</h3>
+  <p id="ci-cost"></p>
+  <div class="scroll" role="region" tabindex="0" aria-label="Time for each check" id="ci-table"></div>
+  <h3>Agents</h3>
+  <p id="agent-cost"></p>
+  <div class="scroll" role="region" tabindex="0" aria-label="Tokens and time by role, scrolls sideways" id="role-table"></div>
+  <p>The tokens include the tool's own instructions, which every agent gets again. They are a large part of each number. The agent that led the project isn't counted. <a href="https://github.com/radumarias/machined/blob/main/docs/RESULTS.md">RESULTS.md</a> has the details.</p>
+  <details class="more"><summary>Every agent run</summary>
+    <div class="scroll" role="region" tabindex="0" aria-label="Every agent run, scrolls sideways" id="agent-table"></div>
+  </details>
+</section>
+
+<section id="limits" aria-labelledby="h-limits">
+  <h2 id="h-limits">What this doesn't show</h2>
+  <ul>
+    <li><strong>It is a small project.</strong> A large, old code base may behave differently.</li>
+    <li><strong>It is one run.</strong> A second run could find other bugs, in another order, at another cost.</li>
+    <li><strong>The same kind of AI had every role.</strong> It wrote the code, attacked it, reviewed it and played the person. Agents of the same kind can miss the same things.</li>
+    <li><strong>The planted bugs are small.</strong> Each one is a few lines. One agent planted them, and an agent of the same kind reviewed them.</li>
+    <li><strong>The hidden tests are hidden by a promise.</strong> They are on another branch, and the coding agent is told not to open it. It could.</li>
+    <li><strong>There is no comparison yet.</strong> These results don't say how the same project would have turned out without the method.</li>
+    <li><strong>No bugs left is not a result here.</strong> The checks and the reviews found what is on this page. There can be more.</li>
+  </ul>
+</section>
+
+<section id="try" aria-labelledby="h-try">
+  <h2 id="h-try">How to try the method</h2>
+  <ol class="steps">
+    <li>Read <a href="https://github.com/radumarias/machined/blob/main/AGENTS.md">AGENTS.md</a>. It is the whole method on one page, for you and for a coding agent.</li>
+    <li>Look at one real path from start to end: <a href="https://github.com/radumarias/machined/blob/main/human/changes/0007-flags.md">the change called flags</a>, with its brief, the guesses, the clashes and the examples that became hidden tests.</li>
+    <li>Look at a contract, for example <a href="https://github.com/radumarias/machined/blob/main/human/contracts/store.md">the one for the store</a>. Then follow a rule to its code and tests in <a href="https://github.com/radumarias/machined/blob/main/docs/RULES.md">the table of rules</a>.</li>
+    <li>In your own project, start with one part that is small and important. Write what must never happen there, before any code.</li>
+    <li>Give the steps to different agents. These are the instructions used here:
+      <a href="https://github.com/radumarias/machined/blob/main/skills/write-contract/SKILL.md">write the contract</a>,
+      <a href="https://github.com/radumarias/machined/blob/main/skills/check-contract/SKILL.md">check it for clashes</a>,
+      <a href="https://github.com/radumarias/machined/blob/main/skills/write-hidden-tests/SKILL.md">write hidden tests</a>,
+      <a href="https://github.com/radumarias/machined/blob/main/skills/build-change/SKILL.md">build the change</a>,
+      <a href="https://github.com/radumarias/machined/blob/main/skills/review-change/SKILL.md">review it</a> and
+      <a href="https://github.com/radumarias/machined/blob/main/agents/adversary.md">attack it</a>.</li>
+    <li>Decide when a person has to look. <a href="https://github.com/radumarias/machined/blob/main/human/REVIEW-RULES.md">The review rules</a> of this project are a starting point.</li>
+  </ol>
+  <p id="open-pulls"></p>
+  <p>To run the quick checks of this project you need Rust and the Python package <code>lizard</code>:</p>
+  <pre tabindex="0"><code>git clone https://github.com/radumarias/machined
+cd machined
+pip install lizard==1.26.2
+scripts/check.sh quick</code></pre>
+</section>
+</main>
+<footer class="wrap">
+  <p>All numbers on this page come from <a href="https://github.com/radumarias/machined/blob/main/docs/data.js">one data file</a>, which a script makes from the recorded runs. The same facts as text: <a href="https://github.com/radumarias/machined/blob/main/TIMELINE.md">TIMELINE.md</a> and <a href="https://github.com/radumarias/machined/blob/main/docs/RESULTS.md">RESULTS.md</a>. The diagrams use <a href="https://github.com/xoriors/experimental/tree/main/mermaid-actions">mermaid-actions</a> and <a href="https://pele.run">Pele</a>.</p>
+</footer>
+<script src="data.js"></script>
+<script type="module" src="page.js"></script>
+</body>
+</html>
