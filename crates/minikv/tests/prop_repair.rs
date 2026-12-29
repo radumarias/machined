@@ -85,8 +85,8 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
         let kept = if rng.percent(90) { damage(&made, &mut rng) } else { made.states.len() - 1 };
         let disk = &made.disk;
         let before: Vec<_> = disk.file_names().into_iter().map(|n| (n.clone(), disk.file(&n).unwrap())).collect();
-        let opened = Store::open(disk.fork());
-        let names = disk.file_names();
+        let as_opened = disk.fork();
+        let opened = Store::open(as_opened.clone());
 
         // Sometimes the first try is stopped.
         let stopped = rng.percent(40);
@@ -117,7 +117,9 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
                 }
             }
             if aside.is_none() {
-                assert_eq!(disk.file_names().len(), names.len().max(2), "S18: seed {seed}: {:?}", disk.file_names());
+                let files = |d: &SimDisk| d.file_names().into_iter().map(|n| d.file(&n)).collect::<Vec<_>>();
+                assert_eq!(disk.file_names(), as_opened.file_names(), "S18: seed {seed}");
+                assert_eq!(files(disk), files(&as_opened), "S18: seed {seed}");
             }
         }
         if aside.is_some() {
