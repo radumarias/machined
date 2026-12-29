@@ -92,6 +92,8 @@ def check_versions(found):
             error(rel(rule["file"]), f"{id} v{rule['v']} was never accepted. A person accepts it: scripts/contracts.py accept")
         elif entry["hash"] != rule["hash"]:
             error(rel(rule["file"]), f"the text of {id} changed, but it still says v{rule['v']}. A new text is a new version")
+        if (newest := max((int(v[1:]) for v in known.get(id, {}) if v != "dropped"), default=0)) > rule["v"]:
+            error(rel(rule["file"]), f"{id} is back at v{rule['v']}, but v{newest} was accepted after it")
         for other, v in rule["needs"]:
             if other in found and found[other]["v"] != int(v):
                 error(rel(rule["file"]), f"{id} builds on {other} v{v}, which is at v{found[other]['v']} now. Is {id} still right?")
@@ -115,15 +117,24 @@ def accept(found, source):
 
 
 def recorded(file):
-    """What `main` has recorded never changes and never goes away. A new text is a new version beside the old one."""
-    main = subprocess.run(["git", "show", "origin/main:human/rules.json"], capture_output=True, text=True, cwd=ROOT)
-    if main.returncode:
+    """What `main` has recorded never changes and never goes away. A new text is a new version beside the old one.
+
+    The same holds for what an earlier commit of this branch has recorded, but there only for rules: when two
+    branches give a page the same version, the one that comes second has to take the next number.
+    """
+    git = lambda *args: subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT)
+    at = lambda commit: json.loads(git("show", f"{commit}:human/rules.json").stdout or "{}")
+    if git("rev-parse", "-q", "--verify", "origin/main").returncode:
         sys.exit("can't read origin/main, so nobody knows what it has recorded. Run git fetch origin main")
     now = json.loads(file.read_text())
-    lost = [f"{id} {v}" for id, versions in json.loads(main.stdout).items() for v, entry in versions.items() if now.get(id, {}).get(v) != entry]
-    if lost:
-        sys.exit(f"{', '.join(lost)}: main has recorded this, and it says something else here or is gone")
-    print("ok: everything that main has recorded is still there")
+    own = git("rev-list", "--no-merges", "origin/main..HEAD", "--", "human/rules.json").stdout.split()
+    lost = lambda then, pages: [f"{id} {v}" for id, versions in then.items() if pages or not id.endswith(".md")
+                                for v, entry in versions.items() if now.get(id, {}).get(v) != entry]
+    if gone := lost(at("origin/main"), True):
+        sys.exit(f"{', '.join(gone)}: main has recorded this, and it says something else here or is gone")
+    if gone := sorted({one for commit in own for one in lost(at(commit), False)}):
+        sys.exit(f"{', '.join(gone)}: an earlier commit of this branch has recorded this, and it says something else now or is gone")
+    print("ok: everything that was recorded is still there")
 
 
 # --- where code and tests name rules --------------------------------------------------------

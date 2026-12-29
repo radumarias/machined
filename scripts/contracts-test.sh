@@ -35,5 +35,26 @@ for name in replaced gone; do
   # The words count too: a script that crashes is also red.
   if [[ $(scripts/contracts.py recorded "$work/$name.json" 2>&1) == *"main has recorded this"* ]]; then echo "noticed: a recorded rule that was $name"; else echo "NOT NOTICED: a recorded rule that was $name"; bad=1; fi
 done
+try "an old version put back in place of a newer one" python3 -c "
+import json; f = 'human/rules.json'; known = json.load(open(f)); known['S9']['v7'] = known['S9']['v1']; json.dump(known, open(f, 'w'))"
+# Cheats that only the history shows. Each is a commit, or a merge, in a copy with its history.
+git clone -q . "$work/history"; git -C "$work/history" config user.name test; git -C "$work/history" config user.email test@localhost
+git -C "$work/history" update-ref refs/remotes/origin/main "$(git rev-parse HEAD)"
+cp scripts/contracts.py scripts/check-boundary.sh "$work/history/scripts/"
+past() {
+  local name=$1 words=$2; shift 2
+  if [[ $(cd "$work/history" && "$@" 2>&1) == *"$words"* ]]; then echo "noticed: $name"; else echo "NOT NOTICED: $name"; bad=1; fi
+}
+commit() { git -C "$work/history" commit -qam "$1" -m "Role: $2"; }
+record() { (cd "$work/history" && python3 -c "
+import json; f = 'human/rules.json'; known = json.load(open(f)); known['S9']['v7'] = {'hash': '$1', 'source': 'sim-contracts'}; json.dump(known, open(f, 'w'), indent=1)"); }
+git -C "$work/history" checkout -q -b other; git -C "$work/history" commit -q --allow-empty -m other -m "Role: author (AI)"
+git -C "$work/history" checkout -q -b own HEAD~1
+record 1111111111111111; commit "accept S9 v7" "human (AI-simulated)"
+sed -i 's/1111111111111111/2222222222222222/' "$work/history/human/rules.json"; commit "replace it" "human (AI-simulated)"
+past "a rule that was replaced before it reached main" "S9 v7" scripts/contracts.py recorded human/rules.json
+git -C "$work/history" merge -q --no-commit other 2>/dev/null || true
+echo "one more sentence" >>"$work/history/human/contracts/store.md"; commit "merge other" "author (AI)"
+past "a merge that changes a contract" "but changes" scripts/check-boundary.sh origin/main
 (cd "$work/clean" && scripts/contracts.py check >/dev/null) || { echo "the check is red without any cheating"; bad=1; }
 exit $bad

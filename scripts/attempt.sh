@@ -17,7 +17,7 @@ long() {
 }
 run() {
   case $part in
-    store) t -p minikv --test examples_codec --test examples_store --test prop_codec --test prop_store --test diff --test e2e_cli
+    store) t -p minikv --test examples_codec --test examples_store --test prop_codec --test prop_store --test diff --test e2e_cli --test adversary
            long store ;;
     group) t -p minikv --test examples_group
            RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom t -p minikv --release --test loom_group ;;
