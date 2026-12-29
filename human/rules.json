@@ -41,6 +41,24 @@
    "source": "sim-contracts"
   }
  },
+ "E2": {
+  "v1": {
+   "hash": "0ccd33cbd5d380ea",
+   "source": "sim-change-20"
+  }
+ },
+ "E3": {
+  "v1": {
+   "hash": "99bf6495a44fd3bd",
+   "source": "sim-change-20"
+  }
+ },
+ "E4": {
+  "v1": {
+   "hash": "db411c90503b01b8",
+   "source": "sim-change-20"
+  }
+ },
  "F1": {
   "v1": {
    "hash": "e7780d92b0741da3",
@@ -263,12 +281,20 @@
   "v2": {
    "hash": "dc204daecdd87734",
    "source": "sim-change-7"
+  },
+  "v3": {
+   "hash": "a44018c5756f0699",
+   "source": "sim-change-20"
   }
  },
  "cli.md": {
   "v1": {
    "hash": "9bf8f7323ea66e1f",
    "source": "sim-contracts"
+  },
+  "v2": {
+   "hash": "d4d64a22f9abc00d",
+   "source": "sim-change-20"
   }
  },
  "codec.md": {
