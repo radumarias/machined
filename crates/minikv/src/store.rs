@@ -114,6 +114,8 @@ pub struct SetAside {
     pub number: u64,
     /// How many writes at least were given up. `None` if nothing can tell whether any are missing.
     pub given_up: Option<u64>,
+    /// Nothing but the note in `wal.synced` was broken, and a power cut can do that too.
+    pub perhaps_power_cut: bool,
 }
 
 // rule: S20 v3
@@ -121,10 +123,11 @@ impl fmt::Display for SetAside {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "files were set aside with the number {}, and ", self.number)?;
         match self.given_up {
-            Some(1) => write!(f, "at least 1 write was given up"),
-            Some(n) => write!(f, "at least {n} writes were given up"),
-            None => write!(f, "minikv can't tell whether writes are missing"),
+            Some(1) => write!(f, "at least 1 write was given up")?,
+            Some(n) => write!(f, "at least {n} writes were given up")?,
+            None => write!(f, "minikv can't tell whether writes are missing")?,
         }
+        if self.perhaps_power_cut { write!(f, "; it may only have been a power cut") } else { Ok(()) }
     }
 }
 
@@ -214,13 +217,14 @@ impl<D: Disk> Store<D> {
         if !has_store(&disk)? {
             return Err(Error::Invalid("there is no store here to repair"));
         }
-        if is_fine(&disk)? {
+        let broken = find_broken(&disk)?;
+        if let Broken::Nothing = broken {
             // It can look fine only because of an earlier repair whose last call failed. This
             // changes no file, but without it a power cut could still undo that repair (S19).
             disk.sync_dir()?;
             return Ok((Self::open(disk)?, None));
         }
-        let set_aside = mend(&mut disk)?;
+        let set_aside = mend(&mut disk, matches!(broken, Broken::OnlyNote))?;
         let store = Self::open(disk).map_err(|e| set_aside.explain(e))?;
         Ok((store, Some(set_aside)))
     }
@@ -445,30 +449,40 @@ fn if_whole<T>(result: Result<T, Error>) -> Result<Option<T>, Error> {
     }
 }
 
-/// Whether `open` takes the store and cuts nothing off the log, and nothing in the note is broken.
-// rule: S18 v3
-fn is_fine(disk: &impl Disk) -> Result<bool, Error> {
-    let Some((_, repair)) = if_whole(read_files(disk))? else { return Ok(false) };
+enum Broken {
+    /// The store is fine.
+    Nothing,
+    /// `open` takes the store and cuts nothing off the log, but an entry of the note is broken.
+    OnlyNote,
+    More,
+}
+
+// rule: S18 v3, S20 v3
+fn find_broken(disk: &impl Disk) -> Result<Broken, Error> {
+    let Some((_, repair)) = if_whole(read_files(disk))? else { return Ok(Broken::More) };
+    if let Repair::RewriteLog { cut: true, .. } = repair {
+        return Ok(Broken::More);
+    }
     let note = read_file(disk, SYNCED)?.unwrap_or_default();
-    let cuts = matches!(repair, Repair::RewriteLog { cut: true, .. });
-    Ok(!cuts && note.chunks(NOTE_LEN).all(|entry| read_entry(entry).is_some()))
+    let whole = note.chunks(NOTE_LEN).all(|entry| read_entry(entry).is_some());
+    Ok(if whole { Broken::Nothing } else { Broken::OnlyNote })
 }
 
 /// Makes files that `open` takes out of files that it may refuse.
 // rule: S19 v1, S20 v3
-fn mend(disk: &mut impl Disk) -> Result<SetAside, Error> {
+fn mend(disk: &mut impl Disk, perhaps_power_cut: bool) -> Result<SetAside, Error> {
     let synced = if_whole(read_note(disk))?.flatten().map_or(0, |(synced, _)| synced);
     let readable = find_readable(disk)?;
     let given_up = synced.checked_sub(readable.last_seq).filter(|n| *n > 0);
-    let done = SetAside { number: set_aside(disk, given_up)?, given_up };
+    let done = set_aside(disk, |number| SetAside { number, given_up, perhaps_power_cut })?;
     keep(disk, &readable).map_err(|e| done.explain(e.into()))?;
     Ok(done)
 }
 
-/// Copies every file of the store, or finds an earlier set of copies that is the same. The answer is its number.
+/// Copies every file of the store, or finds an earlier set of copies that is the same. `with` makes the answer from its number.
 /// All copies are durable before the first file changes, so a stop can't lose one.
 // rule: S17 v3, S19 v1, S20 v3
-fn set_aside(disk: &mut impl Disk, given_up: Option<u64>) -> Result<u64, Error> {
+fn set_aside(disk: &mut impl Disk, with: impl Fn(u64) -> SetAside) -> Result<SetAside, Error> {
     // All of them before the first copy: if one can't be read, nothing changes.
     let mut files = Vec::new();
     for name in FILES {
@@ -476,14 +490,14 @@ fn set_aside(disk: &mut impl Disk, given_up: Option<u64>) -> Result<u64, Error> 
     }
     if let Some(number) = find_set(disk, &files)? {
         // The repair that made it may have failed before its names were durable.
-        disk.sync_dir().map_err(|e| SetAside { number, given_up }.explain(e.into()))?;
-        return Ok(number);
+        disk.sync_dir().map_err(|e| with(number).explain(e.into()))?;
+        return Ok(with(number));
     }
     let (number, mut named) = (free_number(disk)?, 0);
     let copied = put_in_place(disk, &files, |name| aside(name, number), &mut named);
-    copied.map(|()| number).map_err(|e| match named {
+    copied.map(|()| with(number)).map_err(|e| match named {
         0 => e.into(),
-        n if n == files.len() => SetAside { number, given_up }.explain(e.into()),
+        n if n == files.len() => with(number).explain(e.into()),
         _ => some_copies(&e, number),
     })
 }
