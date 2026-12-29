@@ -762,3 +762,66 @@ fn e3_the_folder_of_a_node_can_be_counted_while_the_node_is_down() {
         assert_eq!(c.ask(1, &format!("get {key}")), Some(format!("value {value}")), "E3: node 1, {key}");
     }
 }
+
+/// Ten writes that every node has, then node 2 is stopped. Returns its folder.
+fn ten_writes_and_node_2_stopped(c: &mut Cluster) -> PathBuf {
+    let mut last = 0;
+    for i in 1..=10 {
+        last = c.write(&format!("put k{i} v{i}"), if i == 1 { FIRST } else { AGAIN }).1;
+    }
+    c.settled(last);
+    c.kill(2);
+    c.dir.join("2")
+}
+
+fn change_byte(file: PathBuf, at: impl Fn(usize) -> usize) -> Vec<u8> {
+    let mut bytes = std::fs::read(&file).unwrap();
+    let at = at(bytes.len());
+    bytes[at] ^= 1;
+    std::fs::write(file, &bytes).unwrap();
+    bytes
+}
+
+fn on_folder(dir: &PathBuf, command: &str) -> (Option<i32>, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_minikv")).arg(dir).arg(command).output().unwrap();
+    (out.status.code(), String::from_utf8(out.stdout).unwrap())
+}
+
+fn catches_up(c: &mut Cluster) {
+    c.up(2);
+    let start = Instant::now();
+    while c.ask(2, "get k10").as_deref() != Some("value v10") {
+        assert!(start.elapsed() < AGAIN, "S16: node 2 never got its writes back");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    for i in 1..=10 {
+        assert_eq!(c.ask(2, &format!("get k{i}")), Some(format!("value v{i}")));
+    }
+}
+
+/// A node doesn't sync its store, so nothing notices the damage. `repair` still keeps a copy.
+// rule: S16 v1, S17 v1, S18 v2, N2 v1
+#[test]
+fn s18_a_nodes_store_is_set_aside_before_its_end_is_cut_off() {
+    let mut c = Cluster::start("repair-log");
+    let dir = ten_writes_and_node_2_stopped(&mut c);
+    let raft = std::fs::read(dir.join("raft")).unwrap();
+    // The writes of a node are as long as those on a folder: 31 bytes for each up to the ninth.
+    let wal = change_byte(dir.join("wal"), |_| 6 * 31 + 20);
+    assert_eq!(on_folder(&dir, "repair"), (Some(0), "ok 6\n".into()));
+    assert_eq!(std::fs::read(dir.join("wal.damaged-1")).unwrap(), wal);
+    assert_eq!(std::fs::read(dir.join("raft")).unwrap(), raft);
+    catches_up(&mut c);
+}
+
+// rule: S16 v1, N2 v1
+#[test]
+fn s16_a_node_gets_back_what_repair_gave_up() {
+    let mut c = Cluster::start("repair-snapshot");
+    let dir = ten_writes_and_node_2_stopped(&mut c);
+    assert_eq!(on_folder(&dir, "compact").0, Some(0));
+    change_byte(dir.join("snapshot"), |len| len / 2);
+    assert_eq!(on_folder(&dir, "scan").0, Some(3));
+    assert_eq!(on_folder(&dir, "repair"), (Some(0), "ok 0\n".into()));
+    catches_up(&mut c);
+}

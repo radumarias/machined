@@ -1,0 +1,21 @@
+{
+ "commit": "7acda7e6d76e7e961b16b1fbf884d7f5cb9d9f99",
+ "risk": "medium",
+ "why_risk": "About 200 new lines rewrite the files of a store, and the reading part of `Store::open` moved into a function of its own. `open` does the same as before, and the new code runs only when somebody types `repair`. Both bugs of the first look are fixed, and the second look found no new one. There is no flag to switch it off.",
+ "criticality": "high",
+ "why_criticality": "It decides which writes a damaged store keeps, and replaces its files. A mistake here would cost data. The layout on the disk stays the same, and the old files are kept as copies before the first one changes.",
+ "findings": [
+  "CLOSED, tried: tries on a full disk no longer use it up. All copies are written as `<name>.unfinished` and get their names together. If one doesn't fit, all of them are removed. On the same disk of 1,600 KB, three failed tries left the folder and the free space as they were. With more room, `repair` then worked, with one set of copies.",
+  "CLOSED, tried: a folder that the user may not look into gives 'Permission denied', for `repair`, `scan` and `node`. The same fix is in the two checks for a node's folder in main.rs.",
+  "CLOSED, tried: a write that is in the log twice no longer hides the ones after it. By reading: the comment of `keep` now promises only what holds.",
+  "The new tests notice it, tried: without the removal of unfinished copies, at the start or after an error, and with the old way of asking for the store, visible tests fail.",
+  "S20 again, tried on this commit: with each fsync of `repair` failing in turn, the program prints the error unchanged. It speaks of files set aside only once all copies have their names, and the next `repair` gives `ok 6` each time.",
+  "Compared by hand with main at 3b7f4e5: human/contracts/ and human/rules.json. No accepted rule is changed or gone, everything new is about repair, and nothing in human/ changed since the first look. The details: No accepted rule is changed or gone. rules.json only gains entries: S16 to S21, and the new versions of store.md, cli.md and CONTRACTS.md. In the pages, repair is added. The old lines that read differently are the page versions, the range of rules in CONTRACTS.md, the sentence about creating the folder in cli.md, the meaning of `Invalid`, and the sentence about file names in store.md, with `SetAside` in the `use` line of store.toml. All of them are about repair. Both changes came with commits of the role human (36ba03c, cfd1755), and change 22 says that the author wrote the first one. The merge 9534bda took these files as they were in cfd1755, and scripts/check-boundary.sh doesn't look at merges, so I checked that by hand as well.",
+  "Main has moved on by the guard for accepted rules (#34). Tried: main merges without a conflict, and with it the checks of the rules and the role boundary are green.",
+  "STILL OPEN, small: when a file can't be read, like `store.tmp`, the message doesn't name it.",
+  "STILL OPEN, small, by reading: if the copies fit but the new log doesn't, a half-written store.tmp stays, and the next `repair` copies it too. That needs a bit more room and does no other harm. If a rename of a copy fails, some copies can stay, and the error doesn't mention them.",
+  "Record: the two failed attempts are in the pull request, but timeline/attempts/all.jsonl has only green lines, because they failed in CI. Two is under three, so nothing changes."
+ ],
+ "person_needed": true,
+ "why_person": "Durable data is on the always-risky list, and both ratings are above low. To decide: may `minikv <dir> repair` go in? A damaged store works again with every write up to the first one that can't be read, and the later ones are given up, also if they are fine. All old files stay in the folder as copies, so nothing is lost for good, but nothing in the program can put the copies back. The other commands behave as before. I would say yes."
+}
