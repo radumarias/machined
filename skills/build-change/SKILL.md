@@ -1,0 +1,21 @@
+---
+name: build-change
+description: Build an accepted contract, tests first, until every check passes. Use for "build this", "implement the contract" or any code change in this project.
+---
+
+# Build it
+
+**You need:** an accepted contract. No accepted contract, no code: go to `write-contract`. Read the brief in `human/changes/` as well as the contract. If they disagree, stop and ask.
+
+1. Branch from `main`. Write the tests first, from the contract: examples, properties for the rules, and an end-to-end test if a person would notice the change. Each names its rule. Run them: they must fail. Commit them (`Role: tester (AI)`).
+2. Write the code. Plain and small, names from the contract, `// rule: X1 v1` above what carries a rule out. Behind a flag unless the contract says otherwise.
+3. **When you believe it is finished**, run `scripts/attempt.sh <part>`. That counts as an attempt. The order of the gates: complexity, then the tests, then the comparison with `main`.
+4. Red? Fix the code and try again. **After three failed attempts stop** and tell the person what fails, what you tried and what you think is wrong. Many attempts on one rule usually mean that the rule is unclear.
+5. A test that seems wrong stays as it is. Make everything else pass and report the rule, the case and your reason.
+6. Run `scripts/contracts.py write` and `scripts/check.sh quick`. Open the pull request: what was, what is now, how, the number of failed attempts, and "Closes #<issue>".
+7. Red in CI, or a hidden test failed? You get only the rule's ID. Read the rule again, not the test. That is an attempt too.
+8. Hand over to `review-change` in another session. Its findings are yours to fix.
+
+**Never:** change `human/`, weaken a test, look at `hidden/` branches, raise a limit, or add an exception to a check.
+
+**Done when** every check is green, the review is done and, if the review allows it, the change is merged and its issue closed.
