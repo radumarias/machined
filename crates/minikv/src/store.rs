@@ -159,13 +159,16 @@ impl<D: Disk> Store<D> {
 
     pub fn sync(&mut self) -> Result<(), Error> {
         self.check()?;
-        // A note that `open` read may be in memory only, and an Ok also promises S6.
-        if self.last_seq == self.synced && self.owns_note {
-            return Ok(());
-        }
         self.on_disk(|s| {
-            s.disk.sync(WAL)?;
-            s.synced = s.last_seq;
+            if s.last_seq > s.synced {
+                s.disk.sync(WAL)?;
+                s.synced = s.last_seq;
+            } else if s.owns_note {
+                return Ok(());
+            }
+            // Also with nothing new, because the note `open` read may be in memory only (S6).
+            // The log is left alone then: if a needless sync of it failed, the next `open`
+            // would see nothing wrong and go on with a file that can't be trusted (S4).
             s.note_synced()
         })
     }
