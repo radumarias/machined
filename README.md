@@ -89,7 +89,9 @@ You need Rust, and for the checks also Python with `pip install lizard==1.26.2`.
     cargo run -p minikv -- mydir put session anna ttl 1800
     cargo run -p minikv -- mydir count
     cargo run -p minikv -- mydir repair
+    cargo run -p minikv -- mydir backup copy-of-mydir
     scripts/check.sh quick
 
 * **Before your first key with a `ttl`:** a program from before this feature won't open that folder until such keys have ended and `compact` ran. Nothing is lost by going back, it just waits.
 * **`repair` gives up what comes after the damage,** and it says so. The old files stay in the folder as copies, but the program can't put them back.
+* **`backup` trusts the disk** when that says that the copy is written. It reads the copy back, but that can come from the computer's memory. On FAT and exFAT, which many USB disks have, trust a copy after a power cut only if you saw its `ok`.

@@ -43,7 +43,7 @@ pub const MAX_TTL: u64 = 1_000_000_000;
 
 type Map = BTreeMap<Vec<u8>, Value>;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct Value {
     bytes: Vec<u8>,
     /// The key is there while the clock shows less than this.
@@ -229,12 +229,32 @@ impl<D: Disk> Store<D> {
         Ok((store, Some(set_aside)))
     }
 
-    pub fn is_fine(_disk: &D) -> Result<bool, Error> {
-        Ok(false)
+    /// Whether `repair` would set nothing aside. After `open` it is too late to ask, because that can cut off
+    /// the end of the log.
+    // rule: S25 v1
+    pub fn is_fine(disk: &D) -> Result<bool, Error> {
+        Ok(matches!(find_broken(disk)?, Broken::Nothing))
     }
 
-    pub fn backup(&self, _to: &mut D) -> Result<u64, Error> {
-        Ok(0)
+    /// Makes a store of its own on another disk, with the pairs of this one, and reads it back.
+    // rule: S7 v2, S22 v1, S24 v1
+    pub fn backup(&self, to: &mut D) -> Result<u64, Error> {
+        self.check()?;
+        for name in FILES {
+            if read_file(to, name)?.is_some() {
+                return Err(Error::Invalid("there is a store already where the copy should go"));
+            }
+        }
+        let now = self.clock.now();
+        let there = || self.map.iter().filter(|(_, value)| value.is_there(|| now));
+        let copy = [
+            (SYNCED, note_frame(self.last_seq, self.last_seq)),
+            (SNAPSHOT, snapshot_of(there(), self.last_seq)?),
+            (WAL, Vec::new()),
+        ];
+        write_copy(to, &copy)?;
+        read_back(to, &copy, there(), self.last_seq)?;
+        Ok(self.last_seq)
     }
 
     // rule: S10 v1
@@ -314,17 +334,7 @@ impl<D: Disk> Store<D> {
         // Also from memory, or a clock that is set back would show here what no file has.
         let now = self.clock.now();
         self.map.retain(|_, value| value.is_there(|| now));
-        let mut snapshot = Vec::new();
-        for (key, Value { bytes, ends }) in &self.map {
-            let (key, value) = (key.clone(), bytes.clone());
-            // S15: without a time, the same bytes as ever.
-            let op = match *ends {
-                None => Op::Put { key, value },
-                Some(ends) => Op::PutUntil { key, value, ends },
-            };
-            snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
-        }
-        snapshot.extend(snapshot_frame(self.last_seq, vec![])?);
+        let snapshot = snapshot_of(self.map.iter(), self.last_seq)?;
         self.on_disk(|s| {
             replace(&mut s.disk, SNAPSHOT, &snapshot)?;
             s.start_log()
@@ -681,6 +691,51 @@ fn apply(map: &mut Map, ops: Vec<Op>) {
             Op::Delete { key } => map.remove(&key),
         };
     }
+}
+
+/// All bytes of a snapshot with these pairs.
+// rule: S8 v1, S15 v1, S22 v1
+fn snapshot_of<'a>(pairs: impl Iterator<Item = (&'a Vec<u8>, &'a Value)>, seq: u64) -> Result<Vec<u8>, Error> {
+    let mut snapshot = Vec::new();
+    for (key, Value { bytes, ends }) in pairs {
+        let (key, value) = (key.clone(), bytes.clone());
+        // S15: without a time, the same bytes as ever.
+        let op = match *ends {
+            None => Op::Put { key, value },
+            Some(ends) => Op::PutUntil { key, value, ends },
+        };
+        snapshot.extend(snapshot_frame(seq, vec![op])?);
+    }
+    snapshot.extend(snapshot_frame(seq, vec![])?);
+    Ok(snapshot)
+}
+
+/// Writes new files in this order, each durable before the next. The note goes first: it promises a log and a
+/// snapshot, so `open` refuses the disk until both are there. Its name has to be durable too before the
+/// others come, or a power cut could leave them without it.
+// rule: S23 v1
+fn write_copy(disk: &mut impl Disk, files: &[(&str, Vec<u8>)]) -> io::Result<()> {
+    files.iter().try_for_each(|(name, bytes)| {
+        disk.append(name, bytes)?;
+        disk.sync(name)?;
+        disk.sync_dir()
+    })
+}
+
+/// Compares the bytes with what was written, and what `open` makes of them with the store itself.
+// rule: S26 v1
+fn read_back<'a>(disk: &impl Disk, files: &[(&str, Vec<u8>)], mut pairs: impl Iterator<Item = (&'a Vec<u8>, &'a Value)>, seq: u64) -> Result<(), Error> {
+    for (name, bytes) in files {
+        if read_file(disk, name)?.as_ref() != Some(bytes) {
+            return Err(Error::Corrupt(format!("{name} reads back other than it was written")));
+        }
+    }
+    let (found, _) = read_files(disk)?;
+    let same = found.map.iter().all(|pair| pairs.next() == Some(pair)) && pairs.next().is_none();
+    if found.last_seq != seq || !same {
+        return Err(corrupt("the copy reads back as another store"));
+    }
+    Ok(())
 }
 
 fn record_frame(rec: &Record) -> Result<Vec<u8>, CodecError> {

@@ -60,10 +60,12 @@ impl Place {
         let mut child = self.command(&[dir, "load"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let mut stdin = child.stdin.take().unwrap();
         let out = child.stdout.take().unwrap();
-        std::thread::scope(|s| {
+        let last = std::thread::scope(|s| {
             s.spawn(move || stdin.write_all(lines.as_bytes()).unwrap());
             BufReader::new(out).lines().map(|l| l.unwrap()).last().unwrap_or_default()
-        })
+        });
+        child.wait().unwrap();
+        last
     }
     fn at(&self, path: &str) -> PathBuf {
         self.0.join(path)
@@ -507,19 +509,24 @@ fn e9_a_copy_that_reads_back_wrong_is_removed() {
 #[test]
 fn e9_killed_at_different_moments() {
     let p = large("killed");
-    let (mut unfinished, mut finished) = (0, 0);
-    for round in 0..30 {
-        let mut child = p.command(&BACKUP).stdout(Stdio::null()).spawn().unwrap();
-        std::thread::sleep(Duration::from_millis(round * 6));
+    let start = Instant::now();
+    p.ok(&["shop", "backup", "whole"]);
+    let whole = start.elapsed();
+    for round in 0..10 {
+        // The first one for certain while it writes the copy, the others at moments spread over its whole time.
+        let mut child = if round == 0 { halfway(&p) } else { p.command(&BACKUP).stdout(Stdio::null()).spawn().unwrap() };
+        if round > 0 {
+            std::thread::sleep(whole * round / 9);
+        }
         child.kill().unwrap();
         child.wait().unwrap();
+        assert!(round > 0 || p.at("usb/monday.unfinished/wal.synced").exists());
         for name in p.names("usb").iter().filter(|n| n.contains("unfinished")) {
             let folder = format!("usb/{name}");
             // Not before the first file is there: then it is a folder without a store, for everybody.
             if p.at(&folder).join("wal.synced").exists() {
                 let (code, out, _) = p.run(&[&folder, "scan"]);
                 assert!(code == Some(3) && out.is_empty() || out == p.ok(&["shop", "scan"]), "E9: a half copy opens");
-                unfinished += 1;
             }
         }
         if !p.at("usb/monday").exists() {
@@ -527,12 +534,9 @@ fn e9_killed_at_different_moments() {
             assert_eq!(p.ok(&BACKUP), "ok 20\n", "E10: round {round}");
             let monday = p.at("usb/monday");
             assert_eq!(tree(&p.at("usb")).into_iter().filter(|f| !f.0.starts_with(&monday)).collect::<Tree>(), before, "E10");
-        } else {
-            finished += 1;
         }
         p.is_copy("usb/monday", "shop");
         fs::remove_dir_all(p.at("usb")).unwrap();
         fs::create_dir(p.at("usb")).unwrap();
     }
-    println!("{unfinished} unfinished, {finished} finished");
 }
