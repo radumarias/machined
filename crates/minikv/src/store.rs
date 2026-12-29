@@ -229,6 +229,14 @@ impl<D: Disk> Store<D> {
         Ok((store, Some(set_aside)))
     }
 
+    pub fn is_fine(_disk: &D) -> Result<bool, Error> {
+        Ok(false)
+    }
+
+    pub fn backup(&self, _to: &mut D) -> Result<u64, Error> {
+        Ok(0)
+    }
+
     // rule: S10 v1
     pub fn get(&self, key: &[u8]) -> Option<&[u8]> {
         self.map.get(key).filter(|value| value.is_there(|| self.clock.now())).map(|value| value.bytes.as_slice())
@@ -344,13 +352,13 @@ impl<D: Disk> Store<D> {
         self.disk
     }
 
-    // rule: S7 v1
+    // rule: S7 v2
     fn check(&self) -> Result<(), Error> {
         if self.poisoned { Err(Error::Poisoned) } else { Ok(()) }
     }
 
     /// Every disk call after `open` goes through here, so that no failure is forgotten (S7).
-    // rule: S7 v1
+    // rule: S7 v2
     fn on_disk(&mut self, calls: impl FnOnce(&mut Self) -> io::Result<()>) -> Result<(), Error> {
         let result = calls(self);
         self.poisoned = result.is_err();
