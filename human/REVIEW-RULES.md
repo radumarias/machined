@@ -30,3 +30,6 @@ Two things move the rating:
 
 * Can the change be undone by switching off a flag? That lowers the risk.
 * Does it change the bytes on disk? That raises it, because a flag can't undo data already written.
+
+When a bug is found, the fix isn't done until somebody has looked for the same mistake in the other files
+(from [decision 7](decisions/0007-the-same-mistake-in-the-store.md)).

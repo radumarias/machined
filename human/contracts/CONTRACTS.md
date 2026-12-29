@@ -169,3 +169,6 @@ How nodes talk to each other is the author's choice. All nodes must be given the
 * **N2 Same order.** All nodes apply the same writes in the same order, each exactly once, also after a restart.
 * **N3 Keeps working.** With a majority up, the cluster elects a leader and accepts writes again within 5 seconds.
 * **N4 Bad input.** A wrong line, a broken connection or garbage on the port never stops a node. A wrong line gets `error`.
+* **N5 Limits.** A node has at most 64 connections at once and closes any further one right away. It closes a connection that sends no complete line for 10 seconds, except those of other nodes. The connections of the other nodes always have room. A leader holds at most 1 MiB or 1,024 entries that are not yet committed. Beyond that it answers `retry` at once and adds nothing to its log. A folder that holds a plain store is refused with exit code 3, and nothing in it changes. When another node gives a different list of addresses, the node says so on stderr.
+
+**Out of scope for a node:** links with a round trip above 10 ms, and forged messages between nodes. The port must only be reachable by trusted nodes and clients.
