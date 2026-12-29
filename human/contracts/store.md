@@ -116,7 +116,7 @@ Keys and values are bytes. The examples show them as words. A clock answers with
 
 ## 5. When things fail
 
-* <a id="s6"></a>**S6 v1 Damage is reported.** If any byte of the synced log was damaged, `open` returns `Corrupt`. It never drops synced writes silently. This holds for damage in one place: if two files are damaged at once, `open` may miss it.
+* <a id="s6"></a>**S6 v1 Damage is reported.** If any byte of the synced log was damaged, `open` returns `Corrupt`. It never drops synced writes silently, except the last ones if a power cut took the note of them. This holds for damage in one place: if two files are damaged at once, `open` may miss it.
   *Depends on:* [C4 v1](codec.md#c4)
   *Decided in:* [decision 1](../decisions/0001-a-cut-log-is-damage.md), [decision 6](../decisions/0006-one-fault-at-a-time.md)
 * <a id="s7"></a>**S7 v1 Failed disk.** After any disk call fails, every later `put`, `delete`, `write`, `sync` and `compact` returns `Poisoned` until the store is reopened. Reads may go on.
