@@ -26,7 +26,7 @@ d1fca78942d6fd121c77357ade975a1992239d9932eaa036a1b487fd079da9d7  flags.rs
 
 ## Change 20, counting
 
-Written by a separate agent from the [criteria](../changes/0020-count.md), before any code of the change, and kept on a branch of its own that the coding agent was told not to open. 22 tests.
+Written by a separate agent from the [criteria](../changes/0020-count.md), while the code was being written and without reading any of it, and kept on a branch of its own that the coding agent was told not to open. 22 tests. The code was pushed four minutes before this promise, so the commit on that branch is wrong where it says that the code doesn't exist yet.
 
 ```
 89bc8ce593df89101974610b4e4b68839e4f8c93d6ae57f30ab804a1f87f731b  count.rs
