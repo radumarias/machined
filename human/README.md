@@ -12,6 +12,9 @@ code never owns the definition of "correct"**. This folder is that definition.
 | `contracts/` | What each part takes in, gives back and must never break | Before any code |
 | `acceptance/` | Tests the author agent never sees | Before any code |
 | `decisions/` | What was decided when a check failed: is the code wrong, or the rule? | Each time a check fails |
+| `changes/` | One page for each accepted change: the brief, the guesses with the answers, the clashes, the examples and the yes | Before the code of that change |
+| `reviews/` | The answer for a change that a person has to look at | Before it is merged |
+| `sources/` | Where each word was said, so that it can be traced back | When something is accepted |
 
 The invariants in `tla/RaftLite.tla` (the block marked `HUMAN PART`) belong here too.
 They stay in that file because TLC needs them next to the model.
