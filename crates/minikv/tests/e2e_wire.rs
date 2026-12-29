@@ -108,7 +108,7 @@ fn f3_a_flag_changes_what_a_node_really_sends() {
         panic!("no answer to {line}");
     };
     // Node 2 never confirms anything. So the old way sends it everything again with each write.
-    let mut put = || {
+    let put = || {
         let index = ask("put milk 2").strip_prefix("ok ").unwrap().parse().unwrap();
         (index, first_with(&seen, index))
     };

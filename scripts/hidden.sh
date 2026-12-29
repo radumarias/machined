@@ -12,7 +12,7 @@ branch=$1 base=${2:-origin/main}
 file=human/acceptance/${branch//\//-}.rs
 found=0; git ls-remote --exit-code -q origin "refs/heads/hidden/$branch" >/dev/null || found=$?
 if [[ $found == 2 ]]; then
-  if git diff --name-only --diff-filter=A "$base...HEAD" -- human/changes | grep -q .; then
+  if git diff --name-only --diff-filter=A "$base...HEAD" -- 'human/changes/*' | grep -v README.md | grep -q .; then
     echo "this change has a contract of its own, but no branch hidden/$branch with tests for it"; exit 1
   fi
   echo "no hidden tests, and no new contract that would need them"; exit 0
@@ -23,7 +23,7 @@ git fetch -q origin "hidden/$branch"
 work=$(mktemp -d)
 # A name of its own each time, so that no test target can stand in for it.
 name=hidden_$RANDOM$RANDOM
-trap 'rm -f crates/minikv/tests/$name.*; rm -r "$work"' EXIT
+trap 'rm -rf crates/minikv/tests/$name.* target/debug/deps/$name-* target/debug/incremental/$name-*; rm -r "$work"' EXIT
 git show "FETCH_HEAD:$file" >"crates/minikv/tests/$name.rs" 2>/dev/null || { echo "the branch has no $file"; exit 1; }
 if ! grep -q "$(sha256sum "crates/minikv/tests/$name.rs" | cut -d' ' -f1)" human/acceptance/COMMITMENT.md; then
   echo "the hidden tests are not the ones that were promised in human/acceptance/COMMITMENT.md"; exit 1
