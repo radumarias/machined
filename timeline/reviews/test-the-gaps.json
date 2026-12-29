@@ -1,0 +1,19 @@
+{
+ "commit": "ce6e372fe14590c23f9950cd8a0e18384c1f56a1",
+ "risk": "low",
+ "why_risk": "It only adds tests. No product code, check, limit or existing test changes. The two tests that depend on time passed 160 of 160 runs each on 4 cores, with 16 and then 40 busy loops beside them. The slowest took 3.4 seconds, and the one that waits for the 10 seconds of N5 was never more than 0.3 seconds late, where it allows 3. All others have no clock and no chance in them.",
+ "criticality": "low",
+ "why_criticality": "The rules these tests stand for are critical, but a wrong test here can't lose data or let in a bug that was kept out before: every older test is still there as it was. The worst is a red run for a harmless change, or a gap that somebody believes is closed. Removing a test undoes it.",
+ "findings": [
+  "No product bug found. scripts/check.sh quick is green. I made 15 small wrong changes of my own in a copy, among them the three planted bugs of issue 17. Each of the 13 new tests failed on at least one of them, for the reason in its name.",
+  "Test gap, sure, tried: `n5_a_client_that_sends_a_line_byte_by_byte_is_closed` takes any answer for a closed connection, because its loop ends as soon as `read` returns Ok, also with data. Case: when the 10 seconds are over, `read_line` returns an empty line instead of an error. The node then says `error` and stays open: a client that sends a byte each second was still there after 25 seconds, with two `error` lines, and the test passed. This is the client that the test is for. Go on only while the read gives data or times out, and stop at Ok(0) or a reset.",
+  "The same test, sure, tried: it has no lower limit. With a node that closes a client at its first incomplete byte, it and all other tests pass. N5 gives a client 10 seconds while there is room.",
+  "Name says more than the test shows, sure, tried: `r7_no_record_with_a_right_checksum_makes_open_panic` tries every cut and every single changed byte of a few small records, not every record. Case: write the check of the index in `load` as `number >= 1 && number + 1 <= last + 2`. An entry with the index u64::MAX then overflows, which panics in a debug build, and no test of the crate notices.",
+  "Stricter than the rule, sure, tried: `r7_an_entry_that_does_not_fit_in_a_frame_does_not_stop_a_node` wants `Invalid` from `step`. R7 promises that only for proposing. A node that ignores such a message and goes on keeps the rule and the name of the test, and fails with '42 taken, 0 refused'. Accept both, or have a person put it into R7.",
+  "Stricter than the rule, small, sure, tried: `s6_the_message_says_that_the_store_is_damaged` wants the word 'corrupt'. The contract asks for exit code 3 and a message on stderr. The message 'damaged: write 1 was synced, but...' fails it.",
+  "Tied to today's files, small: the two new S6 tests in examples_store.rs need the file name `snapshot`, which the contract leaves to the author. With another name they stop at an unwrap on None (tried). By reading: `r7_an_entry_that_is_missing_between_others_is_reported` needs one record for each entry at the end of `raft`, and `around_the_limit` needs a layout that adds at most 40 bytes, though its comment says 'surely fits'. All of them fail loudly and can't pass by mistake. A comment that says so is enough.",
+  "Record, small: the pull request says 12 new tests, there are 13."
+ ],
+ "person_needed": false,
+ "why_person": "Both ratings are low, no file on the always-risky list changes, no test is loosened, and no attempt failed. The findings are for the author. The first one is worth fixing before the merge, because the test misses a form of the bug it was written for."
+}
