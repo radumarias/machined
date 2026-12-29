@@ -26,7 +26,7 @@ One agent made 20 small changes to the finished code, at commit `8954b17`. 16 br
 
 **All tools together: 13 of 16.** No tool alone found more than 7. What got past all of them: b05 (decode_record no longer rejects a payload above MAX_PAYLOAD, so it accepts records that encode_record refuses); b11 (The time limit for a line became a limit for each read, so a client that sends a byte now and then keeps its place forever); b18 (The size of an entry's header leaves out the tag byte, so data one byte too large passes the check and then doesn't fit in a frame).
 
-**The blind review found 16 of 16, and cleared the harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews were the first to find F5, F8, F12, F16, F18, F21, F22, F26, F27, F28, F30, F39 and F40, and missed F7, F9, F11, F13, F17, F26, F31, F32, F37 and F41.
+**The blind review found 16 of 16, and cleared the harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews were the first to find F5, F8, F12, F16, F18, F21, F22, F26, F27, F28, F30, F39, F40, F43, F45 and F47, and missed F7, F9, F11, F13, F17, F26, F31, F32, F37, F41 and F46.
 
 **Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.
 
@@ -72,14 +72,14 @@ cargo-mutants 27.1 changes the code in small ways and runs the tests. The number
 
 | Check | Good runs | Middle time |
 |---|---:|---:|
-| deep | 47 | 293 s |
-| quick | 61 | 82 s |
-| compare | 53 | 65 s |
-| hidden | 47 | 9 s |
-| review | 13 | 4 s |
-| test | 3 | 91 s |
+| deep | 51 | 293 s |
+| quick | 78 | 87 s |
+| compare | 67 | 64 s |
+| hidden | 61 | 9 s |
+| review | 17 | 5 s |
+| test | 4 | 93 s |
 
-81 runs so far, 651 minutes as GitHub counts them, about $3.91 at list price.
+112 runs so far, 851 minutes as GitHub counts them, about $5.11 at list price.
 
 ### Agents
 
@@ -145,6 +145,17 @@ Recorded as the phases ran. `total_tokens` is the one number the tool reports fo
 | reviewer | three more guards | 173,356 | 4.2 min |
 | the person, played | repair | 138,580 | 0.2 min |
 | reviewer | the comparison | 206,811 | 3.0 min |
-| **all** | | **12,523,370** | |
+| reviewer | the guards, second look | 169,542 | 2.6 min |
+| reviewer | the guards, third look | 155,253 | 1.6 min |
+| reviewer | the flag goes away | 255,032 | 5.2 min |
+| reviewer | the flag goes away, second look | 147,120 | 1.5 min |
+| contract checker | repair keeps more | 188,225 | 1.7 min |
+| hidden tester | repair keeps more | 232,295 | 7.8 min |
+| author | repair keeps more (counted only after an interruption) | 277,599 | 1.9 min |
+| author | repair keeps more, the power-cut line | 230,312 | 6.2 min |
+| reviewer | repair keeps more | 226,247 | 4.0 min |
+| hidden tester | the hidden tests join main | 237,685 | 25.2 min |
+| reviewer | the hidden tests join main | 185,385 | 3.2 min |
+| **all** | | **14,828,065** | |
 
 A large part of each run is the same every time: the instructions of the tool that runs the agents. The agent that led the project isn't in this table.

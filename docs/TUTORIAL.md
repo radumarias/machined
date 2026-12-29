@@ -12,7 +12,7 @@ For people. You need no Rust and no testing knowledge. You need a wish, a few mi
 |---|---|
 | Agents that work in a copy of this project and follow `AGENTS.md` | Used for the changes from [#15](https://github.com/radumarias/machined/pull/15) on. Everything before that is how the method came to be |
 | Claude Code on the command line | It should find `CLAUDE.md` and the skills by itself. Not tried yet |
-| A coordinator in the desktop app that starts other sessions | **Not tested yet.** The text to paste is [below](#text-for-a-coordinator) |
+| One chat that starts other sessions | Used for the builds with the method in [the comparison](../experiments/both-ways/README.md), with a text for each session. The shorter text [below](#text-for-a-coordinator) and the desktop app are **not tested yet** |
 | Codex and others that read `AGENTS.md` | **Not tested yet** |
 
 ## 2. Say what you want

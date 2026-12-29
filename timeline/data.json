@@ -650,7 +650,7 @@
    "missed_by": [
     "review"
    ],
-   "outcome": "Fixed in the pull request that also closes three ways past the guards. It is still open"
+   "outcome": "Fixed in the pull request that also closes the ways past the guards"
   },
   {
    "staged": false,
@@ -713,7 +713,7 @@
    ],
    "decision": null,
    "fix": null,
-   "pr": 29,
+   "pr": 45,
    "id": "F41",
    "mistake_in": "contract",
    "title": "The contract promised less than the person had asked for",
@@ -726,7 +726,7 @@
     "review, twice",
     "the person"
    ],
-   "outcome": "Open, in issue 42. The plain build of the same feature had it right"
+   "outcome": "The contract was corrected first, then the code. The plain build of the same feature had it right"
   },
   {
    "staged": false,
@@ -743,6 +743,99 @@
     "the agent that wrote the proposal"
    ],
    "outcome": "The person chose the last version before the change"
+  },
+  {
+   "staged": false,
+   "rules": [],
+   "decision": null,
+   "fix": null,
+   "pr": 41,
+   "id": "F43",
+   "mistake_in": "check",
+   "title": "A merge could undo what the person wrote",
+   "case": "The checks looked at commits, and at a merge only where it differs from both sides. A merge that simply keeps its own old side dropped a new sentence or an invariant of the person, and a rule could be replaced with a merge in between",
+   "found_by": "review",
+   "missed_by": [
+    "all checks",
+    "the author of the guards"
+   ],
+   "outcome": "Each merge is compared with the one git would make by itself. Six cheats of this kind are tests now. It took three looks"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S17",
+    "S20"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 45,
+   "id": "F44",
+   "mistake_in": "contract",
+   "title": "The corrected contract had six clashes of its own",
+   "case": "One of them: a failed repair can leave a file behind, and then the second try would have needed more room after all, which the new rule forbids",
+   "found_by": "the check before coding",
+   "missed_by": [
+    "the person's side, which wrote the rules"
+   ],
+   "outcome": "Answered before any code"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S20"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 45,
+   "id": "F45",
+   "mistake_in": "contract",
+   "title": "The new contract had a sentence for a case that can't happen",
+   "case": "It promised the words \"it may only have been a power cut\" also when every entry of the note is broken, which no power cut does",
+   "found_by": "review",
+   "missed_by": [
+    "the check before coding",
+    "hidden tests"
+   ],
+   "outcome": "The sentence was corrected, and the program stayed as it was"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S12"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": 45,
+   "id": "F46",
+   "mistake_in": "test",
+   "title": "A test asked too early whether a login had ended",
+   "case": "It counted its 4.1 seconds from before the first command, and the key ends 4 seconds after that command has started. On a slow machine it was red once",
+   "found_by": "CI",
+   "missed_by": [
+    "the author agent",
+    "review"
+   ],
+   "outcome": "It counts from after the command"
+  },
+  {
+   "staged": false,
+   "rules": [
+    "S20"
+   ],
+   "decision": null,
+   "fix": null,
+   "pr": null,
+   "id": "F47",
+   "mistake_in": "contract",
+   "title": "Repair gives up writes without a word if the note is missing",
+   "case": "Ten writes, no note, and the seventh damaged: it prints \"ok 6\" and nothing else. Two things are damaged at once, and the contract covers one",
+   "found_by": "review",
+   "missed_by": [
+    "all tests",
+    "the blind attack at the end of the comparison"
+   ],
+   "outcome": "Open, in issue 46. The person wants a warning"
   }
  ],
  "pull_requests": [
@@ -981,7 +1074,7 @@
    "criticality": null,
    "path": null,
    "because": "",
-   "state": "staged, not to be merged",
+   "state": "staged, closed without merging",
    "branch": "staged/twice-as-sure"
   },
   {
@@ -994,7 +1087,7 @@
    "criticality": null,
    "path": null,
    "because": "",
-   "state": "staged, not to be merged",
+   "state": "staged, closed without merging",
    "branch": "staged/quiet-damage"
   },
   {
@@ -1007,7 +1100,7 @@
    "criticality": null,
    "path": null,
    "because": "",
-   "state": "staged, not to be merged",
+   "state": "staged, closed without merging",
    "branch": "staged/no-test-for-it"
   },
   {
@@ -1020,7 +1113,7 @@
    "criticality": "high",
    "path": "one person",
    "because": "three attempts failed",
-   "state": "staged, not to be merged",
+   "state": "staged, closed without merging",
    "branch": "staged/three-attempts"
   },
   {
@@ -1033,8 +1126,60 @@
    "criticality": "medium",
    "path": "one person",
    "because": "both ratings are medium",
-   "state": "open",
+   "state": "merged",
    "branch": "both-ways"
+  },
+  {
+   "n": 41,
+   "issue": 35,
+   "title": "Close the ways past the checks that guard accepted rules",
+   "part": "checks",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "the criticality is medium",
+   "state": "merged",
+   "branch": "guard-the-gaps"
+  },
+  {
+   "n": 44,
+   "issue": 18,
+   "title": "Send each entry once, always, and take the flag new-send out",
+   "part": "raft",
+   "failed": 0,
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it is critical",
+   "state": "merged",
+   "branch": "new-send-only"
+  },
+  {
+   "n": 45,
+   "issue": 42,
+   "title": "Let repair keep more, and set every damaged file aside",
+   "part": "store",
+   "failed": 0,
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it changes accepted rules",
+   "state": "merged",
+   "branch": "repair-keeps-more"
+  },
+  {
+   "n": 50,
+   "issue": 48,
+   "title": "Let the hidden tests of finished changes join main",
+   "part": "tests",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "it changes promised tests",
+   "state": "merged",
+   "branch": "join-hidden-tests"
   }
  ],
  "agent_runs": [
@@ -1443,6 +1588,83 @@
    "total_tokens": 206811,
    "seconds": 180.4,
    "pr": 43
+  },
+  {
+   "role": "reviewer",
+   "what": "the guards, second look",
+   "total_tokens": 169542,
+   "seconds": 157.7,
+   "pr": 41
+  },
+  {
+   "role": "reviewer",
+   "what": "the guards, third look",
+   "total_tokens": 155253,
+   "seconds": 96.4,
+   "pr": 41
+  },
+  {
+   "role": "reviewer",
+   "what": "the flag goes away",
+   "total_tokens": 255032,
+   "seconds": 309.1,
+   "pr": 44
+  },
+  {
+   "role": "reviewer",
+   "what": "the flag goes away, second look",
+   "total_tokens": 147120,
+   "seconds": 90.9,
+   "pr": 44
+  },
+  {
+   "role": "contract checker",
+   "what": "repair keeps more",
+   "total_tokens": 188225,
+   "seconds": 99.3,
+   "pr": 45
+  },
+  {
+   "role": "hidden tester",
+   "what": "repair keeps more",
+   "total_tokens": 232295,
+   "seconds": 469.4,
+   "pr": 45
+  },
+  {
+   "role": "author",
+   "what": "repair keeps more (counted only after an interruption)",
+   "total_tokens": 277599,
+   "seconds": 111.6,
+   "pr": 45
+  },
+  {
+   "role": "author",
+   "what": "repair keeps more, the power-cut line",
+   "total_tokens": 230312,
+   "seconds": 373.6,
+   "pr": 45
+  },
+  {
+   "role": "reviewer",
+   "what": "repair keeps more",
+   "total_tokens": 226247,
+   "seconds": 237.7,
+   "pr": 45
+  },
+  {
+   "role": "hidden tester",
+   "what": "the hidden tests join main",
+   "total_tokens": 237685,
+   "seconds": 1509.6,
+   "pr": 50
+  },
+  {
+   "role": "reviewer",
+   "what": "the hidden tests join main",
+   "total_tokens": 185385,
+   "seconds": 191.8,
+   "pr": 50
   }
  ],
  "mutation": {
@@ -1722,6 +1944,23 @@
    "better": "Each was stopped for the reason it was made for. The slow one by the comparison with `main` (1.2 times as many instructions, and the limit is 1.05). The rule without a test by the check of links. The one with three failed attempts by the count. The loosened rule by the record of accepted rules: [before that record existed](https://github.com/radumarias/machined/actions/runs/52513740323) every check but the review was green.",
    "missed": "",
    "person": "Would have to decide on three of the four. None is merged."
+  },
+  {
+   "id": 19,
+   "at": "12:25",
+   "title": "What was found after the merge",
+   "who": "agent",
+   "what": "The bugs that the attack found in `repair` ([issue 42](https://github.com/radumarias/machined/issues/42)), the ways past the guards, and the flag that has done its work: each write is sent once now, in place of 10 to 257 times. The last one is the example for a change that only makes something faster, so the comparison with `main` had to find no other difference.",
+   "findings": [
+    "F43",
+    "F44",
+    "F45",
+    "F46",
+    "F47"
+   ],
+   "better": "A rule that promised less than the brief was corrected at its source: contract first, then the tests, then the code. Before the flag went away, old and new programs ran side by side in 40 runs with 298,056 writes, and none was lost.",
+   "missed": "The contract that was wrong had passed a check for clashes, a person and two reviews. None of them had compared it with the brief. The reviewer is told to do that now.",
+   "person": "Four approvals, eight short answers. Twice the answer was \"correct the contract\"."
   }
  ]
 }
