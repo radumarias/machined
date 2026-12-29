@@ -1,0 +1,1556 @@
+[
+ {
+  "id": 52453933835,
+  "attempt": 1,
+  "at": "2026-12-29T05:07:21Z",
+  "branch": "add-node",
+  "commit": "03ab885",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 323
+   },
+   {
+    "name": "quick",
+    "result": "failure",
+    "seconds": 77
+   }
+  ]
+ },
+ {
+  "id": 52456744792,
+  "attempt": 1,
+  "at": "2026-12-29T05:28:58Z",
+  "branch": "add-node",
+  "commit": "2483b17",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 82
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 212
+   }
+  ]
+ },
+ {
+  "id": 52458265254,
+  "attempt": 1,
+  "at": "2026-12-29T05:40:36Z",
+  "branch": "main",
+  "commit": "7031da2",
+  "event": "push",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "cancelled",
+    "seconds": 51
+   }
+  ]
+ },
+ {
+  "id": 52458366347,
+  "attempt": 1,
+  "at": "2026-12-29T05:41:22Z",
+  "branch": "main",
+  "commit": "8954b17",
+  "event": "push",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 81
+   }
+  ]
+ },
+ {
+  "id": 52460304174,
+  "attempt": 1,
+  "at": "2026-12-29T05:56:23Z",
+  "branch": "compare-with-main",
+  "commit": "794b5d4",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "failure",
+    "seconds": 8
+   },
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 64
+   },
+   {
+    "name": "quick",
+    "result": "cancelled",
+    "seconds": 62
+   }
+  ]
+ },
+ {
+  "id": 52460423493,
+  "attempt": 1,
+  "at": "2026-12-29T05:57:20Z",
+  "branch": "compare-with-main",
+  "commit": "12bae34",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 65
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 55
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 371
+   }
+  ]
+ },
+ {
+  "id": 52462110363,
+  "attempt": 1,
+  "at": "2026-12-29T06:10:08Z",
+  "branch": "compare-with-main",
+  "commit": "5f1aaff",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 57
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 249
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 72
+   }
+  ]
+ },
+ {
+  "id": 52463615947,
+  "attempt": 1,
+  "at": "2026-12-29T06:21:08Z",
+  "branch": "main",
+  "commit": "2cf5f4d",
+  "event": "push",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 68
+   }
+  ]
+ },
+ {
+  "id": 52463661283,
+  "attempt": 1,
+  "at": "2026-12-29T06:21:27Z",
+  "branch": "complexity",
+  "commit": "e601141",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 77
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 328
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 88
+   }
+  ]
+ },
+ {
+  "id": 52463992279,
+  "attempt": 1,
+  "at": "2026-12-29T06:23:50Z",
+  "branch": "contracts",
+  "commit": "dbb15c3",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 301
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 68
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 72
+   }
+  ]
+ },
+ {
+  "id": 52467695209,
+  "attempt": 1,
+  "at": "2026-12-29T06:50:40Z",
+  "branch": "main",
+  "commit": "380f935",
+  "event": "push",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 67
+   }
+  ]
+ },
+ {
+  "id": 52467886974,
+  "attempt": 1,
+  "at": "2026-12-29T06:52:03Z",
+  "branch": "contracts",
+  "commit": "1f6a334",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 67
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 218
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 76
+   }
+  ]
+ },
+ {
+  "id": 52468084428,
+  "attempt": 1,
+  "at": "2026-12-29T06:53:28Z",
+  "branch": "method",
+  "commit": "1fd76eb",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 5
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 60
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 79
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 293
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 9
+   }
+  ]
+ },
+ {
+  "id": 52471460636,
+  "attempt": 1,
+  "at": "2026-12-29T07:17:21Z",
+  "branch": "main",
+  "commit": "75942e1",
+  "event": "push",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 72
+   }
+  ]
+ },
+ {
+  "id": 52471726122,
+  "attempt": 1,
+  "at": "2026-12-29T07:19:13Z",
+  "branch": "method",
+  "commit": "2129369",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 165
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 5
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 73
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 47
+   },
+   {
+    "name": "hidden",
+    "result": "failure",
+    "seconds": 6
+   }
+  ]
+ },
+ {
+  "id": 52472109507,
+  "attempt": 1,
+  "at": "2026-12-29T07:21:51Z",
+  "branch": "method",
+  "commit": "4f3066b",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "hidden",
+    "result": "failure",
+    "seconds": 5
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 5
+   },
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 88
+   },
+   {
+    "name": "quick",
+    "result": "cancelled",
+    "seconds": 79
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 63
+   }
+  ]
+ },
+ {
+  "id": 52472303562,
+  "attempt": 1,
+  "at": "2026-12-29T07:23:11Z",
+  "branch": "room-for-nodes",
+  "commit": "4cd754d",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 50
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 74
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 364
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 5
+   },
+   {
+    "name": "hidden",
+    "result": "failure",
+    "seconds": 6
+   }
+  ]
+ },
+ {
+  "id": 52472304694,
+  "attempt": 1,
+  "at": "2026-12-29T07:23:11Z",
+  "branch": "flags",
+  "commit": "7f9379f",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 23
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 64
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 288
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 79
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   }
+  ]
+ },
+ {
+  "id": 52472341402,
+  "attempt": 1,
+  "at": "2026-12-29T07:23:26Z",
+  "branch": "method",
+  "commit": "36ee726",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 8
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 49
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 257
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 75
+   }
+  ]
+ },
+ {
+  "id": 52474966985,
+  "attempt": 1,
+  "at": "2026-12-29T07:41:53Z",
+  "branch": "flags",
+  "commit": "0525d15",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 84
+   },
+   {
+    "name": "quick",
+    "result": "failure",
+    "seconds": 21
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 7
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 72
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 24
+   }
+  ]
+ },
+ {
+  "id": 52475084782,
+  "attempt": 1,
+  "at": "2026-12-29T07:42:43Z",
+  "branch": "method",
+  "commit": "9b90cc9",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 5
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 76
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 77
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 193
+   }
+  ]
+ },
+ {
+  "id": 52475086178,
+  "attempt": 1,
+  "at": "2026-12-29T07:42:44Z",
+  "branch": "room-for-nodes",
+  "commit": "8f3e442",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 65
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 83
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 249
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 9
+   }
+  ]
+ },
+ {
+  "id": 52475167047,
+  "attempt": 1,
+  "at": "2026-12-29T07:43:18Z",
+  "branch": "flags",
+  "commit": "f0a8c57",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 28
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 83
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 221
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 52
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   }
+  ]
+ },
+ {
+  "id": 52479449669,
+  "attempt": 1,
+  "at": "2026-12-29T08:12:51Z",
+  "branch": "method",
+  "commit": "00452c8",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "review",
+    "result": "success",
+    "seconds": 4
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 62
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 6
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 291
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 70
+   }
+  ]
+ },
+ {
+  "id": 52479452009,
+  "attempt": 1,
+  "at": "2026-12-29T08:12:52Z",
+  "branch": "room-for-nodes",
+  "commit": "88151b3",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 5
+   },
+   {
+    "name": "review",
+    "result": "success",
+    "seconds": 3
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 70
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 79
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 296
+   }
+  ]
+ },
+ {
+  "id": 52479456221,
+  "attempt": 1,
+  "at": "2026-12-29T08:12:54Z",
+  "branch": "flags",
+  "commit": "3a1985b",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 83
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 24
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 245
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 54
+   },
+   {
+    "name": "review",
+    "result": "success",
+    "seconds": 6
+   }
+  ]
+ },
+ {
+  "id": 52480271538,
+  "attempt": 1,
+  "at": "2026-12-29T08:18:13Z",
+  "branch": "main",
+  "commit": "fa4c9f7",
+  "event": "push",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "cancelled",
+    "seconds": 1
+   }
+  ]
+ },
+ {
+  "id": 52480276664,
+  "attempt": 1,
+  "at": "2026-12-29T08:18:15Z",
+  "branch": "main",
+  "commit": "00f370d",
+  "event": "push",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "cancelled",
+    "seconds": 2
+   }
+  ]
+ },
+ {
+  "id": 52480281617,
+  "attempt": 1,
+  "at": "2026-12-29T08:18:17Z",
+  "branch": "main",
+  "commit": "08e160d",
+  "event": "push",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 88
+   }
+  ]
+ },
+ {
+  "id": 52480794969,
+  "attempt": 1,
+  "at": "2026-12-29T08:21:41Z",
+  "branch": "test-the-gaps",
+  "commit": "ce6e372",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 87
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 7
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 66
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 5
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 335
+   }
+  ]
+ },
+ {
+  "id": 52485810024,
+  "attempt": 1,
+  "at": "2026-12-29T08:54:19Z",
+  "branch": "test-the-gaps",
+  "commit": "34c9224",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 6
+   },
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 167
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 62
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 73
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 6
+   }
+  ]
+ },
+ {
+  "id": 52486219538,
+  "attempt": 1,
+  "at": "2026-12-29T08:56:59Z",
+  "branch": "test-the-gaps",
+  "commit": "c07f92e",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 321
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 66
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 6
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 6
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 90
+   }
+  ]
+ },
+ {
+  "id": 52487950548,
+  "attempt": 1,
+  "at": "2026-12-29T09:07:56Z",
+  "branch": "test-the-gaps",
+  "commit": "0a289f7",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 55
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 11
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 82
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 279
+   },
+   {
+    "name": "review",
+    "result": "success",
+    "seconds": 5
+   }
+  ]
+ },
+ {
+  "id": 52489407283,
+  "attempt": 1,
+  "at": "2026-12-29T09:16:52Z",
+  "branch": "test-the-gaps",
+  "commit": "a67bc68",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 5
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 61
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 287
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 76
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 5
+   }
+  ]
+ },
+ {
+  "id": 52495010191,
+  "attempt": 1,
+  "at": "2026-12-29T09:51:16Z",
+  "branch": "test-the-gaps",
+  "commit": "4ba11ae",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 53
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 7
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 247
+   },
+   {
+    "name": "review",
+    "result": "success",
+    "seconds": 4
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 70
+   }
+  ]
+ },
+ {
+  "id": 52495760160,
+  "attempt": 1,
+  "at": "2026-12-29T09:55:54Z",
+  "branch": "main",
+  "commit": "fe5d372",
+  "event": "push",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 82
+   }
+  ]
+ },
+ {
+  "id": 52496381568,
+  "attempt": 1,
+  "at": "2026-12-29T09:59:57Z",
+  "branch": "plain/count",
+  "commit": "affc38a",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "test",
+    "result": "success",
+    "seconds": 86
+   }
+  ]
+ },
+ {
+  "id": 52496570088,
+  "attempt": 1,
+  "at": "2026-12-29T10:00:58Z",
+  "branch": "story",
+  "commit": "5346323",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 78
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 274
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 7
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 469
+   }
+  ]
+ },
+ {
+  "id": 52497133311,
+  "attempt": 1,
+  "at": "2026-12-29T10:04:19Z",
+  "branch": "plain/expiry",
+  "commit": "621af42",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "test",
+    "result": "failure",
+    "seconds": 65
+   }
+  ]
+ },
+ {
+  "id": 52497133311,
+  "attempt": 2,
+  "at": "2026-12-29T10:12:51Z",
+  "branch": "plain/expiry",
+  "commit": "621af42",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "test",
+    "result": "success",
+    "seconds": 93
+   }
+  ]
+ },
+ {
+  "id": 52497629866,
+  "attempt": 1,
+  "at": "2026-12-29T10:07:15Z",
+  "branch": "plain/repair",
+  "commit": "9d1ad64",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "test",
+    "result": "success",
+    "seconds": 91
+   }
+  ]
+ },
+ {
+  "id": 52499303329,
+  "attempt": 1,
+  "at": "2026-12-29T10:17:22Z",
+  "branch": "count",
+  "commit": "f59f321",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 85
+   },
+   {
+    "name": "hidden",
+    "result": "failure",
+    "seconds": 8
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 221
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 72
+   }
+  ]
+ },
+ {
+  "id": 52499887345,
+  "attempt": 1,
+  "at": "2026-12-29T10:20:55Z",
+  "branch": "count",
+  "commit": "bcb18bd",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "review",
+    "result": "cancelled",
+    "seconds": 1
+   },
+   {
+    "name": "hidden",
+    "result": "cancelled",
+    "seconds": 1
+   },
+   {
+    "name": "quick",
+    "result": "cancelled",
+    "seconds": 1
+   },
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 1
+   },
+   {
+    "name": "compare",
+    "result": "cancelled",
+    "seconds": 1
+   }
+  ]
+ },
+ {
+  "id": 52499932908,
+  "attempt": 1,
+  "at": "2026-12-29T10:21:12Z",
+  "branch": "count",
+  "commit": "df78117",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 248
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 72
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 66
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 20
+   }
+  ]
+ },
+ {
+  "id": 52500501643,
+  "attempt": 1,
+  "at": "2026-12-29T10:24:40Z",
+  "branch": "repair-build",
+  "commit": "c11a32f",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 260
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 69
+   },
+   {
+    "name": "hidden",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 75
+   }
+  ]
+ },
+ {
+  "id": 52500705987,
+  "attempt": 1,
+  "at": "2026-12-29T10:25:53Z",
+  "branch": "count",
+  "commit": "d5a2205",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "review",
+    "result": "success",
+    "seconds": 4
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 17
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 284
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 60
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 81
+   }
+  ]
+ },
+ {
+  "id": 52501179632,
+  "attempt": 1,
+  "at": "2026-12-29T10:28:52Z",
+  "branch": "repair-build",
+  "commit": "d9c6225",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 20
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 269
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 57
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 91
+   }
+  ]
+ },
+ {
+  "id": 52501366658,
+  "attempt": 1,
+  "at": "2026-12-29T10:30:03Z",
+  "branch": "steady-tests",
+  "commit": "00896a6",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 8
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 50
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 85
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 4
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 264
+   }
+  ]
+ },
+ {
+  "id": 52502604621,
+  "attempt": 1,
+  "at": "2026-12-29T10:37:37Z",
+  "branch": "main",
+  "commit": "45052b8",
+  "event": "push",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 71
+   }
+  ]
+ },
+ {
+  "id": 52502928326,
+  "attempt": 1,
+  "at": "2026-12-29T10:39:38Z",
+  "branch": "steady-tests",
+  "commit": "051352d",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 17
+   },
+   {
+    "name": "quick",
+    "result": "cancelled",
+    "seconds": 27
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 5
+   },
+   {
+    "name": "compare",
+    "result": "cancelled",
+    "seconds": 16
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 9
+   }
+  ]
+ },
+ {
+  "id": 52502977390,
+  "attempt": 1,
+  "at": "2026-12-29T10:39:57Z",
+  "branch": "steady-tests",
+  "commit": "8e57c30",
+  "event": "pull_request",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 89
+   },
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 52
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 297
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 7
+   },
+   {
+    "name": "review",
+    "result": "success",
+    "seconds": 3
+   }
+  ]
+ },
+ {
+  "id": 52503123738,
+  "attempt": 1,
+  "at": "2026-12-29T10:40:50Z",
+  "branch": "story",
+  "commit": "e7d4af9",
+  "event": "pull_request",
+  "result": "cancelled",
+  "jobs": [
+   {
+    "name": "review",
+    "result": "cancelled",
+    "seconds": 6
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 8
+   },
+   {
+    "name": "quick",
+    "result": "cancelled",
+    "seconds": 29
+   },
+   {
+    "name": "compare",
+    "result": "cancelled",
+    "seconds": 21
+   },
+   {
+    "name": "deep",
+    "result": "cancelled",
+    "seconds": 30
+   }
+  ]
+ },
+ {
+  "id": 52503183040,
+  "attempt": 1,
+  "at": "2026-12-29T10:41:11Z",
+  "branch": "story",
+  "commit": "5fee77e",
+  "event": "pull_request",
+  "result": "failure",
+  "jobs": [
+   {
+    "name": "compare",
+    "result": "success",
+    "seconds": 104
+   },
+   {
+    "name": "deep",
+    "result": "success",
+    "seconds": 285
+   },
+   {
+    "name": "hidden",
+    "result": "success",
+    "seconds": 7
+   },
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 90
+   },
+   {
+    "name": "review",
+    "result": "failure",
+    "seconds": 6
+   }
+  ]
+ },
+ {
+  "id": 52505740682,
+  "attempt": 1,
+  "at": "2026-12-29T10:57:10Z",
+  "branch": "main",
+  "commit": "9ddd2a3",
+  "event": "push",
+  "result": "success",
+  "jobs": [
+   {
+    "name": "quick",
+    "result": "success",
+    "seconds": 76
+   }
+  ]
+ }
+]

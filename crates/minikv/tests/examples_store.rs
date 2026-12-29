@@ -1,8 +1,8 @@
-//! Example tests for the store. Rules S1 to S9.
+//! Example tests for the store. Rules S1 to S15.
 use minikv::codec::Op;
 use minikv::disk::Disk;
-use minikv::store::{Error, Store};
-use testkit::SimDisk;
+use minikv::store::{Error, Store, MAX_TTL};
+use testkit::{SimClock, SimDisk};
 
 fn open(disk: &SimDisk) -> Store<SimDisk> {
     Store::open(disk.clone()).unwrap()
@@ -205,4 +205,207 @@ fn s6_a_missing_or_older_snapshot_is_reported() {
     assert!(matches!(Store::open(missing), Err(Error::Corrupt(_))), "S6: both writes are silently gone");
     disk.set_file("snapshot", older);
     assert!(matches!(Store::open(disk), Err(Error::Corrupt(_))), "S6: write 2 is silently gone");
+}
+
+/// A quarter of a second past noon.
+const NOON: u64 = 1_798_545_600_250;
+const MINUTE: u64 = 60_000;
+
+fn open_at(disk: &SimDisk, clock: &SimClock) -> Store<SimDisk> {
+    Store::open_with_clock(disk.clone(), clock.for_store()).unwrap()
+}
+
+fn holds(disk: &SimDisk, word: &[u8]) -> bool {
+    disk.file_names().iter().any(|name| disk.file(name).unwrap().windows(word.len()).any(|w| w == word))
+}
+
+// rule: S2 v1, S10 v1
+#[test]
+fn s10_a_key_ends_to_the_millisecond_and_uses_no_number() {
+    let clock = SimClock::at(NOON);
+    let mut s = open_at(&SimDisk::new(), &clock);
+    assert_eq!(s.put_ttl(b"session", b"anna", 1800).unwrap(), 1);
+    assert_eq!(s.put(b"milk", b"2").unwrap(), 2);
+    clock.set(NOON + 30 * MINUTE - 1);
+    assert_eq!(s.get(b"session"), Some(&b"anna"[..]));
+    assert_eq!(s.scan(b"", None).len(), 2);
+    clock.set(NOON + 30 * MINUTE);
+    assert_eq!(s.get(b"session"), None);
+    assert_eq!(s.scan(b"", None), vec![(b"milk".to_vec(), b"2".to_vec())]);
+    assert_eq!(s.scan(b"session", None), vec![]);
+    assert_eq!(s.last_seq(), 2);
+    assert_eq!(s.delete(b"session").unwrap(), 3);
+}
+
+// rule: S5 v1, S10 v1
+#[test]
+fn s10_a_batch_can_name_any_moment() {
+    let clock = SimClock::at(NOON);
+    let mut s = open_at(&SimDisk::new(), &clock);
+    s.put(b"over", b"old").unwrap();
+    let until = |key: &[u8], ends| Op::PutUntil { key: key.to_vec(), value: b"v".to_vec(), ends };
+    let batch = vec![until(b"over", 0), until(b"now", NOON), until(b"soon", NOON + 1), until(b"never", u64::MAX)];
+    assert_eq!(s.write(batch).unwrap(), 2);
+    let keys = |s: &Store<SimDisk>| s.scan(b"", None).into_iter().map(|(k, _)| k).collect::<Vec<_>>();
+    assert_eq!(keys(&s), [&b"never"[..], b"soon"]);
+    clock.wait(1);
+    assert_eq!(keys(&s), [b"never"]);
+}
+
+/// The value from before is still in the log, and must not come back from there.
+// rule: S11 v1
+#[test]
+fn s11_the_last_write_counts() {
+    let (disk, clock) = (SimDisk::new(), SimClock::at(NOON));
+    let mut s = open_at(&disk, &clock);
+    s.put(b"a", b"1").unwrap();
+    s.put_ttl(b"a", b"2", 10).unwrap();
+    s.put_ttl(b"b", b"1", 10).unwrap();
+    s.put(b"b", b"2").unwrap();
+    s.put_ttl(b"c", b"1", 10).unwrap();
+    s.put_ttl(b"c", b"2", 3600).unwrap();
+    s.put_ttl(b"d", b"1", 3600).unwrap();
+    s.put_ttl(b"d", b"2", 10).unwrap();
+    s.sync().unwrap();
+    clock.wait(10_000);
+    let check = |s: &Store<SimDisk>| {
+        assert_eq!((s.get(b"a"), s.get(b"d")), (None, None));
+        assert_eq!((s.get(b"b"), s.get(b"c")), (Some(&b"2"[..]), Some(&b"2"[..])));
+    };
+    check(&s);
+    drop(s);
+    let mut s = open_at(&disk, &clock);
+    check(&s);
+    s.compact().unwrap();
+    check(&s);
+    drop(s);
+    let s = open_at(&disk, &clock);
+    check(&s);
+    clock.wait(60 * MINUTE);
+    assert_eq!(s.scan(b"", None), vec![(b"b".to_vec(), b"2".to_vec())]);
+}
+
+// rule: S4 v1, S8 v1, S12 v1
+#[test]
+fn s12_ten_minutes_left_before_the_crash() {
+    for compact in [false, true] {
+        let (disk, clock) = (SimDisk::new(), SimClock::at(NOON));
+        let mut s = open_at(&disk, &clock);
+        s.put_ttl(b"session", b"anna", 1800).unwrap();
+        s.sync().unwrap();
+        clock.wait(20 * MINUTE);
+        if compact {
+            s.compact().unwrap();
+        }
+        drop(s);
+        disk.crash_losing_all();
+        let much_later = disk.fork();
+        clock.wait(5 * MINUTE);
+        let s = open_at(&disk, &clock);
+        assert_eq!(s.get(b"session"), Some(&b"anna"[..]));
+        clock.wait(5 * MINUTE - 1);
+        assert_eq!(s.get(b"session"), Some(&b"anna"[..]));
+        clock.wait(1);
+        assert_eq!(s.get(b"session"), None);
+        clock.wait(60 * MINUTE);
+        assert_eq!(open_at(&much_later, &clock).get(b"session"), None);
+    }
+}
+
+// rule: S13 v1
+#[test]
+fn s13_compaction_gives_the_room_back() {
+    let (disk, clock) = (SimDisk::new(), SimClock::at(NOON));
+    let mut s = open_at(&disk, &clock);
+    s.put_ttl(b"session", b"anna-secret", 10).unwrap();
+    s.put(b"milk", b"2").unwrap();
+    clock.wait(9_999);
+    s.compact().unwrap();
+    assert!(holds(&disk, b"session") && holds(&disk, b"anna-secret"));
+    clock.wait(1);
+    s.compact().unwrap();
+    assert!(!holds(&disk, b"session") && !holds(&disk, b"anna-secret"));
+    assert_eq!((s.get(b"milk"), s.last_seq()), (Some(&b"2"[..]), 2));
+    drop(s);
+    disk.crash_losing_all();
+    assert_eq!(open_at(&disk, &clock).last_seq(), 2);
+}
+
+/// The power goes at every moment of a compaction, while a key has ended.
+// rule: S3 v1, S8 v1, S11 v1
+#[test]
+fn s11_a_crash_inside_a_compaction_brings_no_old_value_back() {
+    for calls in 0..20 {
+        let (disk, clock) = (SimDisk::new(), SimClock::at(NOON));
+        let mut s = open_at(&disk, &clock);
+        s.put(b"a", b"old").unwrap();
+        s.put_ttl(b"a", b"new", 10).unwrap();
+        s.put(b"milk", b"2").unwrap();
+        s.sync().unwrap();
+        clock.wait(10_000);
+        disk.power_off_after(calls);
+        let _ = s.compact();
+        drop(s);
+        disk.crash_losing_all();
+        let s = open_at(&disk, &clock);
+        assert_eq!((s.scan(b"", None), s.last_seq()), (vec![(b"milk".to_vec(), b"2".to_vec())], 3), "off after {calls} calls");
+    }
+}
+
+// rule: S2 v1, S14 v1
+#[test]
+fn s14_a_time_that_cant_be_changes_nothing() {
+    let (disk, clock) = (SimDisk::new(), SimClock::at(NOON));
+    let mut s = open_at(&disk, &clock);
+    s.put(b"milk", b"2").unwrap();
+    for seconds in [0, MAX_TTL + 1, u64::MAX] {
+        assert!(matches!(s.put_ttl(b"milk", b"3", seconds), Err(Error::Invalid(_))), "{seconds} seconds");
+    }
+    assert!(matches!(s.put_ttl(b"", b"3", 1), Err(Error::Invalid(_))));
+    assert_eq!((s.get(b"milk"), s.last_seq()), (Some(&b"2"[..]), 1));
+    assert_eq!(s.put_ttl(b"milk", b"3", MAX_TTL).unwrap(), 2);
+    clock.wait(MAX_TTL * 1000 - 1);
+    assert_eq!(s.get(b"milk"), Some(&b"3"[..]));
+    clock.wait(1);
+    assert_eq!(s.get(b"milk"), None);
+}
+
+// rule: S7 v1
+#[test]
+fn s7_put_ttl_is_poisoned_too() {
+    let disk = SimDisk::new();
+    let mut s = open(&disk);
+    disk.error_after(0);
+    assert!(matches!(s.put_ttl(b"a", b"1", 5), Err(Error::Io(_))));
+    assert!(matches!(s.put_ttl(b"a", b"1", 5), Err(Error::Poisoned)));
+    assert_eq!(s.get(b"a"), None);
+}
+
+/// The bytes come from the program before there were times, after `put milk 2` and `del eggs`.
+// rule: S15 v1
+#[test]
+fn s15_old_files_are_read_and_written_as_before() {
+    let bytes = |hex: &str| (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect::<Vec<u8>>();
+    let wal = bytes("18000000d1f9ab2b0100000000000000010000000104006d696c6b0100000032130000004916d31e02000000000000000100000002040065676773");
+    let snapshot = bytes("18000000f950b5730200000000000000010000000104006d696c6b01000000320c0000000206a2a7020000000000000000000000");
+    let note = bytes("10000000b612962a02000000000000000200000000000000");
+    let in_a_century = SimClock::at(NOON + 100 * 366 * 24 * 60 * MINUTE);
+
+    let old_log = SimDisk::with_file("wal", wal.clone());
+    let compacted = SimDisk::with_file("snapshot", snapshot.clone());
+    compacted.set_file("wal", vec![]);
+    compacted.set_file("wal.synced", note.clone());
+    for disk in [old_log, compacted] {
+        let s = open_at(&disk, &in_a_century);
+        assert_eq!((s.get(b"milk"), s.scan(b"", None).len(), s.last_seq()), (Some(&b"2"[..]), 1, 2));
+    }
+
+    let disk = SimDisk::new();
+    let mut s = open(&disk);
+    s.put(b"milk", b"2").unwrap();
+    s.delete(b"eggs").unwrap();
+    s.sync().unwrap();
+    assert_eq!(disk.file("wal"), Some(wal));
+    s.compact().unwrap();
+    assert_eq!((disk.file("snapshot"), disk.file("wal.synced")), (Some(snapshot), Some(note)));
 }

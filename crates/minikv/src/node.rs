@@ -1,5 +1,5 @@
 //! One member of a replicated store as a process: `raft` decides the order of the writes,
-//! the `Store` gets them in that order. Rules N1 to N5, and F1 to F8 for the lines `flag` and `flags`.
+//! the `Store` gets them in that order. Rules N1 to N6, and F1 to F8 for the lines `flag` and `flags`.
 //!
 //! One thread, `Member::run`, owns both and never waits for the network. Every connection
 //! has a thread that turns bytes into `Event`s, and every other node has one that sends to it.
@@ -633,7 +633,7 @@ fn read_line(conn: &mut BufReader<TcpStream>, wait: Duration) -> io::Result<Opti
 }
 
 /// Like `load` on the command line, only the value may hold spaces.
-// rule: N4 v1
+// rule: N4 v1, N6 v1
 fn parse(line: &[u8]) -> Option<Request> {
     let mut words = line.splitn(3, |b| *b == b' ');
     let (command, key, value) = (words.next()?, words.next(), words.next());
@@ -642,12 +642,21 @@ fn parse(line: &[u8]) -> Option<Request> {
     }
     let key = key.map(<[u8]>::to_vec);
     match (command, key, value) {
+        (b"put", Some(_), Some(value)) if asks_for_a_time(value) => None,
         (b"put", Some(key), Some(value)) => Some(Request::Write(Op::Put { key, value: value.to_vec() })),
         (b"del", Some(key), None) => Some(Request::Write(Op::Delete { key })),
         (b"get", Some(key), None) => Some(Request::Get(key)),
         (b"status", None, None) => Some(Request::Status),
         _ => None,
     }
+}
+
+/// Whether `load` would read a time at the end of this. A node can't keep one, and says so (N6).
+// rule: N6 v1
+fn asks_for_a_time(text: &[u8]) -> bool {
+    let mut words = text.rsplitn(3, |b| *b == b' ');
+    let number = words.next().is_some_and(|word| !word.is_empty() && word.iter().all(u8::is_ascii_digit));
+    number && words.next() == Some(b"ttl") && words.next().is_some()
 }
 
 // rule: F7 v1

@@ -9,7 +9,8 @@ fn op() -> impl Strategy<Value = Op> {
     let value = prop_oneof![9 => vec(any::<u8>(), 0..40), 1 => vec(any::<u8>(), 65_000..70_000)];
     prop_oneof![
         3 => (key.clone(), value).prop_map(|(key, value)| Op::Put { key, value }),
-        1 => key.prop_map(|key| Op::Delete { key }),
+        1 => key.clone().prop_map(|key| Op::Delete { key }),
+        1 => (key, vec(any::<u8>(), 0..40), any::<u64>()).prop_map(|(key, value, ends)| Op::PutUntil { key, value, ends }),
     ]
 }
 

@@ -1,7 +1,7 @@
 //! One seeded life of a store: writes, batches, syncs, compactions, reopens, disk errors
-//! and power cuts at any moment, checked against the reference after each step.
+//! and power cuts at any moment, while time passes and keys end, checked against the reference after each step.
 
-use crate::{to_ref, Rng, SimDisk};
+use crate::{to_ref, Rng, SimClock, SimDisk};
 use minikv::codec::Op;
 use minikv::store::{Error, Store};
 
@@ -27,6 +27,14 @@ pub fn random_op(rng: &mut Rng) -> Op {
     }
 }
 
+/// Like `random_op`, and some puts end soon, right now, or have ended already.
+pub fn random_op_at(rng: &mut Rng, now: u64) -> Op {
+    match random_op(rng) {
+        Op::Put { key, value } if rng.percent(40) => Op::PutUntil { key, value, ends: now - 500 + rng.below(6000) as u64 },
+        op => op,
+    }
+}
+
 /// S1, S3 and S4 after a reopen: the state is that of some prefix `p` in `at_least..=written`.
 // rule: S3 v1, S4 v1
 pub fn check_recovered(store: &Store<SimDisk>, model: &mut reference::Store, at_least: u64) -> Result<u64, String> {
@@ -38,22 +46,28 @@ pub fn check_recovered(store: &Store<SimDisk>, model: &mut reference::Store, at_
     Ok(p)
 }
 
-// rule: S1 v1, S2 v1, S7 v1, S8 v1
+// rule: S1 v1, S2 v1, S7 v1, S8 v1, S10 v1, S11 v1, S12 v1
 pub fn run(seed: u64) -> Result<Stats, String> {
     let mut rng = Rng::new(seed);
     let mut stats = Stats::default();
     let disk = SimDisk::new();
-    let mut model = reference::Store::new();
+    let clock = SimClock::at(1_800_000_000_000);
+    let mut model = reference::Store::at(clock.now());
     let mut synced = 0u64;
-    let mut store = Store::open(disk.clone()).map_err(|e| format!("a new store does not open: {e:?}"))?;
+    let mut store = Store::open_with_clock(disk.clone(), clock.for_store()).map_err(|e| format!("a new store does not open: {e:?}"))?;
     let mut failed = false;
 
     for step in 0..80 {
         let at = |why: String| format!("seed {seed}, step {step}: {why}");
+        // It goes on whatever happens to the store.
+        if rng.percent(30) {
+            clock.wait(rng.below(2000) as u64);
+            model.now = clock.now();
+        }
         match rng.below(100) {
             0..=54 => {
                 let count = if rng.percent(25) { 1 + rng.below(4) } else { 1 };
-                let ops: Vec<Op> = (0..count).map(|_| random_op(&mut rng)).collect();
+                let ops: Vec<Op> = (0..count).map(|_| random_op_at(&mut rng, clock.now())).collect();
                 let result = store.write(ops.clone());
                 if failed {
                     ensure!(matches!(result, Err(Error::Poisoned)), "{}", at(format!("S7: write after a failure gave {result:?}")));
@@ -97,7 +111,7 @@ pub fn run(seed: u64) -> Result<Stats, String> {
                 // The process restarts, the machine does not: nothing may be lost.
                 disk.clear_fault();
                 drop(store);
-                store = Store::open(disk.clone()).map_err(|e| at(format!("clean reopen: {e:?}")))?;
+                store = Store::open_with_clock(disk.clone(), clock.for_store()).map_err(|e| at(format!("clean reopen: {e:?}")))?;
                 let all = model.last_seq();
                 check_recovered(&store, &mut model, all).map_err(at)?;
             }
@@ -119,7 +133,7 @@ pub fn run(seed: u64) -> Result<Stats, String> {
                     if rng.percent(25) {
                         disk.power_off_after(rng.below(3) as u64);
                     }
-                    match Store::open(disk.clone()) {
+                    match Store::open_with_clock(disk.clone(), clock.for_store()) {
                         Ok(store) => break store,
                         Err(Error::Io(_)) => disk.crash(&mut rng),
                         Err(e) => return Err(at(format!("reopen after a crash: {e:?}"))),

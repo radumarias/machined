@@ -34,10 +34,10 @@ Written by a separate agent from the [criteria](../changes/0020-count.md), while
 
 ## Change 21, keys that end by themselves
 
-Written by a separate agent from the [criteria](../changes/0021-expiry.md), before it saw any code of the change, and kept on a branch of its own that the coding agent was told not to open. 44 tests. The first version had 43 and the hash `59ef6a16`. The person then settled an open case of E5 and E6, and one test for it was added.
+Written by a separate agent from the [criteria](../changes/0021-expiry.md), before it saw any code of the change, and kept on a branch of its own that the coding agent was told not to open. 44 tests. The first version had 43 and the hash `59ef6a16`. The person then settled an open case of E5 and E6, and one test for it was added. After that only the version of E5 in the comments changed.
 
 ```
-5f2f5552d94e21c5132da8ce87726f0b8e79f099b5884771effdae9411ab445c  expiry.rs
+7d712caae6b39cc95c4c1b621d0673b1653496c47c0cb8dcf1d8ad09db1eabba  expiry.rs
 ```
 
 ## Change 22, repair
