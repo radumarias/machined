@@ -13,7 +13,8 @@ use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// What `backup` makes in its working folder. Nothing else is ever removed there.
+/// What `backup` makes in its working folder. Nothing else is ever removed there. The order is the reverse of
+/// `Store::backup`: as long as the note `wal.synced` is there without the others, `open` refuses the folder.
 const MADE: [&str; 4] = ["wal", "snapshot", "wal.synced", "lock"];
 
 /// The error is the sentence for the person.
@@ -123,14 +124,15 @@ fn private_folder(path: &Path) -> io::Result<()> {
     builder.create(path)
 }
 
-/// Removes these files and the working folder, and says why. A folder that something else is in stays.
+/// Removes these files and the working folder, and says why. It stops at the first one that can't be removed,
+/// because the ones after it say that the copy isn't whole. A folder that something else is in stays.
 // rule: E9 v1, E10 v1
 fn given_up(why: &str, work: &Path, made: &[&str]) -> String {
-    for name in made {
-        // If it stays, the folder can't go either.
-        let _ = fs::remove_file(work.join(name));
-    }
-    match fs::remove_dir(work) {
+    let removed = made.iter().try_for_each(|name| match fs::remove_file(work.join(name)) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    });
+    match removed.and_then(|()| fs::remove_dir(work)) {
         Ok(()) => why.into(),
         Err(e) => format!("{why}; the unfinished folder {} stayed behind: {e}", work.display()),
     }
