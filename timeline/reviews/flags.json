@@ -1,0 +1,20 @@
+{
+ "commit": "f0a8c573fbc37dcd10d7f32ac84677d5420272c8",
+ "risk": "medium",
+ "why_risk": "It rewrites how a leader keeps track of what each node has, and the way in for connections. Neither is behind the flag, only the sending is. No product code changed since the last look, which found no bug, and a test now shows that the switch reaches the replication. One switch undoes the new way.",
+ "criticality": "high",
+ "why_criticality": "Replication carries every acknowledged write, and node.rs is open to the network. It changes no bytes on disk and no kind of message, so nothing is left behind after switching off.",
+ "findings": [
+  "CLOSED, tried: a visible test now notices when the flag does nothing. tests/e2e_wire.rs plays the other two nodes over TCP and counts the entries. With the call of `send_new_only` taken out of `Member::switch` it fails at 'only the new entry goes out', (4, 4), (5, 5), (6, 6). On the real code it passed 31 of 31 runs, and 60 of 60 with 12 busy loops on 4 cores.",
+  "CLOSED: the one needless resend after a late refusal is in docs/CHOICES.md, in words that fit what happens.",
+  "Since 7f9379f nothing in crates/*/src changed. The merge that brought in method and room-for-nodes adds nothing but the two sides of scripts/attempt.sh put together and one needless `mut` less. scripts/check.sh quick is green, and all 23 hidden tests pass.",
+  "Small, by reading: the new test frees the port of node 0 before the node takes it, so another program could get it in between. Never seen in 91 runs.",
+  "STILL OPEN, small: when the repair is lost too, the node waits for the next heartbeat, 50 ms at most if that one arrives. docs/CHOICES.md doesn't say so.",
+  "STILL OPEN, test gap, small: no random test has big entries while the leader still looks for where the logs part. 60,000 cases of that in the last review found nothing.",
+  "STILL OPEN, record: the pull request counts 1 failed attempt, but timeline/attempts/flags.jsonl has three lines that all passed. One is under three, so nothing changes.",
+  "Not from this change: with the flag off and 40 clients writing 3,000 bytes each, a node that was down for 6 seconds had not caught up after 40 seconds. With the flag on it took 3.7 and 1.6 seconds. Worth an issue of its own.",
+  "This branch contains `method` and `room-for-nodes`, which have records of their own and should be merged first. What they leave open, like the missing test in room-for-nodes, is open here too."
+ ],
+ "person_needed": true,
+ "why_person": "Replication and the way into a node are on the always-risky list, and both ratings are above low. To decide: may this go in, with the new way of sending there but switched off everywhere? While it is off, a leader sends the same messages as before. Switched on, it sends each write once, and if a message gets lost the other node can wait up to about 50 ms longer. No write is lost, and one line switches it back. I would say yes, after the other two, and switch it on for one node first."
+}
