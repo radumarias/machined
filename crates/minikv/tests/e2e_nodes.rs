@@ -248,10 +248,19 @@ fn n5_a_client_that_sends_a_line_byte_by_byte_is_closed() {
     assert_eq!(client.ask("get a").as_deref(), Some("none"));
     let (start, conn) = (Instant::now(), client.0.get_mut());
     conn.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
-    let still_open = |e: std::io::Error| matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut);
-    // Closed is an end or a reset, both are fine.
-    while conn.write_all(b"x").is_ok() && conn.read(&mut [0]).is_err_and(still_open) {
-        assert!(start.elapsed() < Duration::from_secs(13), "N5: no complete line for {:?}, and still open", start.elapsed());
+    // An end or a reset, both mean closed. An answer doesn't: the connection is still there.
+    loop {
+        let after = start.elapsed();
+        assert!(after < Duration::from_secs(13), "N5: no complete line for {after:?}, and still open");
+        let closed = conn.write_all(b"x").is_err()
+            || match conn.read(&mut [0; 64]) {
+                Ok(n) => n == 0,
+                Err(e) => !matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut),
+            };
+        if closed {
+            assert!(start.elapsed() > Duration::from_secs(8), "N5: closed after {after:?} already");
+            return;
+        }
     }
 }
 
