@@ -47,3 +47,11 @@ Written by a separate agent from the [criteria](../changes/0022-repair.md), with
 ```
 f007387c2f4567101cf0ccce0feacece5eed6d708559820d46a2b6bc51b73384  repair-build.rs
 ```
+
+## Change 42, repair gives up less
+
+Written by a separate agent from the [criteria](../changes/0042-repair-keeps-more.md), without reading any code of the change or the code of the store before it, and kept on a branch of its own that the coding agent was told not to open. 17 tests.
+
+```
+5470a50307e36b458409475823a815e88711cc31089c51d313c28461d7de6498  repair-keeps-more.rs
+```
