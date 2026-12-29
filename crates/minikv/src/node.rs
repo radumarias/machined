@@ -147,6 +147,7 @@ impl Member {
         }
     }
 
+    // rule: N3 v1
     fn timer_fired(&mut self) -> Result<(), Error> {
         let was = self.raft.role();
         let out = if was == Role::Leader { self.raft.heartbeat() } else { self.raft.campaign() };
@@ -166,6 +167,7 @@ impl Member {
     }
 
     /// What every call of `raft` that can change the role ends with.
+    // rule: N3 v1, N4 v1
     fn after(&mut self, was: Role, out: Result<Vec<Envelope>, Error>) -> Result<(), Error> {
         match out {
             Ok(out) => self.send(out),
@@ -196,6 +198,7 @@ impl Member {
     }
 
     /// The data of the next entry.
+    // rule: N2 v1
     fn record(&self, op: Op) -> Result<Vec<u8>, Error> {
         let record = Record { seq: self.raft.last_index() + 1, ops: vec![op] };
         encode_record(&record).map_err(|_| Error::Invalid("the write is too large"))
@@ -208,6 +211,7 @@ impl Member {
     }
 
     /// N5: whether a leader may add this record to what isn't committed yet.
+    // rule: N3 v1, N5 v1
     fn has_room(&self, record: &[u8]) -> bool {
         let (commit, last) = (self.raft.commit_index(), self.raft.last_index());
         let bytes = || (commit + 1..=last).filter_map(|i| self.raft.entry(i)).map(|e| e.data.len()).sum::<usize>();
@@ -253,6 +257,7 @@ impl Member {
     }
 
     /// Applies what is newly committed, then answers the clients whose write is decided.
+    // rule: N1 v1, N2 v1
     fn settle(&mut self) -> Result<(), Error> {
         // No `sync`: writes that the store loses in a crash come again from the raft log.
         while self.store.last_seq() < self.raft.commit_index() {
@@ -314,6 +319,7 @@ struct Place {
 
 impl Place {
     /// Only called by the one thread that accepts, so nobody can take a place in between.
+    // rule: N3 v1, N5 v1
     fn take(door: &Arc<Door>) -> Option<Place> {
         let left = door.places.checked_sub(door.taken.load(Ordering::SeqCst)).filter(|left| *left > 0)?;
         door.taken.fetch_add(1, Ordering::SeqCst);
@@ -330,6 +336,7 @@ impl Drop for Place {
 
 impl Door {
     /// Registers the connection of another node. `None` if it isn't one of our cluster.
+    // rule: N5 v1
     fn let_in(&self, hello: &[u8], conn: &TcpStream) -> Option<()> {
         let (id, addrs) = str::from_utf8(hello).ok()?.split_once(' ')?;
         // Ports get reused. The list keeps out nodes that belong to another cluster.
@@ -348,6 +355,7 @@ impl Door {
         Some(())
     }
 
+    // rule: N5 v1
     fn warn(&self, addrs: &str) {
         let mut warned = self.warned.lock().unwrap();
         if warned.is_some_and(|at| at.elapsed() < WARN_AGAIN) {
@@ -360,6 +368,7 @@ impl Door {
     }
 }
 
+// rule: N4 v1
 fn accept(listener: TcpListener, door: &Arc<Door>, events: SyncSender<Event>) {
     for conn in listener.incoming() {
         // Out of files or threads: only this connection is lost, not the node (N4).
@@ -376,6 +385,7 @@ fn accept(listener: TcpListener, door: &Arc<Door>, events: SyncSender<Event>) {
 }
 
 /// Serves one connection until it ends or breaks. Either way only this thread cares (N4).
+// rule: N4 v1
 fn receive(conn: TcpStream, place: Place, events: &SyncSender<Event>) -> Option<()> {
     conn.set_nodelay(true).ok()?;
     // A client that never reads its answers would keep its place forever.
@@ -404,6 +414,7 @@ fn answer(line: &[u8], events: &SyncSender<Event>) -> Option<Vec<u8>> {
     answer.recv().ok()
 }
 
+// rule: N4 v1, N5 v1
 /// The next line, `None` at the end. A last line without its newline may have been cut
 /// short, so it doesn't count. A line that is too long comes back as an empty, wrong one.
 /// `wait` is for the whole line, or one byte now and then would keep a connection open (N5).
@@ -437,6 +448,7 @@ fn read_line(conn: &mut BufReader<TcpStream>, wait: Duration) -> io::Result<Opti
 }
 
 /// Like `load` on the command line, only the value may hold spaces.
+// rule: N4 v1
 fn parse(line: &[u8]) -> Option<Request> {
     let mut words = line.splitn(3, |b| *b == b' ');
     let (command, key, value) = (words.next()?, words.next(), words.next());

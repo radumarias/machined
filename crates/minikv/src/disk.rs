@@ -54,6 +54,7 @@ impl FsDisk {
 
 /// Creates a folder and makes its name durable, or a power cut could take the whole
 /// store away (E1).
+// rule: E1 v1
 fn create_folder(dir: &Path) -> io::Result<()> {
     if !dir.exists() {
         if let Some(parent) = dir.parent().filter(|p| !p.as_os_str().is_empty()) {

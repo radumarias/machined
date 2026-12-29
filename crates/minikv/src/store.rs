@@ -93,6 +93,7 @@ struct Log {
 }
 
 impl<D: Disk> Store<D> {
+    // rule: S3 v1, S4 v1, S8 v1
     pub fn open(disk: D) -> Result<Self, Error> {
         let (mut store, repair) = Self::read_files(disk)?;
         match repair {
@@ -112,6 +113,7 @@ impl<D: Disk> Store<D> {
 
     /// Reads and checks everything, and changes nothing. The store is not safe to use before
     /// the repair is done.
+    // rule: S6 v1
     fn read_files(disk: D) -> Result<(Self, Repair), Error> {
         let (snapshot_seq, mut map) = read_snapshot(&disk)?;
         let note = read_note(&disk)?;
@@ -151,6 +153,7 @@ impl<D: Disk> Store<D> {
     }
 
     /// Writes a batch as one record, so that it is there as a whole or not at all (S5).
+    // rule: S2 v1, S5 v1
     pub fn write(&mut self, ops: Vec<Op>) -> Result<u64, Error> {
         self.check()?;
         if ops.is_empty() {
@@ -172,6 +175,7 @@ impl<D: Disk> Store<D> {
         Ok(rec.seq)
     }
 
+    // rule: S4 v1, S6 v1
     pub fn sync(&mut self) -> Result<(), Error> {
         self.check()?;
         self.on_disk(|s| {
@@ -189,12 +193,14 @@ impl<D: Disk> Store<D> {
     }
 
     /// Moves everything from the log into a new snapshot (S8).
+    // rule: S8 v1
     pub fn compact(&mut self) -> Result<(), Error> {
         // First, so that after a crash the old log is either whole or damaged, never torn.
         self.sync()?;
         self.move_log_to_snapshot()
     }
 
+    // rule: S8 v1
     fn move_log_to_snapshot(&mut self) -> Result<(), Error> {
         let mut snapshot = Vec::new();
         for (key, value) in &self.map {
@@ -209,6 +215,7 @@ impl<D: Disk> Store<D> {
     }
 
     /// The pairs with `from <= key < to`, in order.
+    // rule: S1 v1
     pub fn scan(&self, from: &[u8], to: Option<&[u8]>) -> Vec<(Vec<u8>, Vec<u8>)> {
         self.map
             .range::<[u8], _>((Bound::Included(from), Bound::Unbounded))
@@ -226,11 +233,13 @@ impl<D: Disk> Store<D> {
         self.disk
     }
 
+    // rule: S7 v1
     fn check(&self) -> Result<(), Error> {
         if self.poisoned { Err(Error::Poisoned) } else { Ok(()) }
     }
 
     /// Every disk call after `open` goes through here, so that no failure is forgotten (S7).
+    // rule: S7 v1
     fn on_disk(&mut self, calls: impl FnOnce(&mut Self) -> io::Result<()>) -> Result<(), Error> {
         let result = calls(self);
         self.poisoned = result.is_err();
@@ -276,6 +285,7 @@ fn corrupt(what: &str) -> Error {
     Error::Corrupt(what.into())
 }
 
+// rule: S1 v1
 fn apply(map: &mut Map, ops: Vec<Op>) {
     for op in ops {
         match op {
@@ -296,6 +306,7 @@ fn snapshot_frame(seq: u64, ops: Vec<Op>) -> Result<Vec<u8>, Error> {
 
 /// The last seq in the snapshot, and its pairs. It is renamed into place when it is
 /// complete, so unlike the log it has no torn tail to forgive.
+// rule: S9 v1
 fn read_snapshot(disk: &impl Disk) -> Result<(u64, Map), Error> {
     let mut map = Map::new();
     let Some(bytes) = disk.read(SNAPSHOT)? else { return Ok((0, map)) };
@@ -313,6 +324,7 @@ fn read_snapshot(disk: &impl Disk) -> Result<(u64, Map), Error> {
 }
 
 /// `synced` and `log_start` from the last whole note. A torn one was never relied on.
+// rule: S6 v1, S9 v1
 fn read_note(disk: &impl Disk) -> Result<Option<(u64, u64)>, Error> {
     let Some(bytes) = disk.read(SYNCED)? else { return Ok(None) };
     let note = |chunk| {
@@ -327,6 +339,7 @@ fn read_note(disk: &impl Disk) -> Result<Option<(u64, u64)>, Error> {
 }
 
 /// Reads the log up to the first bad frame.
+// rule: S2 v1, S3 v1, S6 v1, S9 v1
 fn read_log(disk: &impl Disk, note: Option<(u64, u64)>) -> Result<Log, Error> {
     let wal = disk.read(WAL)?;
     if wal.is_none() && note.is_some() {
@@ -351,6 +364,7 @@ fn read_log(disk: &impl Disk, note: Option<(u64, u64)>) -> Result<Log, Error> {
 }
 
 /// Whether the log and the snapshot can be what this store left behind, also in a crash.
+// rule: S6 v1, S8 v1
 fn check_log(log: &Log, note: Option<(u64, u64)>, snapshot_seq: u64) -> Result<(), Error> {
     let (_, log_start) = note.unwrap_or((0, 0));
     match snapshot_seq.cmp(&log_start) {

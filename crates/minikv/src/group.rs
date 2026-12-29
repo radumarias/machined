@@ -39,6 +39,7 @@ impl<S: LogSink> GroupCommit<S> {
     }
 
     /// Returns once `data` is durable. Called from many threads.
+    // rule: G1 v1, G2 v1, G4 v1, G5 v1
     pub fn commit(&self, data: Vec<u8>) -> Result<(), GroupError> {
         let mut state = self.lock();
         if state.failed {
@@ -92,6 +93,7 @@ struct Turn<'a, S: LogSink> {
 }
 
 impl<S: LogSink> Turn<'_, S> {
+    // rule: G1 v1, G2 v1, G4 v1
     fn run(mut self, batch: &[Vec<u8>]) {
         let sink = self.sink.as_mut().expect("held until drop");
         // Stops at the first error: G4 allows no call after it.
@@ -100,6 +102,7 @@ impl<S: LogSink> Turn<'_, S> {
 }
 
 impl<S: LogSink> Drop for Turn<'_, S> {
+    // rule: G3 v1, G4 v1
     fn drop(&mut self) {
         let mut state = self.group.lock();
         state.sink = self.sink.take();

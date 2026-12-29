@@ -51,6 +51,7 @@ impl Msg {
     }
 
     /// Whether every entry in it can be written to our own file.
+    // rule: R7 v1
     fn fits(&self) -> bool {
         match self {
             Msg::Append { entries, .. } => entries.iter().all(|e| fits_in_a_frame(&e.data)),
@@ -101,6 +102,7 @@ pub struct Node<D> {
 }
 
 impl<D: Disk> Node<D> {
+    // rule: R4 v1, R7 v1
     pub fn open(id: NodeId, peers: Vec<NodeId>, disk: D) -> Result<Self, Error> {
         let file = disk.read(LOG).map_err(Error::Io)?.unwrap_or_default();
         let marks = disk.read(MARKS).map_err(Error::Io)?;
@@ -158,6 +160,7 @@ impl<D: Disk> Node<D> {
         Ok(self.append_to_all())
     }
 
+    // rule: R7 v1
     pub fn propose(&mut self, data: Vec<u8>) -> Result<(u64, Vec<Envelope>), Error> {
         self.check_disk()?;
         if self.role != Role::Leader {
@@ -253,6 +256,7 @@ impl<D: Disk> Node<D> {
         term == self.term
     }
 
+    // rule: R1 v1, R3 v1
     fn decide_vote(&mut self, from: NodeId, current: bool, last_index: u64, last_term: u64) -> Msg {
         // R3: a voter's log may not be ahead, or a committed entry could get lost.
         let up_to_date = (last_term, last_index) >= (self.last_term(), self.last_index());
@@ -274,6 +278,7 @@ impl<D: Disk> Node<D> {
         }
     }
 
+    // rule: R2 v1, R6 v1
     fn answer_append(&mut self, current: bool, prev_index: u64, prev_term: u64, entries: Vec<Entry>, commit: u64) -> Result<Msg, Error> {
         if current {
             self.role = Role::Follower;
@@ -295,6 +300,7 @@ impl<D: Disk> Node<D> {
 
     /// Takes the entries of a leader whose log matches ours at `prev`. Returns how far the
     /// logs are now known to be the same.
+    // rule: R2 v1, R4 v1, R6 v1
     fn accept(&mut self, prev: u64, entries: Vec<Entry>, commit: u64) -> Result<u64, Error> {
         // R6: what comes after `prev` is only replaced from the first entry that differs.
         let known = self.log[prev as usize..].iter().zip(&entries).take_while(|(ours, new)| ours.term == new.term).count();
@@ -310,6 +316,7 @@ impl<D: Disk> Node<D> {
     }
 
     /// Learns from a reply to an `Append` of this term. Says whether to send the next one now.
+    // rule: R6 v1
     fn note_reply(&mut self, peer: usize, ok: bool, match_index: u64) -> bool {
         let last = self.last_index();
         let p = &mut self.peers[peer];
@@ -330,6 +337,7 @@ impl<D: Disk> Node<D> {
         guessing
     }
 
+    // rule: R1 v1
     fn lead_if_elected(&mut self) {
         let votes = 1 + self.peers.iter().filter(|p| p.voted_for_us).count();
         if votes * 2 > self.peers.len() + 1 {
@@ -342,6 +350,7 @@ impl<D: Disk> Node<D> {
         }
     }
 
+    // rule: R5 v1
     fn advance_commit(&mut self) {
         let mut have: Vec<u64> = self.peers.iter().map(|p| p.matched).chain([self.last_index()]).collect();
         have.sort_unstable_by(|a, b| b.cmp(a));
@@ -413,11 +422,13 @@ impl<D: Disk> Node<D> {
     }
 
     /// S7: nobody knows what a failed disk call left behind, so the node stops for good.
+    // rule: R7 v1
     fn check_disk(&self) -> Result<(), Error> {
         if self.poisoned { Err(Error::Poisoned) } else { Ok(()) }
     }
 
     /// R4: runs before anything that depends on the changes leaves the node.
+    // rule: R4 v1
     fn save(&mut self) -> Result<(), Error> {
         if self.unsaved.is_empty() {
             return Ok(());
@@ -441,6 +452,7 @@ fn frame(record: &[u8]) -> Vec<u8> {
 
 /// Hands every whole frame to `load` and returns where they end. S9: a whole frame that
 /// `load` doesn't know was not left by a crash.
+// rule: R7 v1
 fn replay(file: &[u8], mut load: impl FnMut(&[u8]) -> Option<()>) -> Result<usize, Error> {
     let mut end = 0;
     while let Ok((record, used)) = decode_frame(&file[end..]) {
@@ -451,6 +463,7 @@ fn replay(file: &[u8], mut load: impl FnMut(&[u8]) -> Option<()>) -> Result<usiz
 }
 
 /// How long the log was at the last sync, going by the last whole mark.
+// rule: R7 v1
 fn last_mark(marks: &[u8]) -> Result<u64, Error> {
     let mut synced = 0;
     let end = replay(marks, |mark| {

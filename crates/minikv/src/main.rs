@@ -72,6 +72,7 @@ fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
 }
 
 /// A node writes `raft` before its store, so a store without one is not a node's.
+// rule: N5 v1
 fn refuse_plain_store(dir: &Path) -> io::Result<()> {
     let has = |name: &&str| dir.join(name).exists();
     if !has(&"raft") && ["wal", "wal.synced", "snapshot"].iter().any(has) {
@@ -81,6 +82,7 @@ fn refuse_plain_store(dir: &Path) -> io::Result<()> {
 }
 
 /// Takes the folder, and creates it if needed. The caller has it until the file is dropped.
+// rule: E1 v1
 fn lock(dir: &Path) -> io::Result<File> {
     FsDisk::open(dir)?;
     // `Store::open` may replace the log. Under another running process that would lose writes
@@ -93,6 +95,7 @@ fn lock(dir: &Path) -> io::Result<File> {
     Ok(lock)
 }
 
+// rule: N2 v1
 fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
     let _lock = lock(dir)?;
     // N2: a write of its own would shift every later one of a node.
@@ -148,6 +151,7 @@ fn parse_change(line: &[u8]) -> Option<Command<'_>> {
 }
 
 /// Makes one change, and prints `ok` only once it is durable (E1).
+// rule: E1 v1
 fn acknowledge(store: &mut Store<FsDisk>, change: Command, out: &mut impl Write) -> Result<(), Error> {
     match change {
         Command::Put(key, value) => store.put(key, value).map(drop)?,
