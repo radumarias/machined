@@ -201,7 +201,7 @@ fn e5_only_some_lines_have_a_time() {
         ("d", "anna TTL 3"),
         ("e", "anna ttl  3"),
         ("f", "anna ttl 3 "),
-        ("g", "anna ttl "),
+        ("g", "ttl "),
         ("h", "attl 3"),
     ];
     let mut lines: String = kept.iter().map(|(k, v)| format!("put {k} {v}\n")).collect();
@@ -224,7 +224,7 @@ fn e5_only_some_lines_have_a_time() {
 // rule: E6 v1
 #[test]
 fn e6_load_stops_at_a_time_it_doesnt_understand() {
-    for wrong in ["see ttl below", "x ttl 0", "x ttl -5", "x ttl 1000000001", " ttl soon", "x ttl 5\r"] {
+    for wrong in ["see ttl below", "x ttl 0", "x ttl -5", "x ttl 1000000001", " ttl soon", "x ttl 5\r", "x ttl ", " ttl "] {
         let d = Dir::new("load-wrong-ttl");
         assert_eq!(d.load(&format!("put d 1\nput note {wrong}\nput e 1\n")), ("ok 1\n".into(), Some(2)), "{wrong:?}");
         assert_eq!(d.ok(&["scan"]), "d\t1\n");
