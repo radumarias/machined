@@ -73,7 +73,7 @@ The log is the file `wal`: one frame per write, each holding one `Record`. Other
 * **S3 Crash.** After a crash and reopen, the state is exactly the first `p` writes for some `p`, with `last_seq() == p`. No write is half there.
 * **S4 Durable.** That `p` is at least the `last_seq` at the last `sync` that returned `Ok`.
 * **S5 All or nothing.** A batch is one write: all its operations are there, or none. An empty batch, or one with an invalid operation or too much data, is `Invalid` and changes nothing.
-* **S6 Damage is reported.** If any byte of the synced log was damaged, `open` returns `Corrupt`. It never drops synced writes silently.
+* **S6 Damage is reported.** If any byte of the synced log was damaged, `open` returns `Corrupt`. It never drops synced writes silently. This holds for damage in one place: if two files are damaged at once, `open` may miss it.
 * **S7 Failed disk.** After any disk call fails, every later `put`, `delete`, `write`, `sync` and `compact` returns `Poisoned` until the store is reopened. Reads may go on.
 * **S8 Compaction.** `compact` changes no answer, keeps `last_seq`, makes all accepted writes durable, and leaves the `wal` file empty. A crash at any point inside it obeys S3 and S4.
 * **S9 Any log.** `open` never panics, whatever bytes the files hold.
