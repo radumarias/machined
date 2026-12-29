@@ -1,0 +1,19 @@
+{
+ "commit": "00896a6f2a57cdcfab30eab3900463df60f31fb8",
+ "risk": "low",
+ "why_risk": "Only two tests change, no product code. Old and new ran against the same planted mistakes, and the new ones caught everything the old ones caught. The limits are the same: at most 72 connections, more than 100 switches on every node.",
+ "criticality": "medium",
+ "why_criticality": "The two tests guard rules that count: no acknowledged write is lost while flags switch (N1, F6), and the limit on connections from the network (N5). Unlike a new test, a mistake here could let in what was kept out before. Nothing on disk or in the program changes, and it is undone by going back to the old test.",
+ "findings": [
+  "No bug found that has to be fixed before the merge.",
+  "TRIED, connections: with the limit 6 higher (70) old and new failed 5 of 5 each, at 73 to 76 connections. With 12 higher also 5 of 5 each. Without a mistake the new one counted 68 to 70, the old one 67 to 70.",
+  "TRIED, a lost write: a node that drops one write at every 80th switch failed 5 of 5 in the new test, always at N1. The old one failed 5 of 5 too, but some of those failures were only about too few switches. A switch that takes everything for sent and confirmed: 5 of 5 in both.",
+  "TRIED, not caught by the old test or the new one: a switch that takes unsent entries for confirmed but still sends them. I can't show that this loses a write here. It is no loss from this change.",
+  "TRIED, waiting for ever: with a node that answers flags wrongly after 20 switches the new flag test ends after 60 seconds and says 'only [20, 20, 37] switches in a minute'. The thread's own failed assertion is printed before that. The old test would have ended sooner, so this costs a minute and hides nothing.",
+  "Small, by reading: the wait in stopped() has no deadline. It ends when the node stops, ends or crashes (a dead node stands there as Z, tried with another program). It would hang only if something else wakes the node or a debugger holds it (state t). A deadline of 10 seconds with a message would be better than a test run that hangs. Not needed for the merge.",
+  "Small, by reading: the flag test now has one minute for the whole loop, where the old one only limited each write. On a machine about 30 times slower than this one it would fail for its speed again. With five busy loops on 4 cores both tests together took at most 6.1 seconds.",
+  "The reason given for the flag test is confirmed: the old one failed for too few switches (95 to 98) in several of 15 runs here. The connection test's failure did not come back: 0 of 5 without and 0 of 6 with five busy loops, for old and new. The reason fits the code, but I haven't seen it."
+ ],
+ "person_needed": true,
+ "why_person": "Criticality is medium, and a check in an existing test was moved. To decide: may these two tests wait for what they need instead of failing on a slow machine? Users notice nothing. What could go wrong is that a test overlooks a fault it used to find, and in my trials it overlooked none. I would say yes."
+}

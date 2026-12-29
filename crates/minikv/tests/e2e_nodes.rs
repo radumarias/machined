@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -414,12 +414,24 @@ fn n5_a_thousand_silent_connections_never_hold_many_more_than_the_limit() {
     };
     let id = c.nodes[0].as_ref().unwrap().id().to_string();
     let signal = |name: &str| assert!(Command::new("kill").args(["-s", name, &id]).status().unwrap().success());
+    // `kill` comes back before the last thread of the node stands still.
+    let stopped = || {
+        let still = |task: std::io::Result<std::fs::DirEntry>| {
+            let stat = std::fs::read_to_string(task.unwrap().path().join("stat")).unwrap_or_default();
+            // The state is the first letter behind the name, which stands in brackets. A thread that just ended has no file any more.
+            stat.rsplit_once(") ").is_none_or(|(_, rest)| rest.starts_with(['T', 'Z', 'X']))
+        };
+        while !std::fs::read_dir(format!("/proc/{id}/task")).unwrap().all(still) {
+            std::thread::yield_now();
+        }
+    };
     let (mut open, mut most) = (Vec::new(), 0);
     for i in 0..1000 {
         open.extend(TcpStream::connect(&c.addrs[0]));
         if i % 10 == 0 {
             // Counting takes a moment. A running node would swap connections meanwhile, and one place count twice.
             signal("STOP");
+            stopped();
             most = most.max(held());
             signal("CONT");
         }
@@ -502,26 +514,33 @@ fn f6_flags_that_never_stand_still_lose_nothing() {
     let mut c = Cluster::start("flag-flapping");
     c.write("put start 0", FIRST);
     let stop = Arc::new(AtomicBool::new(false));
+    let switches: [Arc<AtomicUsize>; 3] = Default::default();
     let flapping = |id: usize| {
-        let (stop, addr) = (stop.clone(), c.addrs[id].clone());
+        let (stop, addr, switches) = (stop.clone(), c.addrs[id].clone(), switches[id].clone());
         std::thread::spawn(move || {
-            let (mut client, mut switched) = (None, 0);
+            let mut client = None;
             while !stop.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(3));
-                let line = if switched % 2 == 0 { "flag new-send on" } else { "flag new-send off" };
+                let line = if switches.load(Ordering::SeqCst) % 2 == 0 { "flag new-send on" } else { "flag new-send off" };
                 match client.as_mut().and_then(|c: &mut Client| c.ask(line)) {
                     Some(answer) => {
                         assert_eq!(answer, "ok");
-                        switched += 1;
+                        switches.fetch_add(1, Ordering::SeqCst);
                     }
                     None => client = Client::connect(&addr),
                 }
             }
-            assert!(switched > 100, "only {switched} switches, so this shows little");
         })
     };
     let flapping: Vec<_> = (0..3).map(flapping).collect();
-    for i in 0..200 {
+    // At least 200 writes, and on a slow machine as many as it takes until every node was switched 100 times.
+    let enough = || switches.iter().all(|s| s.load(Ordering::SeqCst) > 100);
+    let start = Instant::now();
+    let mut writes = 0;
+    while writes < 200 || !enough() {
+        assert!(start.elapsed() < Duration::from_secs(60), "only {switches:?} switches in a minute");
+        let i = writes;
+        writes += 1;
         let (leader, _) = c.write(&format!("put k{i} {i}"), AGAIN);
         if i % 50 == 25 {
             let victim = if i % 100 == 25 { leader } else { (leader + 1) % 3 };
@@ -535,7 +554,7 @@ fn f6_flags_that_never_stand_still_lose_nothing() {
     let (_, last) = c.write("del start", AGAIN);
     c.settled(last);
     for id in 0..3 {
-        for i in 0..200 {
+        for i in 0..writes {
             assert_eq!(c.ask(id, &format!("get k{i}")), Some(format!("value {i}")), "N1: node {id}");
         }
     }
