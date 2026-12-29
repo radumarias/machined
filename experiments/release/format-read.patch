@@ -1,0 +1,23 @@
+diff --git a/crates/minikv/src/codec.rs b/crates/minikv/src/codec.rs
+index accd1ab..512af53 100644
+--- a/crates/minikv/src/codec.rs
++++ b/crates/minikv/src/codec.rs
+@@ -6,6 +6,7 @@ pub const MAX_KEY: usize = 1024;
+ const HEADER: usize = 8;
+ const PUT: u8 = 1;
+ const DELETE: u8 = 2;
++const SHORT_PUT: u8 = 3;
+ 
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum CodecError {
+@@ -155,6 +156,10 @@ fn take_op(rest: &mut &[u8]) -> Option<Op> {
+             let value_len = u32::from_le_bytes(take_array(rest)?);
+             Some(Op::Put { key, value: take(rest, value_len as usize)?.to_vec() })
+         }
++        SHORT_PUT => {
++            let value_len = u16::from_le_bytes(take_array(rest)?);
++            Some(Op::Put { key, value: take(rest, value_len as usize)?.to_vec() })
++        }
+         DELETE => Some(Op::Delete { key }),
+         _ => None,
+     }

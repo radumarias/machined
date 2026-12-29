@@ -205,28 +205,40 @@ impl Intended {
     }
 
     /// For the checks on files, the call is always `open`.
-    fn files(&self, check: &'static str, who: &str, result: Result<(), String>) -> Result<(), Difference> {
+    fn files(&self, check: &'static str, result: Result<(), String>) -> Result<(), Difference> {
         match result {
-            Err(e) if !self.covers(check, "open") => Err(differ(check, format!("{who}: {e}"))),
+            Err(e) if !self.covers(check, "open") => Err(differ(check, e)),
             _ => Ok(()),
+        }
+    }
+
+    /// The result of `goes_on`, with the check for each of the two versions.
+    fn after_a_change(&self, result: Result<(), (bool, String)>, taker: &'static str, other: &'static str) -> Result<(), Difference> {
+        match result {
+            Err((false, e)) => self.files(taker, Err(e)),
+            Err((true, e)) => self.files(other, Err(format!("after the other version wrote to these files: {e}"))),
+            Ok(()) => Ok(()),
         }
     }
 }
 
-/// The version that took over writes some more, and then both can read all of it.
+/// The version that took over writes some more, and then both can read all of it. An error says
+/// whether it is the other version that can't.
 macro_rules! goes_on {
     ($taker:ident, $other:ident, $disk:expr, $history:expr) => {
         (|| {
-            let mut store = $taker::Version::open($disk)?;
-            $history.allows(store.state())?;
+            let own = |e: String| (false, e);
+            let mut store = $taker::Version::open($disk).map_err(own)?;
+            $history.allows(store.state()).map_err(own)?;
             for i in 0..3u8 {
-                store.write(&vec![(vec![b'z', i], Some(vec![i; 5]))])?;
+                store.write(&vec![(vec![b'z', i], Some(vec![i; 5]))]).map_err(own)?;
             }
-            store.sync()?;
+            store.sync().map_err(own)?;
             let wanted = store.state();
-            for (who, state) in [("it", $taker::Version::open($disk)?.state()), ("the other version", $other::Version::open($disk)?.state())] {
+            for (other, state) in [(false, $taker::Version::open($disk).map(|v| v.state())), (true, $other::Version::open($disk).map(|v| v.state()))] {
+                let state = state.map_err(|e| (other, e))?;
                 if state != wanted {
-                    return Err(format!("after more writes {who} reads something else"));
+                    return Err((other, "it reads something else".to_string()));
                 }
             }
             Ok(())
@@ -254,7 +266,7 @@ fn raft_life(seed: u64) -> Result<(), String> {
 }
 
 fn life(seed: u64, intended: &Intended) -> Result<(), Difference> {
-    intended.files("raft_files", "replication", raft_life(seed))?;
+    intended.files("raft_files", raft_life(seed))?;
     let mut rng = Rng::new(seed);
     let (old_disk, new_disk) = (SimDisk::new(), SimDisk::new());
     let mut old = old::Version::open(&old_disk).map_err(|e| differ("same_answers", format!("the previous version {e}")))?;
@@ -324,9 +336,9 @@ fn life(seed: u64, intended: &Intended) -> Result<(), Difference> {
     old_disk.crash(&mut rng);
     new_disk.crash(&mut rng);
     let taken_over = goes_on!(new, old, &old_disk, history);
-    intended.files("new_opens_old", "this version on files of the previous one", taken_over)?;
+    intended.after_a_change(taken_over, "new_opens_old", "old_opens_new")?;
     let gone_back = goes_on!(old, new, &new_disk, history);
-    intended.files("old_opens_new", "the previous version on files of this one", gone_back)
+    intended.after_a_change(gone_back, "old_opens_new", "new_opens_old")
 }
 
 fn main() {

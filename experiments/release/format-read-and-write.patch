@@ -1,0 +1,44 @@
+diff --git a/crates/minikv/src/codec.rs b/crates/minikv/src/codec.rs
+index accd1ab..30b2a92 100644
+--- a/crates/minikv/src/codec.rs
++++ b/crates/minikv/src/codec.rs
+@@ -6,6 +6,7 @@ pub const MAX_KEY: usize = 1024;
+ const HEADER: usize = 8;
+ const PUT: u8 = 1;
+ const DELETE: u8 = 2;
++const SHORT_PUT: u8 = 3;
+ 
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum CodecError {
+@@ -96,6 +97,7 @@ pub fn encode_record(rec: &Record) -> Result<Vec<u8>, CodecError> {
+     out.extend((rec.ops.len() as u32).to_le_bytes());
+     for op in &rec.ops {
+         let (tag, key) = match op {
++            Op::Put { key, value } if value.len() <= 0xffff => (SHORT_PUT, key),
+             Op::Put { key, .. } => (PUT, key),
+             Op::Delete { key } => (DELETE, key),
+         };
+@@ -110,7 +112,11 @@ pub fn encode_record(rec: &Record) -> Result<Vec<u8>, CodecError> {
+             if value.len() > MAX_PAYLOAD {
+                 return Err(CodecError::TooLarge);
+             }
+-            out.extend((value.len() as u32).to_le_bytes());
++            if tag == SHORT_PUT {
++                out.extend((value.len() as u16).to_le_bytes());
++            } else {
++                out.extend((value.len() as u32).to_le_bytes());
++            }
+             out.extend(value);
+         }
+         if out.len() > MAX_PAYLOAD {
+@@ -155,6 +161,10 @@ fn take_op(rest: &mut &[u8]) -> Option<Op> {
+             let value_len = u32::from_le_bytes(take_array(rest)?);
+             Some(Op::Put { key, value: take(rest, value_len as usize)?.to_vec() })
+         }
++        SHORT_PUT => {
++            let value_len = u16::from_le_bytes(take_array(rest)?);
++            Some(Op::Put { key, value: take(rest, value_len as usize)?.to_vec() })
++        }
+         DELETE => Some(Op::Delete { key }),
+         _ => None,
+     }

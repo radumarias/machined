@@ -1,0 +1,24 @@
+diff --git a/crates/minikv/src/raft.rs b/crates/minikv/src/raft.rs
+index a4f3ca5..fe94dfd 100644
+--- a/crates/minikv/src/raft.rs
++++ b/crates/minikv/src/raft.rs
+@@ -166,7 +166,7 @@ impl<D: Disk> Node<D> {
+ 
+     pub fn heartbeat(&mut self) -> Result<Vec<Envelope>, Error> {
+         self.check_disk()?;
+-        Ok(self.append_to_all(false))
++        Ok(self.append_to_all(self.new_only))
+     }
+ 
+     /// Whether a leader sends each entry once, or again with every new one. Nothing else changes
+@@ -350,6 +350,10 @@ impl<D: Disk> Node<D> {
+     /// The peer lacks what came before the entries it was sent. Says whether to send that now.
+     // rule: R6 v1, R8 v1
+     fn note_no(&mut self, peer: usize) -> bool {
++        if self.new_only {
++            // Everything was sent already, so a refusal is old news.
++            return false;
++        }
+         let p = &mut self.peers[peer];
+         let guessing = p.next > p.matched + 1;
+         if guessing {
