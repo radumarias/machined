@@ -182,6 +182,21 @@ fn s21_a_mistyped_folder_is_an_error_and_not_a_new_store() {
     assert_eq!(d.files().len(), 1);
 }
 
+/// A folder that can't be looked into is not one without a store. A link to itself is such a folder for every
+/// user, also for one who may do everything.
+// rule: S21 v2
+#[test]
+fn s21_a_folder_that_cant_be_looked_into_is_an_error_of_its_own() {
+    let d = Dir::new("loop");
+    std::os::unix::fs::symlink(&d.0, &d.0).unwrap();
+    let (code, out, err) = d.run(&["repair"]);
+    let (_, _, err_of_scan) = d.run(&["scan"]);
+    std::fs::remove_file(&d.0).unwrap();
+    assert_eq!((code, out.as_str()), (3, ""));
+    assert!(!err.contains("no store"), "{err}");
+    assert!(err.starts_with("minikv: I/O error: ") && err_of_scan.starts_with("minikv: I/O error: "), "{err}{err_of_scan}");
+}
+
 // rule: S16 v1
 #[test]
 fn s16_a_store_in_use_is_not_repaired() {

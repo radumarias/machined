@@ -2,6 +2,7 @@
 use minikv::codec::decode_frame;
 use minikv::disk::Disk;
 use minikv::store::{Error, SetAside, Store};
+use std::io;
 use testkit::{Rng, SimClock, SimDisk};
 
 const FILES: [&str; 4] = ["wal", "wal.synced", "snapshot", "store.tmp"];
@@ -471,19 +472,114 @@ fn s18_a_good_store_whose_names_cant_be_made_durable_is_an_error() {
     assert_eq!(files(&disk), before);
 }
 
-/// A disk that is full at every call leaves no half copy with the name of a whole one, and doesn't fill up with tries.
+/// A disk with room for so many bytes. As on a real one, a write that doesn't fit leaves a part.
+struct Small {
+    disk: SimDisk,
+    room: usize,
+}
+
+impl Small {
+    fn used(&self) -> usize {
+        files(&self.disk).iter().map(|(_, bytes)| bytes.len()).sum()
+    }
+}
+
+impl Disk for Small {
+    fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
+        self.disk.read(name)
+    }
+    fn append(&mut self, name: &str, data: &[u8]) -> io::Result<()> {
+        let fits = data.len().min(self.room.saturating_sub(self.used()));
+        self.disk.append(name, &data[..fits])?;
+        if fits < data.len() { Err(io::ErrorKind::StorageFull.into()) } else { Ok(()) }
+    }
+    fn truncate(&mut self, name: &str, len: u64) -> io::Result<()> {
+        self.disk.truncate(name, len)
+    }
+    fn sync(&mut self, name: &str) -> io::Result<()> {
+        self.disk.sync(name)
+    }
+    fn rename(&mut self, from: &str, to: &str) -> io::Result<()> {
+        self.disk.rename(from, to)
+    }
+    fn remove(&mut self, name: &str) -> io::Result<()> {
+        self.disk.remove(name)
+    }
+    fn sync_dir(&mut self) -> io::Result<()> {
+        self.disk.sync_dir()
+    }
+}
+
+/// However small the disk is: a try that fails before every file has its copy uses up nothing, and later ones
+/// don't make it worse. With room for the copies there is one set of them.
+// rule: S17 v1, S19 v1
+#[test]
+fn s19_tries_on_a_full_disk_dont_fill_it_up() {
+    let store = store_with(10, &[5]);
+    damage_frame(&store, 3);
+    let before = files(&store);
+    let size: usize = before.iter().map(|(_, bytes)| bytes.len()).sum();
+    let (mut without_copies, mut with_copies) = (0, 0);
+    for room in size..3 * size {
+        let disk = store.fork();
+        let small = || Store::repair(Small { disk: disk.clone(), room });
+        let Err(e) = small() else { break };
+        assert!(matches!(e, Error::Io(_)), "{e:?}");
+        let after_one = files(&disk);
+        let copies = after_one.iter().filter(|(name, _)| name.contains(".damaged-")).count();
+        if copies == 0 {
+            assert_eq!(after_one, before, "S19: with room for {room} bytes something is left");
+            without_copies += 1;
+        } else {
+            assert_eq!(copies, before.len(), "S19: with room for {room} bytes only some files have a copy");
+            with_copies += 1;
+        }
+        for _ in 0..3 {
+            assert!(small().is_err());
+        }
+        assert_eq!(files(&disk).len(), after_one.len(), "S19: with room for {room} bytes: {:?}", disk.file_names());
+        repaired(&disk, 7);
+    }
+    assert!(without_copies > 0 && with_copies > 0, "{without_copies}, {with_copies}");
+}
+
+/// Not only a full disk: whatever fails before the first copy has its name, nothing is left for the next try.
 // rule: S19 v1
 #[test]
-fn s19_tries_that_fail_leave_at_most_one_unfinished_copy() {
+fn s19_a_failed_copy_is_cleared_away() {
     let disk = the_brief();
-    let names = disk.file_names().len();
-    for _ in 0..10 {
-        disk.error_after(1);
+    let before = files(&disk);
+    let mut failed = 0;
+    for call in 0.. {
+        disk.error_after(call);
         assert!(matches!(Store::repair(disk.clone()), Err(Error::Io(_))));
-        assert!(disk.file_names().len() <= names + 1, "S19: {:?}", disk.file_names());
-        assert!(disk.file_names().iter().all(|n| !n.contains(".damaged-")));
+        if disk.file_names().iter().any(|name| name.contains(".damaged-")) {
+            break;
+        }
+        failed += 1;
+        assert_eq!(files(&disk), before, "S19: call {call}");
+    }
+    assert!(failed >= 4, "only {failed} calls before the first copy had its name");
+    repaired(&disk, 6);
+
+    // A power cut leaves them. The next repair doesn't need them, also if there are more files now than it has.
+    let disk = the_brief();
+    for name in FILES {
+        disk.set_file(&format!("{name}.unfinished"), b"half".to_vec());
     }
     repaired(&disk, 6);
+    assert!(disk.file_names().iter().all(|name| !name.contains(".unfinished")), "{:?}", disk.file_names());
+}
+
+/// No program writes such a log, but every write in it can be read.
+// rule: S16 v1
+#[test]
+fn s16_a_write_that_is_there_twice_hides_none_after_it() {
+    let disk = store_with(4, &[]);
+    let (wal, ends) = (disk.file("wal").unwrap(), frame_ends(&disk));
+    disk.set_file("wal", [&wal[..ends[2]], &wal[ends[1]..]].concat());
+    assert!(matches!(Store::open(disk.fork()), Err(Error::Corrupt(_))));
+    assert!(repaired(&disk, 4).is_some());
 }
 
 /// A sync that failed says nothing about what is on the disk. A repair after it may not trust the old files.
