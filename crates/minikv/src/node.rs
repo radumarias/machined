@@ -302,22 +302,22 @@ impl Member {
         }
     }
 
-    // rule: F3 v1, F7 v1, F8 v1
+    // rule: F3 v1, F6 v1, F7 v1, F8 v1
     fn switch(&mut self, name: &str, on: bool) -> &'static str {
-        let before = self.flags.list();
+        let was = self.flags.is_on(name);
         if self.flags.switch(name, on).is_err() {
             return "error";
         }
-        if self.flags.list() != before {
+        if was != on {
             self.stderr.write(format!("minikv: flag {name} {}\n", on_or_off(on)));
         }
         "ok"
     }
 
-    // rule: F5 v1
+    // rule: F5 v2
     fn list_flags(&self) -> String {
         let flags: Vec<String> = self.flags.list().iter().map(|(name, on)| format!("{name}={}", on_or_off(*on))).collect();
-        flags.join(" ")
+        if flags.is_empty() { "none".into() } else { flags.join(" ") }
     }
 
     fn status(&self) -> String {
@@ -752,7 +752,8 @@ fn connect(addr: &str, hello: &str) -> io::Result<TcpStream> {
 }
 
 /// `from to tag`, the numbers of the message as `u64`s, then for each entry its term, its
-/// length and its data.
+/// length and its data. Nodes with the program from before read and write the same (N7).
+// rule: N7 v1
 fn encode_message(env: &Envelope) -> Vec<u8> {
     let (tag, numbers, entries) = match &env.msg {
         Msg::RequestVote { term, last_index, last_term } => (1, vec![*term, *last_index, *last_term], &[][..]),

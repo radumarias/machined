@@ -83,7 +83,7 @@ struct Peer {
     matched: u64,
     /// The next entry to send. Above `matched + 1` it is still a guess.
     next: u64,
-    /// The last entry that went out to it. A new one goes on from here if each is sent once (R8).
+    /// The last entry that went out to it. A new one goes on from here (R8).
     sent: u64,
     /// A heartbeat went out that ends before `sent`, because one message can't carry it all.
     cut_short: bool,
@@ -101,8 +101,6 @@ pub struct Node<D> {
     log: Vec<Entry>,
     role: Role,
     commit: u64,
-    /// R8: a leader sends each entry once.
-    new_only: bool,
     /// Frames for changes made in memory but not yet on disk. `save` writes them.
     unsaved: Vec<u8>,
     file_len: u64,
@@ -130,7 +128,6 @@ impl<D: Disk> Node<D> {
             log: Vec::new(),
             role: Role::Follower,
             commit: 0,
-            new_only: false,
             unsaved: Vec::new(),
             file_len: 0,
             poisoned: false,
@@ -182,7 +179,7 @@ impl<D: Disk> Node<D> {
         self.set_entry(index, Entry { term: self.term, data });
         self.save()?;
         self.advance_commit();
-        Ok((index, self.append_to_all(self.new_only)))
+        Ok((index, self.append_to_all(true)))
     }
 
     pub fn step(&mut self, env: Envelope) -> Result<Vec<Envelope>, Error> {
@@ -303,12 +300,12 @@ impl<D: Disk> Node<D> {
             return vec![];
         }
         let more = if ok { self.note_yes(peer, match_index) } else { self.note_no(peer) };
-        if more { vec![self.append_for(peer, self.new_only)] } else { vec![] }
+        if more { vec![self.append_for(peer, true)] } else { vec![] }
     }
 
     /// Takes the entries of a leader whose log matches ours at `prev`. Returns how far the
-    /// logs are now known to be the same.
-    // rule: R2 v1, R4 v1, R6 v1
+    /// logs are now known to be the same. An older leader sends many that we have already (N7).
+    // rule: N7 v1, R2 v1, R4 v1, R6 v1
     fn accept(&mut self, prev: u64, entries: Vec<Entry>, commit: u64) -> Result<u64, Error> {
         // R6: what comes after `prev` is only replaced from the first entry that differs.
         let known = self.log[prev as usize..].iter().zip(&entries).take_while(|(ours, new)| ours.term == new.term).count();
@@ -324,7 +321,7 @@ impl<D: Disk> Node<D> {
     }
 
     /// The peer has everything up to `match_index`. Says whether to send the next entries now.
-    // rule: R6 v1, R8 v1
+    // rule: R6 v1, R8 v2
     fn note_yes(&mut self, peer: usize, match_index: u64) -> bool {
         let last = self.last_index();
         let p = &mut self.peers[peer];
@@ -335,20 +332,20 @@ impl<D: Disk> Node<D> {
         p.repeated &= !news;
         // R8: what comes after `matched` may still be on its way. If a heartbeat had no room for
         // it, an `Append` without entries finds out: the answer to that says no if it got lost.
-        let more = if self.new_only { p.sent < last || p.cut_short && p.matched < p.sent } else { p.next <= last };
+        let more = p.sent < last || p.cut_short && p.matched < p.sent;
         self.advance_commit();
         news && more
     }
 
     /// The peer lacks what came before the entries it was sent. Says whether to send that now.
-    // rule: R6 v1, R8 v1
+    // rule: R6 v1, R8 v2
     fn note_no(&mut self, peer: usize) -> bool {
         let p = &mut self.peers[peer];
         let guessing = p.next > p.matched + 1;
         if guessing {
             // Halving the distance finds where the logs part in a few rounds.
             p.next = p.matched + 1 + (p.next - p.matched - 1) / 2;
-        } else if !self.new_only || p.repeated || p.sent == p.matched {
+        } else if p.repeated || p.sent == p.matched {
             // An `Append` from `matched + 1` on is never refused, so this is an old one (R6). Or
             // an entry got lost, and each later one is refused: sending it all again once is enough.
             return false;
@@ -393,7 +390,7 @@ impl<D: Disk> Node<D> {
     }
 
     /// The entries that this peer hasn't confirmed, or only those that were never sent to it.
-    // rule: R8 v1
+    // rule: R8 v2
     fn append_for(&mut self, peer: usize, new_only: bool) -> Envelope {
         let p = &self.peers[peer];
         let prev_index = if new_only { p.sent } else { p.next - 1 };
