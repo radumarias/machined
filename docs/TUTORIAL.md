@@ -85,7 +85,7 @@ A good question from an agent needs no code to understand. If it does, say "expl
 
 * **It's not what you meant.** Say so. That is a change of the contract, with a new version, and not a bug.
 * **It's a bug.** Say what you did, what you expected and what happened. The agent first writes a test that fails.
-* **It's out already.** Every new behavior has an on/off switch, called a flag. Switch it off, then look for the cause. [How that looks](RELEASE.md).
+* **It's out already.** New behavior has an on/off switch, called a flag, unless its contract says why not. If there is one, switch it off, then look for the cause. If not, ask the agent for the way back. [How that looks](RELEASE.md).
 * **An agent wants to change a test so that it passes.** That is what the rules are there for. Ask what the rule says, and who is wrong: the test or the code.
 
 ## Text for a coordinator
