@@ -7,7 +7,7 @@ use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load
+const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load | repair
        minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)";
 
 enum Command<'a> {
@@ -35,6 +35,7 @@ fn main() -> ExitCode {
         [_, b"scan"] => Command::Scan,
         [_, b"compact"] => Command::Compact,
         [_, b"load"] => Command::Load,
+        [_, b"repair"] => return repair(args[0].as_ref()).unwrap_or_else(store_error),
         [_, b"node", id, addrs] => return node(args[0].as_ref(), id, addrs),
         _ => return wrong_usage(USAGE),
     };
@@ -107,6 +108,24 @@ fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
         Command::Load => load(&mut store, &mut out),
         change => acknowledge(&mut store, change, &mut out).map(|()| ExitCode::SUCCESS),
     }
+}
+
+/// Works on the store of a node too: the node gets the writes that are gone again from its `raft`
+/// file.
+fn repair(dir: &Path) -> Result<ExitCode, Error> {
+    // For the other commands this is a new store. Here `ok 0` would look like everything is lost,
+    // when only the name is mistyped.
+    if !dir.exists() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "there is no such folder").into());
+    }
+    let _lock = lock(dir)?;
+    let done = Store::repair(FsDisk::open(dir)?)?;
+    if let Some(damage) = done.damage {
+        // Not `eprintln`, which panics when nobody reads stderr: the repair did work.
+        let _ = writeln!(io::stderr(), "minikv: repaired ({damage}). The files as they were: {}", done.copies.join(", "));
+    }
+    writeln!(io::stdout(), "ok {}", done.last_seq)?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn get(store: &Store<FsDisk>, key: &[u8], out: &mut impl Write) -> Result<ExitCode, Error> {

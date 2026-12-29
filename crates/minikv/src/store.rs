@@ -8,6 +8,8 @@
 //! | `wal.synced` | one frame per sync: the last durable seq, and the seq the log starts after |
 //! | `store.tmp` | the next version of one of the others, until it is renamed |
 //!
+//! `repair` adds copies of these under the names `<file>.before-repair-<number>`.
+//!
 //! `wal.synced` is what makes it possible to notice damage. A write torn by a crash and a synced write
 //! that was damaged later can be the same bytes. Only a note, made durable after the
 //! log was, tells whether that write was ever promised.
@@ -19,6 +21,9 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
 use std::ops::Bound;
+
+mod repair;
+pub use repair::Repaired;
 
 const WAL: &str = "wal";
 const SNAPSHOT: &str = "snapshot";
@@ -73,6 +78,14 @@ pub struct Store<D> {
     poisoned: bool,
 }
 
+/// What the files say. The fields are those of `Store`.
+struct Content {
+    map: Map,
+    last_seq: u64,
+    synced: u64,
+    log_start: u64,
+}
+
 /// What a crash left for `open` to do.
 enum Repair {
     Nothing,
@@ -94,7 +107,8 @@ struct Log {
 
 impl<D: Disk> Store<D> {
     pub fn open(disk: D) -> Result<Self, Error> {
-        let (mut store, repair) = Self::read_files(disk)?;
+        let (Content { map, last_seq, synced, log_start }, repair) = read_files(&disk)?;
+        let mut store = Store { disk, map, last_seq, synced, log_start, owns_note: false, poisoned: false };
         match repair {
             Repair::Nothing => {}
             // The snapshot as well: it can be in place without being durable, and emptying
@@ -108,34 +122,6 @@ impl<D: Disk> Store<D> {
             }
         }
         Ok(store)
-    }
-
-    /// Reads and checks everything, and changes nothing. The store is not safe to use before
-    /// the repair is done.
-    fn read_files(disk: D) -> Result<(Self, Repair), Error> {
-        let (snapshot_seq, mut map) = read_snapshot(&disk)?;
-        let note = read_note(&disk)?;
-        let log = read_log(&disk, note)?;
-        check_log(&log, note, snapshot_seq)?;
-
-        let (synced, log_start) = note.unwrap_or((0, 0));
-        let last_seq = log.end.max(snapshot_seq);
-        if last_seq < synced {
-            return Err(Error::Corrupt(format!(
-                "write {synced} was synced, but the log is readable only up to write {last_seq}"
-            )));
-        }
-        let repair = if snapshot_seq > log_start {
-            Repair::FinishCompaction
-        } else {
-            log.records.into_iter().for_each(|rec| apply(&mut map, rec.ops));
-            if note.is_none() || log.bad_tail || last_seq > synced {
-                Repair::RewriteLog(log.frames)
-            } else {
-                Repair::Nothing
-            }
-        };
-        Ok((Store { disk, map, last_seq, synced, log_start, owns_note: false, poisoned: false }, repair))
     }
 
     pub fn get(&self, key: &[u8]) -> Option<&[u8]> {
@@ -239,11 +225,7 @@ impl<D: Disk> Store<D> {
 
     /// Puts a durable file in place in one step.
     fn replace(&mut self, name: &str, data: &[u8]) -> io::Result<()> {
-        self.disk.remove(TMP)?;
-        self.disk.append(TMP, data)?;
-        self.disk.sync(TMP)?;
-        self.disk.rename(TMP, name)?;
-        self.disk.sync_dir()
+        replace_file(&mut self.disk, TMP, name, data)
     }
 
     /// Empties the log, whose writes the snapshot now holds.
@@ -258,9 +240,7 @@ impl<D: Disk> Store<D> {
 
     /// Makes `synced` and `log_start` durable. The log must already be durable up to there.
     fn note_synced(&mut self) -> io::Result<()> {
-        let mut payload = self.synced.to_le_bytes().to_vec();
-        payload.extend(self.log_start.to_le_bytes());
-        let frame = encode_frame(&payload).expect("16 bytes fit in a frame");
+        let frame = note_frame(self.synced, self.log_start);
         if self.owns_note {
             self.disk.append(SYNCED, &frame)?;
             self.disk.sync(SYNCED)
@@ -270,6 +250,21 @@ impl<D: Disk> Store<D> {
             Ok(())
         }
     }
+}
+
+/// Puts a durable file in place in one step. `tmp` holds it until then.
+fn replace_file(disk: &mut impl Disk, tmp: &str, name: &str, data: &[u8]) -> io::Result<()> {
+    disk.remove(tmp)?;
+    disk.append(tmp, data)?;
+    disk.sync(tmp)?;
+    disk.rename(tmp, name)?;
+    disk.sync_dir()
+}
+
+fn note_frame(synced: u64, log_start: u64) -> Vec<u8> {
+    let mut payload = synced.to_le_bytes().to_vec();
+    payload.extend(log_start.to_le_bytes());
+    encode_frame(&payload).expect("16 bytes fit in a frame")
 }
 
 fn corrupt(what: &str) -> Error {
@@ -294,21 +289,56 @@ fn snapshot_frame(seq: u64, ops: Vec<Op>) -> Result<Vec<u8>, Error> {
     record_frame(&Record { seq, ops }).map_err(|_| Error::Invalid("a pair is too large"))
 }
 
+/// Reads and checks everything, and changes nothing. A store with this content is not
+/// safe to use before the repair is done.
+fn read_files(disk: &impl Disk) -> Result<(Content, Repair), Error> {
+    let (snapshot_seq, mut map) = read_snapshot(disk)?;
+    let note = read_note(disk)?;
+    let log = read_log(disk, note)?;
+    check_log(&log, note, snapshot_seq)?;
+
+    let (synced, log_start) = note.unwrap_or((0, 0));
+    let last_seq = log.end.max(snapshot_seq);
+    if last_seq < synced {
+        return Err(Error::Corrupt(format!(
+            "write {synced} was synced, but the log is readable only up to write {last_seq}"
+        )));
+    }
+    let repair = if snapshot_seq > log_start {
+        Repair::FinishCompaction
+    } else {
+        log.records.into_iter().for_each(|rec| apply(&mut map, rec.ops));
+        if note.is_none() || log.bad_tail || last_seq > synced {
+            Repair::RewriteLog(log.frames)
+        } else {
+            Repair::Nothing
+        }
+    };
+    Ok((Content { map, last_seq, synced, log_start }, repair))
+}
+
 /// The last seq in the snapshot, and its pairs. It is renamed into place when it is
 /// complete, so unlike the log it has no torn tail to forgive.
 fn read_snapshot(disk: &impl Disk) -> Result<(u64, Map), Error> {
-    let mut map = Map::new();
-    let Some(bytes) = disk.read(SNAPSHOT)? else { return Ok((0, map)) };
-    let mut rest = &bytes[..];
+    let Some(bytes) = disk.read(SNAPSHOT)? else { return Ok((0, Map::new())) };
+    let (seq, map, len) = parse_snapshot(&bytes).ok_or_else(|| corrupt("the snapshot is damaged"))?;
+    if len < bytes.len() {
+        return Err(corrupt("the snapshot goes on after its end"));
+    }
+    Ok((seq, map))
+}
+
+/// The last seq of the snapshot that `bytes` starts with, its pairs, and its length.
+fn parse_snapshot(bytes: &[u8]) -> Option<(u64, Map, usize)> {
+    let (mut map, mut len) = (Map::new(), 0);
     loop {
-        let (payload, used) = decode_frame(rest).map_err(|_| corrupt("the snapshot is damaged"))?;
-        let rec = decode_record(payload).map_err(|_| corrupt("the snapshot is damaged"))?;
-        rest = &rest[used..];
-        match (rec.ops.is_empty(), rest.is_empty()) {
-            (true, true) => return Ok((rec.seq, map)),
-            (true, false) => return Err(corrupt("the snapshot goes on after its end")),
-            _ => apply(&mut map, rec.ops),
+        let (payload, used) = decode_frame(&bytes[len..]).ok()?;
+        let rec = decode_record(payload).ok()?;
+        len += used;
+        if rec.ops.is_empty() {
+            return Some((rec.seq, map, len));
         }
+        apply(&mut map, rec.ops);
     }
 }
 
