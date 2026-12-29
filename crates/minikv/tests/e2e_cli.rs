@@ -370,3 +370,29 @@ fn e4_count_gives_no_number_when_it_cannot_count() {
     assert_no_number(&file.run(&["count"]), 3, "a file and no folder");
     std::mem::forget(file);
 }
+
+/// A link in the folder may lead anywhere. The file behind it is none of our business.
+// rule: E1 v1
+#[test]
+fn e1_the_lock_empties_no_file() {
+    let d = Dir::new("lock-link");
+    d.ok(&["put", "a", "1"]);
+    let (lock, other) = (d.0.join("lock"), d.0.join("letter"));
+    std::fs::write(&other, "dear").unwrap();
+    for target in ["letter", "not-there"] {
+        std::fs::remove_file(&lock).unwrap();
+        std::os::unix::fs::symlink(target, &lock).unwrap();
+        for args in [&["get", "a"][..], &["put", "a", "2"], &["repair"], &["node", "0", "127.0.0.1:1"]] {
+            let out = d.run(args);
+            assert_eq!((out.status.code(), &out.stdout[..]), (Some(3), &b""[..]), "{args:?} with a link to {target}");
+            assert!(String::from_utf8_lossy(&out.stderr).contains("lock"), "{args:?}: {out:?}");
+        }
+        assert_eq!(std::fs::read(&other).unwrap(), b"dear");
+        assert!(!d.0.join("not-there").exists());
+    }
+    // A second name for the same file can't be told from the first, but nothing is emptied.
+    std::fs::remove_file(&lock).unwrap();
+    std::fs::hard_link(&other, &lock).unwrap();
+    assert_eq!(d.ok(&["get", "a"]), "1\n");
+    assert_eq!(std::fs::read(&other).unwrap(), b"dear");
+}
