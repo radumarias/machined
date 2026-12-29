@@ -1,4 +1,5 @@
-//! End to end: `minikv <dir> backup FOLDER` with the real program and real files. Rules E7 to E12.
+//! End to end: `minikv <dir> backup FOLDER` with the real program and real files. Rules E7 to E13.
+use minikv::codec::decode_frame;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
@@ -235,7 +236,7 @@ fn e10_an_unfinished_folder_is_not_in_the_way() {
     p.is_copy("a", "a.unfinished");
 }
 
-// rule: E11 v1
+// rule: E11 v2
 #[test]
 fn e11_no_store_or_a_wrong_place() {
     let p = ten_writes("places");
@@ -266,7 +267,7 @@ fn e11_no_store_or_a_wrong_place() {
     assert_eq!(p.names("usb"), Vec::<String>::new());
 }
 
-// rule: E8 v1, E11 v1
+// rule: E8 v1, E11 v2
 #[test]
 fn e11_a_damaged_store_is_not_copied() {
     let p = ten_writes("damaged");
@@ -290,7 +291,7 @@ fn e11_a_damaged_store_is_not_copied() {
 }
 
 /// The store has no fault then, so an error of the disk doesn't send anybody to `repair`.
-// rule: E11 v1
+// rule: E11 v2
 #[test]
 fn e11_a_file_that_cant_be_read_and_a_store_in_use() {
     let p = ten_writes("unreadable");
@@ -335,7 +336,7 @@ impl Drop for Node {
     }
 }
 
-// rule: E7 v1, E8 v1, E11 v1
+// rule: E7 v1, E8 v1, E11 v2
 #[test]
 fn e11_the_folder_of_a_node() {
     let p = Place::new("node");
@@ -355,8 +356,97 @@ fn e11_the_folder_of_a_node() {
     node.until("get k10", "value v10");
 }
 
-/// A node doesn't sync its store, so every other command cuts this damage off without a word.
-// rule: E8 v1, E11 v1
+/// A node that is alone, took ten writes and was killed.
+fn stopped_node(name: &str) -> (Place, String) {
+    let p = Place::new(name);
+    let node = Node::start(&p, None);
+    (1..10).for_each(|i| node.until(&format!("put k{i} v{i}"), "ok "));
+    node.until("put k10 v10", "ok 10");
+    let addr = node.1.clone();
+    (p, addr)
+}
+
+/// A power cut can take writes from the store that the node has answered with `ok`. They are in its log.
+// rule: E8 v1, E13 v1
+#[test]
+fn e13_a_node_behind_its_own_log() {
+    let (p, addr) = stopped_node("behind");
+    let wal = fs::read(p.at("node0/wal")).unwrap();
+    let mut ends = vec![0];
+    while let Ok((_, used)) = decode_frame(&wal[*ends.last().unwrap()..]) {
+        ends.push(ends.last().unwrap() + used);
+    }
+    for kept in [9, 4, 0] {
+        fs::write(p.at("node0/wal"), &wal[..ends[kept]]).unwrap();
+        let last = format!(" {kept}");
+        p.refused(&["node0", "backup", "usb/monday"], &[" 10", &last, "start the node", "together with the others", "nobody writes", "`minikv node0 scan`"]);
+        assert_eq!(p.ok(&["node0", "count"]), format!("{kept}\n"));
+    }
+    let node = Node::start(&p, Some(addr));
+    node.until("get k10", "value v10");
+    drop(node);
+    let said = p.ok(&["node0", "backup", "usb/monday"]);
+    assert!(said.trim_end().strip_prefix("ok ").unwrap().parse::<u64>().unwrap() >= 10, "{said}");
+    p.is_copy("usb/monday", "node0");
+    assert_eq!(p.ok(&["usb/monday", "count"]), "10\n");
+}
+
+// rule: E13 v1
+#[test]
+fn e13_a_log_that_cant_be_read() {
+    let (p, _) = stopped_node("log");
+    type Spoil = fn(&mut Vec<u8>);
+    let spoil: [(&str, Spoil); 4] = [
+        ("raft", |b| {
+            let middle = b.len() / 2;
+            b[middle] ^= 1;
+        }),
+        ("raft", |b| *b.last_mut().unwrap() ^= 1),
+        ("raft", |b| b.clear()),
+        ("raft.synced", |b| b[2] ^= 1),
+    ];
+    let words = ["the node's log can't be read", "`minikv node0 scan`"];
+    let args = ["node0", "backup", "usb/monday"];
+    for (name, spoil) in spoil {
+        let whole = fs::read(p.at("node0").join(name)).unwrap();
+        let mut bytes = whole.clone();
+        spoil(&mut bytes);
+        fs::write(p.at("node0").join(name), &bytes).unwrap();
+        p.refused(&args, &words);
+        fs::write(p.at("node0").join(name), whole).unwrap();
+    }
+    for name in ["raft", "raft.synced"] {
+        fs::rename(p.at("node0").join(name), p.at("away")).unwrap();
+        p.refused(&args, &words);
+        fs::rename(p.at("away"), p.at("node0").join(name)).unwrap();
+    }
+    // What a power cut leaves of an entry that was never promised, as the node itself takes it.
+    let raft = fs::read(p.at("node0/raft")).unwrap();
+    fs::write(p.at("node0/raft"), [&raft[..], b"half"].concat()).unwrap();
+    let before = tree(&p.at("node0"));
+    assert_eq!(p.ok(&args), "ok 10\n");
+    assert_eq!(tree(&p.at("node0")), before);
+}
+
+/// Only files make a store, so an earlier copy with such a name is none.
+// rule: E11 v2
+#[test]
+fn e11_a_copy_with_the_name_of_a_file_of_a_store() {
+    let p = ten_writes("named-snapshot");
+    for name in ["snapshot", "wal", "wal.synced"] {
+        let folder = format!("usb/{name}");
+        assert_eq!(p.ok(&["shop", "backup", &folder]), "ok 10\n");
+        assert_eq!(p.ok(&["shop", "backup", &format!("usb/after {name}")]), "ok 10\n");
+        p.is_copy(&folder, "shop");
+        p.is_copy(&format!("usb/after {name}"), "shop");
+        p.refused(&["shop", "backup", &format!("{folder}/x")], &[name]);
+    }
+    p.refused(&["usb", "backup", "elsewhere"], &["no store in usb"]);
+}
+
+/// A node doesn't sync its store, so every other command cuts this damage off without a word. Its log goes on
+/// after the store too, but `repair` comes first.
+// rule: E8 v1, E11 v2, E13 v1
 #[test]
 fn e11_damage_that_no_other_command_reports() {
     let p = Place::new("node-damaged");
