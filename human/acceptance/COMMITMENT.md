@@ -81,8 +81,8 @@ The file joined `main` after the change was finished ([#48](https://github.com/r
 
 ## Change 47, a copy for another disk
 
-Written by a separate agent from the [criteria](../changes/0047-backup.md), before any code of the change was on its branch, and kept on a branch of its own that the coding agent was told not to open. 39 tests. The same agent had looked for clashes in the proposal before, and it reviews the change afterwards.
+Written by a separate agent from the [criteria](../changes/0047-backup.md), before any code of the change was on its branch, and kept on a branch of its own that the coding agent was told not to open. 41 tests. The first version had 39 and the hash `9f607621`. The person then decided two points that the contract had left open, and one test was added for each. The agent had reviewed the code by then, so those two were not written blind. The same agent had looked for clashes in the proposal before.
 
 ```
-9f60762173cdf73c00987dd962755f1d3232c8950129957a3c8fa384a7cd872a  backup.rs
+4c255d231332e9ffe7bd95791fd561fa272ff3b0932bd0dd253e2d0b0be2ddff  backup.rs
 ```
