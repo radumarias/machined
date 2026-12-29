@@ -124,5 +124,14 @@
   "at": "2026-12-29T06:25:00Z",
   "quote": "",
   "about": "The files whose changes can never be rated low, and the two new lines in the review rules."
+ },
+ {
+  "id": "sim-change-7",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0007-flags.md",
+  "at": "2026-12-29T07:05:00Z",
+  "quote": "",
+  "about": "The brief, the corrections and the acceptance of flags."
  }
 ]

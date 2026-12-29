@@ -53,3 +53,4 @@ Word for word, as speech recognition wrote it down, with its mistakes. The tool 
 * <a id="sim-decision-9"></a>**sim-decision-9**, 2026-12-29 05:28 UTC, this repository, commit 129e4b3: Decision 9: five choices the author agent had to make
 * <a id="sim-decision-10"></a>**sim-decision-10**, 2026-12-29 05:40 UTC, this repository, commit 22379ba: Decision 10: a hidden test was wrong
 * <a id="sim-always-risky"></a>**sim-always-risky**, 2026-12-29 06:25 UTC, this repository, human/always-risky.json: The files whose changes can never be rated low, and the two new lines in the review rules.
+* <a id="sim-change-7"></a>**sim-change-7**, 2026-12-29 07:05 UTC, this repository, human/changes/0007-flags.md: The brief, the corrections and the acceptance of flags.

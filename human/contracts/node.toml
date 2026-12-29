@@ -38,3 +38,18 @@ example = "after `put milk 2`, `get milk` gives `value 2`"
 say = "status"
 answer = "`<role> <term> <commit index> <applied index>`, with the role as `leader`, `follower` or `candidate`"
 example = "`leader 3 13 13`: it leads term 3, and all 13 entries are committed and applied"
+
+[[command]]
+say = "flag <name> on"
+answer = "`ok` once the new behavior is on for this node, also if it was on already. `error` if no flag has this name"
+example = "`flag new-send on` gives `ok`"
+
+[[command]]
+say = "flag <name> off"
+answer = "`ok` once it is off for this node, also if it was off already. `error` if no flag has this name"
+example = "`flag new-send off` gives `ok`. `flag new-sned off` gives `error`"
+
+[[command]]
+say = "flags"
+answer = "every flag that exists, in one line, sorted by name, with a space in between"
+example = "`flags` gives `new-send=off`"
