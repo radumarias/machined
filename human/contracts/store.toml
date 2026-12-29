@@ -1,0 +1,110 @@
+# The models and the calls of the store. This is the one place where they are written down.
+# `scripts/contracts.py write` makes the diagram and the tables in store.md from it, and a test
+# that doesn't compile when the code differs. `rust` is for that test; people can skip it.
+part = "store"
+use = ["minikv::codec::Op", "minikv::store::{Error, Store}"]
+
+[[type]]
+name = "Store"
+says = "A sorted map from keys to values that survives a crash. Every write gets a number."
+generic = "D: Disk"
+rust_fields = false
+field = [
+  { name = "pairs", says = "keys and values, sorted by key" },
+  { name = "last write", says = "the number of the last write" },
+]
+uses = [{ name = "Disk", says = "keeps its files on" }, { name = "Error", says = "can answer with" }]
+
+[[type]]
+name = "Error"
+kind = "enum"
+says = "Why a call was refused."
+can = ["std::fmt::Debug", "std::fmt::Display", "std::error::Error"]
+variant = [
+  { name = "Invalid", rust = ["&'static str"], says = "The caller asked for something that can't be stored. Nothing changed." },
+  { name = "Corrupt", rust = ["String"], says = "What is on the disk is not what was written." },
+  { name = "Io", rust = ["std::io::Error"], says = "The disk failed. A write may or may not be there." },
+  { name = "Poisoned", says = "The disk failed before this call. Open the store again." },
+]
+
+[[call]]
+on = "Store"
+name = "open"
+takes = ["a disk"]
+returns = "the store as its files have it"
+errors = "Corrupt, Io"
+example = "on an empty disk: a store with no pairs, last write 0"
+rust = "fn(D) -> Result<Store<D>, Error>"
+
+[[call]]
+on = "Store"
+name = "get"
+takes = ["a key"]
+returns = "its value, or nothing if the key isn't there"
+example = "after `put milk 2`, `get milk` gives `2`"
+rust = "for<'a, 'b> fn(&'a Store<D>, &'b [u8]) -> Option<&'a [u8]>"
+
+[[call]]
+on = "Store"
+name = "put"
+takes = ["a key", "a value"]
+returns = "the number of this write"
+errors = "Invalid, Poisoned, Io"
+example = "the first `put milk 2` gives 1"
+rust = "fn(&mut Store<D>, &[u8], &[u8]) -> Result<u64, Error>"
+
+[[call]]
+on = "Store"
+name = "delete"
+takes = ["a key"]
+returns = "the number of this write, also when the key wasn't there"
+errors = "Invalid, Poisoned, Io"
+example = "`delete milk` as the second write gives 2"
+rust = "fn(&mut Store<D>, &[u8]) -> Result<u64, Error>"
+
+[[call]]
+on = "Store"
+name = "write"
+takes = ["a list of puts and deletes"]
+returns = "one number for the whole list"
+errors = "Invalid, Poisoned, Io"
+example = "`[put milk 3, delete eggs]` gives 3, and both happened"
+rust = "fn(&mut Store<D>, Vec<Op>) -> Result<u64, Error>"
+
+[[call]]
+on = "Store"
+name = "sync"
+returns = "nothing. Every write so far is now durable"
+errors = "Poisoned, Io"
+example = "`put milk 2`, `sync`, power cut, `open`: milk is there"
+rust = "fn(&mut Store<D>) -> Result<(), Error>"
+
+[[call]]
+on = "Store"
+name = "compact"
+returns = "nothing. Every write so far is now durable, and the log is empty"
+errors = "Poisoned, Io"
+example = "1,000 writes to `milk`, then `compact`: the files hold one pair"
+rust = "fn(&mut Store<D>) -> Result<(), Error>"
+
+[[call]]
+on = "Store"
+name = "scan"
+takes = ["the first key", "optionally the key to stop before"]
+returns = "the pairs in between, in order"
+example = "with a, b and c in the store, `scan a c` gives a and b"
+rust = "fn(&Store<D>, &[u8], Option<&[u8]>) -> Vec<(Vec<u8>, Vec<u8>)>"
+
+[[call]]
+on = "Store"
+name = "last_seq"
+returns = "the number of the last write, 0 when there is none"
+example = "after two writes: 2"
+rust = "fn(&Store<D>) -> u64"
+
+[[call]]
+on = "Store"
+name = "into_disk"
+returns = "the disk. The store is gone"
+example = "used by tests, to look at the files"
+rust = "fn(Store<D>) -> D"
