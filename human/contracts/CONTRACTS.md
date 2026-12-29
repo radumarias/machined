@@ -3,7 +3,7 @@
 
 # Contracts
 
-A contract says what a part takes in, what it gives back and what it must never break. Each part has a page of its own.
+Page version 1. A contract says what a part takes in, what it gives back and what it must never break. Each part has a page of its own.
 Every rule has an ID and a version, like `S4 v1`. Code, tests, decisions and pull requests refer to rules by ID.
 Signatures are part of the contract. How the inside works is up to the author.
 

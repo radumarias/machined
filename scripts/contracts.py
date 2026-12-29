@@ -15,12 +15,14 @@ is the one place where they are written down. From there this script makes:
 
 `check` is red when
 * a generated part is old, or the code has something public that no contract mentions;
-* the text of a rule changed and its version didn't;
+* the text of a rule changed and its version didn't, or anything else on a page of the contract;
+* a rule depends on another one that has a newer version now, so nobody has looked at it again;
 * a rule has no code or no test that names it, or a test names no rule;
 * code or a test names an old version of a rule, or one that doesn't exist;
 * a link in a Markdown file leads nowhere, or a rule or decision has no source.
 
-A name in the code looks like `// rule: S4 v1, S3 v1`, right above the function.
+A name in the code looks like `// rule: S4 v1, S3 v1`, right above the function. When all tests of a file check
+the same rules, `//! rule: S4 v1` at its top says it once.
 """
 import hashlib, json, re, sys, tomllib
 from collections import defaultdict
@@ -34,7 +36,8 @@ TABLE = ROOT / "docs/RULES.md"
 BEGIN, END = "<!-- made from {} by scripts/contracts.py, don't edit -->", "<!-- end of the generated part -->"
 RULE = re.compile(r'^\* <a id="(?P<anchor>\w+)"></a>\*\*(?P<id>[A-Z]+\d+) v(?P<v>\d+) (?P<name>[^*]+?)\.\*\* (?P<text>.*(?:\n  .*)*)', re.M)
 LINKS_LINE = re.compile(r"^\s*\*(Depends on|Replaces|Decided in|Asked for in):\*.*$", re.M)
-MARKER = re.compile(r"(?://|\\\*|#) rule: (.+)$")
+MARKER = re.compile(r"(?://!?|\\\*|#) rule: (.+)$")
+NEEDS = re.compile(r"\[([A-Z]+\d+) v(\d+)\]\([^)]*\)")
 NAMED = re.compile(r"([A-Z]+\d+) v(\d+)")
 errors = []
 
@@ -58,25 +61,47 @@ def rules():
                 error(rel(path), f"the anchor of {m['id']} should be {m['id'].lower()}")
             if m["id"] in found:
                 error(rel(path), f"{m['id']} is there twice")
-            found[m["id"]] = dict(v=int(m["v"]), name=m["name"], file=path, text=text,
-                                  hash=hashlib.sha256(f"{m['name']}. {text}".encode()).hexdigest()[:16])
+            found[m["id"]] = dict(v=int(m["v"]), name=m["name"], file=path, text=text, hash=digest(f"{m['name']}. {text}"), needs=NEEDS.findall(m["text"]))
+        for line in re.findall(r"^\W*(?:<a[^>]*></a>)?\*\*[A-Z]{1,2}\d+.*$", RULE.sub("", path.read_text()), re.M):
+            error(rel(path), f"this looks like a rule, but not in the right form: {line[:70]}")
+    return found
+
+
+def digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def pages():
+    """Everything on a page that isn't a rule: limits, layouts, answers, what is out of scope."""
+    found = {}
+    for path in sorted(CONTRACTS.glob("*.md")):
+        text = path.read_text()
+        if not (m := re.search(r"^Page version (\d+)\.", text, re.M)):
+            error(rel(path), "has no page version")
+            continue
+        rest = " ".join(LINKS_LINE.sub("", RULE.sub("", text)).replace(m[0], "").split())
+        found[path.name] = dict(v=int(m[1]), name="the page around the rules", file=path, hash=digest(rest), needs=[])
     return found
 
 
 def check_versions(found):
     known = json.loads(RULES_JSON.read_text()) if RULES_JSON.exists() else {}
-    for id, rule in found.items():
+    for id, rule in (found | pages()).items():
         entry = known.get(id, {}).get(f"v{rule['v']}")
         if not entry:
             error(rel(rule["file"]), f"{id} v{rule['v']} was never accepted. A person accepts it: scripts/contracts.py accept")
         elif entry["hash"] != rule["hash"]:
             error(rel(rule["file"]), f"the text of {id} changed, but it still says v{rule['v']}. A new text is a new version")
-    for id in known.keys() - found.keys():
+        for other, v in rule["needs"]:
+            if other in found and found[other]["v"] != int(v):
+                error(rel(rule["file"]), f"{id} builds on {other} v{v}, which is at v{found[other]['v']} now. Is {id} still right?")
+    for id in known.keys() - found.keys() - pages().keys():
         if "dropped" not in known[id]:
             error("human/rules.json", f"{id} is gone from the contracts. Say in which decision it was dropped")
 
 
 def accept(found, source):
+    found = found | pages()
     known = json.loads(RULES_JSON.read_text()) if RULES_JSON.exists() else {}
     for id, rule in found.items():
         entry = known.setdefault(id, {}).setdefault(f"v{rule['v']}", {})
@@ -85,7 +110,7 @@ def accept(found, source):
         if "hash" not in entry:
             entry.update(hash=rule["hash"], source=source)
             print(f"accepted {id} v{rule['v']}: {rule['name']}")
-    order = lambda id: (re.sub(r"\d", "", id), int(re.sub(r"\D", "", id)))
+    order = lambda id: (id.endswith(".md"), re.sub(r"\d", "", id), int(re.sub(r"\D", "", id) or 0))
     RULES_JSON.write_text(json.dumps({id: known[id] for id in sorted(known, key=order)}, indent=1) + "\n")
 
 
@@ -94,7 +119,7 @@ def accept(found, source):
 def names():
     """(rule, version, kind, file, line, function) for each name in the code, the tests and the model."""
     places = [("code", "crates/minikv/src/**/*.rs"), ("test", "crates/minikv/tests/*.rs"), ("test", "fuzz/fuzz_targets/*.rs"),
-              ("test", "crates/testkit/src/*.rs"), ("hidden test", "human/acceptance/*.rs"), ("model", "tla/RaftLite.tla")]
+              ("simulation", "crates/testkit/src/*.rs"), ("hidden test", "human/acceptance/*.rs"), ("model", "tla/RaftLite.tla")]
     for kind, pattern in places:
         for path in sorted(ROOT.glob(pattern)):
             lines = path.read_text().splitlines()
@@ -102,6 +127,10 @@ def names():
                 if not (m := MARKER.search(line)):
                     continue
                 below = next((l for l in lines[i + 1:] if l.strip() and not l.strip().startswith(("//", "#["))), "")
+                near = lines[i + 1:i + 6]
+                if kind == "test" and "//!" not in line and "fuzz" not in str(path) and not any("#[test]" in l for l in near):
+                    error(f"{rel(path)}:{i + 1}", "names a rule, but there is no test under it")
+                    continue
                 name = re.search(r"\b(?:fn|struct|enum|const|impl|mod)\s+(\w+)", below) or re.search(r"(\w+)", below)
                 shown = "proof" if path.name == "proofs.rs" else kind
                 if not NAMED.findall(m[1]):
@@ -120,7 +149,7 @@ def check_names(found, named):
         kinds = {kind for i, _, kind, *_ in named if i == id}
         if "code" not in kinds:
             error(rel(rule["file"]), f"no code names {id}")
-        if not kinds & {"test"}:
+        if "test" not in kinds:
             error(rel(rule["file"]), f"{id} has no test")
 
 
@@ -128,8 +157,10 @@ def check_tests_name_rules():
     """Every test says which rule it checks."""
     for path in [*sorted((ROOT / "crates/minikv/tests").glob("*.rs")), *sorted((ROOT / "human/acceptance").glob("*.rs"))]:
         lines = path.read_text().splitlines()
-        whole_file = any(MARKER.search(l) for l in lines[:12])
+        whole_file = any(l.startswith("//!") and MARKER.search(l) for l in lines)
         for i, line in enumerate(lines):
+            if line.strip().startswith("#[ignore"):
+                error(f"{rel(path)}:{i + 1}", "a test that never runs")
             if path == API_TEST or line.strip() != "#[test]" or whole_file:
                 continue
             above = i - 1
@@ -250,6 +281,8 @@ def generated():
         head, rest = text.split(begin, 1)
         tail = rest.split(END, 1)[1]
         out[page] = f"{head}{begin}\n\n" + "\n\n".join(filter(None, [diagram(api), tables(api)])).rstrip() + f"\n\n{END}{tail}"
+        if any("rust" in c for c in api.get("call", [])) and not api.get("use"):
+            error(rel(path), "has calls but no `use`, so nothing compares them with the code")
         if api.get("use"):
             code.append("\n" + rust_for(api))
     out[API_TEST] = "\n".join(code) + "\n"
@@ -267,7 +300,7 @@ def check_public(found_parts):
         if path.stem in ("main", "lib", "proofs", "sync"):
             continue
         for i, line in enumerate(path.read_text().splitlines()):
-            m = re.match(r"\s*pub (?:fn|struct|enum|trait|const|type) (\w+)", line)
+            m = re.match(r"\s*pub (?:unsafe |const |async )*(?:fn|struct|enum|trait|const|type|static|mod) (\w+)", line)
             if m and m[1] not in asked[path.stem]:
                 error(f"{rel(path)}:{i + 1}", f"{m[1]} is public, but no contract mentions it")
 
@@ -298,6 +331,9 @@ def sources_page(found):
         entries = [s for s in found.values() if s["who"] == who]
         if entries:
             out += ["", f"## {title}", ""]
+            if who == "person":
+                out += ["Word for word, as speech recognition wrote it down, with its mistakes. The tool has no links to single messages, so the message's ID stands here.",
+                        "**Before this project becomes public, the person reads this list and strikes what shouldn't be in it.**", ""]
         for s in entries:
             place = f"[{s['tool']}]({s['link']})" if s.get("link") else s["tool"]
             quote = f'<br>"{s["quote"]}"' if s.get("quote") else ""
@@ -346,14 +382,14 @@ def check_links():
 def table(found, named):
     out = ["# Rules, code and tests", "", "Made by `scripts/contracts.py write`. For each rule: the code that carries it out and the tests that check it,",
            "as their own comments say. A hidden test shows up only as \"yes\", so that the agents that write code learn nothing from it.", "",
-           "| Rule | Version | Code | Tests | Model or proof | Hidden test |", "|---|---:|---|---|---|---|"]
+           "| Rule | Version | Code | Tests | Simulation, model or proof | Hidden test |", "|---|---:|---|---|---|---|"]
     for id, rule in found.items():
         cells = defaultdict(dict)
         for i, _, kind, path, line, name in named:
             if i == id:
                 cells[kind].setdefault((name, rel(path)), line)
-        show = lambda kind: "<br>".join(f"[{n}](../{p}#L{l})" for (n, p), l in cells[kind].items())
-        heavy = "<br>".join(filter(None, [show("model"), show("proof")]))
+        show = lambda kind: "<br>".join(f"[{n}](../{p})" for n, p in cells[kind])
+        heavy = "<br>".join(filter(None, [show("simulation"), show("model"), show("proof")]))
         out.append(f"| [{id}](../human/contracts/{rule['file'].name}#{id.lower()}) {rule['name']} | {rule['v']} | {show('code')} | {show('test')} | {heavy} | {'yes' if cells['hidden test'] else ''} |")
     return "\n".join(out) + "\n"
 
@@ -364,7 +400,9 @@ def main():
     if what == "accept":
         if len(sys.argv) < 3:
             sys.exit("usage: scripts/contracts.py accept <source>     the ID of an entry in human/sources/")
-        return accept(found, sys.argv[2])
+        for path, text in generated().items():
+            path.write_text(text)
+        return accept(rules(), sys.argv[2])
     named = list(names())
     said = sources()
     files = generated() | {TABLE: table(found, named), ROOT / "human/sources/README.md": sources_page(said)}

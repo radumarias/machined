@@ -3,7 +3,7 @@
 
 # Disk
 
-Part of the [contracts](CONTRACTS.md).
+Page version 1. Part of the [contracts](CONTRACTS.md).
 
 ## 1. Goal
 

@@ -9,9 +9,10 @@ description: Build an accepted contract, tests first, until every check passes. 
 
 1. Branch from `main`. Write the tests first, from the contract: examples, properties for the rules, and an end-to-end test if a person would notice the change. Each names its rule. Run them: they must fail. Commit them (`Role: tester (AI)`).
 2. Write the code. Plain and small, names from the contract, `// rule: X1 v1` above what carries a rule out. Behind a flag unless the contract says otherwise.
-3. **When you believe it is finished**, run `scripts/attempt.sh <part>`. That counts as an attempt. The order of the gates: complexity, then the tests, then the comparison with `main`.
+3. **When you believe it is finished**, run `scripts/attempt.sh <part>`. That counts as an attempt. The order of the gates: complexity, then the tests. When it is green, run
+   `scripts/compare.sh`, the comparison with `main`. Red there is a failed attempt too.
 4. Red? Fix the code and try again. **After three failed attempts stop** and tell the person what fails, what you tried and what you think is wrong. Many attempts on one rule usually mean that the rule is unclear.
-5. A test that seems wrong stays as it is. Make everything else pass and report the rule, the case and your reason.
+5. A test that seems wrong stays as it is, unless you wrote it for this very change and it measures the wrong thing. Then correct it and say so in the pull request. For any other one, make everything else pass and report the rule, the case and your reason.
 6. Run `scripts/contracts.py write` and `scripts/check.sh quick`. Open the pull request: what was, what is now, how, the number of failed attempts, and "Closes #<issue>".
 7. Red in CI, or a hidden test failed? You get only the rule's ID. Read the rule again, not the test. That is an attempt too.
 8. Hand over to `review-change` in another session. Its findings are yours to fix.
