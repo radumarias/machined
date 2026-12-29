@@ -188,7 +188,7 @@ fn parse_change(line: &[u8]) -> Option<Command<'_>> {
 }
 
 /// `text` is all that comes after the key.
-// rule: E5 v1
+// rule: E5 v2
 fn parse_put<'a>(key: &'a [u8], text: &'a [u8]) -> Option<Command<'a>> {
     let mut words = text.rsplitn(3, |b| *b == b' ');
     match (words.next(), words.next(), words.next()) {

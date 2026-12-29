@@ -190,7 +190,7 @@ fn e6_a_wrong_time_changes_nothing() {
     assert_eq!(d.ok(&["put", "milk", "4", "ttl", "1000000000"]), "ok 2\n");
 }
 
-// rule: E5 v1
+// rule: E5 v2
 #[test]
 fn e5_only_some_lines_have_a_time() {
     let d = Dir::new("load-ttl");
