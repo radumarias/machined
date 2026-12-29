@@ -7,7 +7,7 @@ use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load
+const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | count [PREFIX] | compact | load
        minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)";
 
 enum Command<'a> {
@@ -15,6 +15,7 @@ enum Command<'a> {
     Del(&'a [u8]),
     Get(&'a [u8]),
     Scan,
+    Count(&'a [u8]),
     Compact,
     Load,
 }
@@ -33,6 +34,8 @@ fn main() -> ExitCode {
         [_, b"del", key] => Command::Del(key),
         [_, b"get", key] => Command::Get(key),
         [_, b"scan"] => Command::Scan,
+        [_, b"count"] => Command::Count(b""),
+        [_, b"count", prefix] => Command::Count(prefix),
         [_, b"compact"] => Command::Compact,
         [_, b"load"] => Command::Load,
         [_, b"node", id, addrs] => return node(args[0].as_ref(), id, addrs),
@@ -103,12 +106,18 @@ fn run(dir: &Path, command: Command) -> Result<ExitCode, Error> {
         return Err(io::Error::other("this store belongs to a node, which takes the writes").into());
     }
     let mut store = Store::open(FsDisk::open(dir)?)?;
-    let mut out = BufWriter::new(io::stdout().lock());
+    carry_out(&mut store, command, &mut BufWriter::new(io::stdout().lock()))
+}
+
+/// The store is open here, so nothing is printed about one that is damaged or in use (E4).
+// rule: E4 v1
+fn carry_out(store: &mut Store<FsDisk>, command: Command, out: &mut impl Write) -> Result<ExitCode, Error> {
     match command {
-        Command::Get(key) => get(&store, key, &mut out),
-        Command::Scan => scan(&store, &mut out),
-        Command::Load => load(&mut store, &mut out),
-        change => acknowledge(&mut store, change, &mut out).map(|()| ExitCode::SUCCESS),
+        Command::Get(key) => get(store, key, out),
+        Command::Scan => scan(store, out),
+        Command::Count(prefix) => count(store, prefix, out),
+        Command::Load => load(store, out),
+        change => acknowledge(store, change, out).map(|()| ExitCode::SUCCESS),
     }
 }
 
@@ -124,6 +133,16 @@ fn scan(store: &Store<FsDisk>, out: &mut impl Write) -> Result<ExitCode, Error> 
     for (key, value) in store.scan(b"", None) {
         out.write_all(&[&key[..], b"\t", &value, b"\n"].concat())?;
     }
+    out.flush()?;
+    Ok(ExitCode::SUCCESS)
+}
+
+/// The keys are sorted, so those that start with `prefix` stand together, from `prefix` on.
+// rule: E2 v1, E3 v1
+fn count(store: &Store<FsDisk>, prefix: &[u8], out: &mut impl Write) -> Result<ExitCode, Error> {
+    let pairs = store.scan(prefix, None);
+    let number = pairs.iter().take_while(|(key, _)| key.starts_with(prefix)).count();
+    writeln!(out, "{number}")?;
     out.flush()?;
     Ok(ExitCode::SUCCESS)
 }
