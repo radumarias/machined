@@ -1,7 +1,7 @@
 //! The command line. Sections 5 and 6 of `human/contracts/CONTRACTS.md`.
 
 use minikv::disk::FsDisk;
-use minikv::store::{Error, SetAside, Store};
+use minikv::store::{Error, Store};
 use std::fs::{File, TryLockError};
 use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
@@ -124,22 +124,12 @@ fn repair(dir: &Path) -> Result<ExitCode, Error> {
     }
     let _lock = lock(dir)?;
     let (store, set_aside) = Store::repair(FsDisk::open(dir)?)?;
-    if let Some(SetAside { number, given_up }) = set_aside {
-        let lost = lost(given_up);
+    if let Some(set_aside) = set_aside {
         // The store is repaired either way, so a closed stderr is no reason to stop.
-        let _ = writeln!(io::stderr(), "minikv: files were set aside with the number {number}, and {lost}");
+        let _ = writeln!(io::stderr(), "minikv: {set_aside}");
     }
     writeln!(io::stdout(), "ok {}", store.last_seq())?;
     Ok(ExitCode::SUCCESS)
-}
-
-// rule: S20 v1
-fn lost(given_up: Option<u64>) -> String {
-    match given_up {
-        Some(1) => "at least 1 write was given up".into(),
-        Some(n) => format!("at least {n} writes were given up"),
-        None => "minikv can't tell whether writes are missing".into(),
-    }
 }
 
 fn get(store: &Store<FsDisk>, key: &[u8], out: &mut impl Write) -> Result<ExitCode, Error> {
