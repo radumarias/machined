@@ -10,7 +10,7 @@
 | 4. The attack | An agent that didn't write the code tries to break it | Built. It found four ways to break three rules |
 | 5. Checks for every pull request | CI, comparison with `main` in answers, files and cost, a limit on complexity, links from rules to code and tests, a gate for reviews | Built |
 | 6. The method in writing | [AGENTS.md](AGENTS.md), five skills, [the tutorial](docs/TUTORIAL.md) | Built. Not tested yet with Codex or with a coordinator in the desktop app |
-| 7. Releases | Flags, and [a simulated release that goes wrong](docs/RELEASE.md) | Built. Next: make the first flag's behavior the only one and clean up, [#18](https://github.com/radumarias/machined/issues/18) |
+| 7. Releases | Flags, and [a simulated release that goes wrong](docs/RELEASE.md) | Built. The first flag's behavior is the only one now, and the flag is gone, [#18](https://github.com/radumarias/machined/issues/18) |
 | 8. Test the tests | Mutation testing, planted bugs against every technique, tests for what got through | Built |
 | 9. Every path of a review | One merged with no human ([#19](https://github.com/radumarias/machined/pull/19)), one critical ([#15](https://github.com/radumarias/machined/pull/15)), one that fails three times, one that weakens a rule, one that is right but slow, a pure speed-up, a rule without a test | In progress |
 | 10. Is it worth it? | [Three features, each built twice](experiments/both-ways/README.md): by an AI with its own tests, and with the method. Bugs, tokens, time and CI are measured | In progress |
