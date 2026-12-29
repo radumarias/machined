@@ -30,4 +30,11 @@ Written by a separate agent from the [criteria](../changes/0020-count.md), while
 
 ```
 89bc8ce593df89101974610b4e4b68839e4f8c93d6ae57f30ab804a1f87f731b  count.rs
+
+## Change 21, keys that end by themselves
+
+Written by a separate agent from the [criteria](../changes/0021-expiry.md), before it saw any code of the change, and kept on a branch of its own that the coding agent was told not to open. 43 tests.
+
+```
+59ef6a16dab4ce298f728be972391976f1e290561306c734ee97706132237088  expiry.rs
 ```
