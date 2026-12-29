@@ -4,6 +4,7 @@
 //! Hidden acceptance tests. The author agent never saw this file while it worked. Its
 //! SHA-256 was committed first (`human/acceptance/COMMITMENT.md`) and the file itself only after
 //! the code was finished, so the history shows that nobody adjusted it to the code.
+//! Since then only `lead` has changed: see decision 10.
 
 use minikv::codec::{decode_record, encode_frame, encode_record, Op, Record};
 use minikv::raft::{Entry, Envelope, Msg, Node, Role};
@@ -145,6 +146,10 @@ fn settle(nodes: &mut [Node<SimDisk>], mut mail: Vec<Envelope>, cut: &[u8]) {
 }
 
 fn lead(nodes: &mut [Node<SimDisk>], id: usize, cut: &[u8]) {
+    // A node that still leads an old term learns that it is over from the answers to a
+    // heartbeat (decision 10). This line is the only change since the tests were opened.
+    let mail = nodes[id].heartbeat().unwrap();
+    settle(nodes, mail, cut);
     while nodes[id].role() != Role::Leader {
         let mail = nodes[id].campaign().unwrap();
         settle(nodes, mail, cut);

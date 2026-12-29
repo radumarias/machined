@@ -10,7 +10,7 @@ SHA-256 of the file, committed before any code:
 8bd8f5a5717efe531310b2c8863ba82224077c4c8a57e9fb896a51d4eb300a2c  acceptance.rs
 ```
 
-The file itself joins this folder after the code is finished. `sha256sum` then shows
-that nobody adjusted the tests to the code, or the code to the tests.
+The file joined this folder after the code was finished, with this hash. `git log` shows both
+commits. One helper changed afterwards, see [decision 10](../decisions/0010-the-hidden-test-made-the-same-mistake.md).
 
 In a real project, keep hidden tests in a repository or a CI secret that the agent can't read.
