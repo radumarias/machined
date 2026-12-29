@@ -1,5 +1,6 @@
 //! A small crash-safe key-value store with replication.
 
+pub mod backup;
 pub mod codec;
 pub mod disk;
 pub mod flags;
