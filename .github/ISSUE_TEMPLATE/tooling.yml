@@ -1,0 +1,8 @@
+name: Tooling
+description: Checks, scripts and documents. No contract changes.
+body:
+  - type: textarea
+    attributes:
+      label: What is missing, and how do we know that it works?
+    validations:
+      required: true
