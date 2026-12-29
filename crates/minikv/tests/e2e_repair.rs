@@ -217,17 +217,19 @@ fn s20_an_ok_that_cant_be_printed_is_an_error_with_the_same_words() {
 #[test]
 fn s12_a_login_ends_on_time_also_after_a_repair() {
     let d = Dir::new("times");
-    let start = std::time::Instant::now();
+    // The program takes the time somewhere between these two.
+    let before = std::time::Instant::now();
     d.ok(&["put", "session", "anna", "ttl", "4"]);
+    let after = std::time::Instant::now();
     d.ok(&["put", "milk", "2"]);
     d.ok(&["put", "eggs", "12"]);
     d.change("wal", |b| *b.last_mut().unwrap() ^= 1);
     assert_eq!(d.run(&["repair"]).1, "ok 2\n");
     let there = d.run(&["get", "session"]);
-    if start.elapsed().as_millis() < 4000 {
+    if before.elapsed().as_millis() < 4000 {
         assert_eq!(there, (0, "anna\n".into(), String::new()));
     }
-    std::thread::sleep(std::time::Duration::from_millis(4100).saturating_sub(start.elapsed()));
+    std::thread::sleep(std::time::Duration::from_millis(4100).saturating_sub(after.elapsed()));
     assert_eq!(d.run(&["get", "session"]), (1, String::new(), String::new()));
     assert_eq!(d.ok(&["scan"]), "milk\t2\n");
 }
