@@ -115,5 +115,14 @@
   "at": "2026-12-29T05:40:50Z",
   "quote": "",
   "about": "Decision 10: a hidden test was wrong"
+ },
+ {
+  "id": "sim-always-risky",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/always-risky.json",
+  "at": "2026-12-29T06:25:00Z",
+  "quote": "",
+  "about": "The files whose changes can never be rated low, and the two new lines in the review rules."
  }
 ]

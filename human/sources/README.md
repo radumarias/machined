@@ -19,3 +19,4 @@ Made by `scripts/contracts.py write` from the files next to it. Where each rule 
 * <a id="sim-decision-8"></a>**sim-decision-8**, 2026-12-29 05:07 UTC, this repository, commit 37074d7: Decision 8: a node needs limits, and the contract has to name them
 * <a id="sim-decision-9"></a>**sim-decision-9**, 2026-12-29 05:28 UTC, this repository, commit 129e4b3: Decision 9: five choices the author agent had to make
 * <a id="sim-decision-10"></a>**sim-decision-10**, 2026-12-29 05:40 UTC, this repository, commit 22379ba: Decision 10: a hidden test was wrong
+* <a id="sim-always-risky"></a>**sim-always-risky**, 2026-12-29 06:25 UTC, this repository, human/always-risky.json: The files whose changes can never be rated low, and the two new lines in the review rules.
