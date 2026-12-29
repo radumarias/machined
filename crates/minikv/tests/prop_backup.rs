@@ -68,7 +68,7 @@ fn s22_any_store_and_its_copy_answer_the_same() {
     }
 }
 
-// rule: S25 v1
+// rule: S25 v2
 #[test]
 fn s25_fine_and_repair_agree_after_any_damage() {
     let mut fine_ones = 0;

@@ -182,7 +182,7 @@ fn s24_a_disk_with_a_file_of_a_store_stays_as_it_is() {
     assert_eq!(files(&disk), before);
 }
 
-// rule: S25 v1
+// rule: S25 v2
 #[test]
 fn s25_fine_is_what_repair_leaves_alone() {
     let (disk, s) = ten_writes();
@@ -205,7 +205,12 @@ fn s25_fine_is_what_repair_leaves_alone() {
             left.set_file("store.tmp", vec![1, 2, 3]);
             left
         }),
-        ("no store at all", true, SimDisk::new()),
+        ("no store at all", false, SimDisk::new()),
+        ("no store, but files that aren't its own", false, {
+            let disk = SimDisk::with_file("lock", vec![]);
+            disk.set_file("store.tmp", vec![1, 2, 3]);
+            disk
+        }),
     ];
     for (what, fine, disk) in cases {
         let before = (files(&disk), disk.changes_done());
