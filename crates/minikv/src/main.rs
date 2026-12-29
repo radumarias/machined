@@ -153,11 +153,12 @@ fn repair(dir: &Path) -> Result<ExitCode, Error> {
     }
     let _lock = lock(dir)?;
     let (store, set_aside) = Store::repair(FsDisk::open(dir)?)?;
-    if let Some(set_aside) = set_aside {
-        // The store is repaired either way, so a closed stderr is no reason to stop.
-        let _ = writeln!(io::stderr(), "minikv: {set_aside}");
-    }
-    writeln!(io::stdout(), "ok {}", store.last_seq())?;
+    let said = writeln!(io::stdout(), "ok {}", store.last_seq());
+    let Some(set_aside) = set_aside else { return Ok(said.map(|()| ExitCode::SUCCESS)?) };
+    // Like an error of the repair itself: one line that says everything.
+    said.map_err(|e| io::Error::new(e.kind(), format!("{e}; {set_aside}; run repair again")))?;
+    // The store is repaired either way, so a closed stderr is no reason to stop.
+    let _ = writeln!(io::stderr(), "minikv: {set_aside}");
     Ok(ExitCode::SUCCESS)
 }
 

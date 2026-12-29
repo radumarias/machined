@@ -375,15 +375,16 @@ impl<D: Disk> Store<D> {
 
 /// Puts a durable file in place in one step.
 fn replace(disk: &mut impl Disk, name: &str, data: &[u8]) -> io::Result<()> {
-    replace_through(disk, TMP, name, data)
+    write_new(disk, TMP, data)?;
+    disk.rename(TMP, name)?;
+    disk.sync_dir()
 }
 
-fn replace_through(disk: &mut impl Disk, tmp: &str, name: &str, data: &[u8]) -> io::Result<()> {
-    disk.remove(tmp)?;
-    disk.append(tmp, data)?;
-    disk.sync(tmp)?;
-    disk.rename(tmp, name)?;
-    disk.sync_dir()
+/// Makes the content of a file durable, but not its name.
+fn write_new(disk: &mut impl Disk, name: &str, data: &[u8]) -> io::Result<()> {
+    disk.remove(name)?;
+    disk.append(name, data)?;
+    disk.sync(name)
 }
 
 fn note_frame(synced: u64, log_start: u64) -> Vec<u8> {
@@ -455,19 +456,22 @@ fn mend(disk: &mut impl Disk) -> Result<SetAside, Error> {
     let done = SetAside { number: free_number(disk)?, given_up };
 
     // All copies are durable before the first file changes, so a stop can't lose one.
-    let copied = set_aside(disk, done.number);
-    let has_copies = copied.is_ok() || is_taken(disk, done.number).unwrap_or(false);
-    let result = copied.and_then(|()| keep(disk, &readable)).map_err(Error::Io);
+    let mut has_copies = false;
+    let result = set_aside(disk, done.number, &mut has_copies).and_then(|()| keep(disk, &readable)).map_err(Error::Io);
     result.map_err(|e| if has_copies { done.explain(e) } else { e })?;
     Ok(done)
 }
 
 /// Copies every file of the store. A copy gets its name only once it is whole and durable.
+/// `has_copies` says whether any got that far, because a disk that failed may not answer any more.
 // rule: S17 v1, S19 v1
-fn set_aside(disk: &mut impl Disk, number: u64) -> io::Result<()> {
+fn set_aside(disk: &mut impl Disk, number: u64, has_copies: &mut bool) -> io::Result<()> {
     for name in [WAL, SYNCED, SNAPSHOT, TMP] {
         if let Some(bytes) = disk.read(name)? {
-            replace_through(disk, COPY, &aside(name, number), &bytes)?;
+            write_new(disk, COPY, &bytes)?;
+            disk.rename(COPY, &aside(name, number))?;
+            *has_copies = true;
+            disk.sync_dir()?;
         }
     }
     Ok(())
