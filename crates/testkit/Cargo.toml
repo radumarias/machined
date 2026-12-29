@@ -1,0 +1,23 @@
+[package]
+name = "testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "A small crash-safe key-value store."
+
+[dependencies]
+minikv = { path = "../minikv" }
+reference = { path = "../reference" }
+
+[[bin]]
+name = "dst"
+path = "src/bin/dst.rs"
+
+[[bin]]
+name = "trace"
+path = "src/bin/trace.rs"
+
+[[bin]]
+name = "minikv-test-node"
+path = "src/bin/minikv-test-node.rs"
