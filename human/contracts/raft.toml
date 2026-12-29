@@ -1,0 +1,170 @@
+# The models and the calls of this part. This is the one place where they are written down.
+# `scripts/contracts.py write` makes the diagram and the tables in the page from it, and a test
+# that does not compile when the code differs. `rust` is for that test; people can skip it.
+part = "raft"
+use = ["minikv::raft::*", "minikv::store::Error"]
+
+[[type]]
+name = "Node"
+says = "One member of the cluster. It keeps its term, its vote and its log on disk. Each election starts a new term."
+generic = "D: Disk"
+rust_fields = false
+field = [
+  { name = "id", says = "its own number" },
+  { name = "peers", says = "the numbers of the other nodes" },
+  { name = "role", says = "follower, candidate or leader" },
+  { name = "term", says = "the number of the current term" },
+  { name = "vote", says = "whom it voted for in this term, if anyone" },
+  { name = "log", says = "the entries, in order" },
+  { name = "commit index", says = "the last entry it knows to be agreed on" },
+]
+uses = [
+  { name = "Disk", says = "keeps its files on" },
+  { name = "Entry", says = "has a log of" },
+  { name = "Role", says = "has one" },
+  { name = "Envelope", says = "takes and returns" },
+  { name = "NodeId", says = "has one, and knows those of the others" },
+]
+
+[[type]]
+name = "NodeId"
+says = "The number of a node."
+rust_fields = false
+field = [{ name = "number", says = "a whole number from 0 to 255" }]
+
+[[type]]
+name = "Entry"
+says = "One place in the log."
+can = ["std::fmt::Debug", "Clone", "PartialEq", "Eq"]
+field = [
+  { name = "term", rust = "u64", says = "the term of the leader that added it" },
+  { name = "data", rust = "Vec<u8>", says = "what the caller wanted to store" },
+]
+
+[[type]]
+name = "Envelope"
+says = "A message with its sender and its receiver. The caller delivers it."
+can = ["std::fmt::Debug", "Clone", "PartialEq", "Eq"]
+field = [
+  { name = "from", rust = "u8", says = "the node that sent it" },
+  { name = "to", rust = "u8", says = "the node it is for" },
+  { name = "msg", rust = "Msg", says = "the message" },
+]
+uses = [{ name = "Msg", says = "carries" }]
+
+[[type]]
+name = "Msg"
+kind = "enum"
+says = "What nodes tell each other. Every message carries the sender's term."
+can = ["std::fmt::Debug", "Clone", "PartialEq", "Eq"]
+variant = [
+  { name = "RequestVote", rust = [["term", "u64"], ["last_index", "u64"], ["last_term", "u64"]], says = "A candidate asks for a vote. It says where its log ends: the index and the term of its last entry." },
+  { name = "Vote", rust = [["term", "u64"], ["granted", "bool"]], says = "The answer to that: yes or no." },
+  { name = "Append", rust = [["term", "u64"], ["prev_index", "u64"], ["prev_term", "u64"], ["entries", "Vec<Entry>"], ["commit", "u64"]], says = "A leader sends entries, or none as a sign of life. It names the entry just before them, by index and term, and says how far it has committed." },
+  { name = "AppendReply", rust = [["term", "u64"], ["ok", "bool"], ["match_index", "u64"]], says = "The answer to that: whether the entries fit, and up to which index the two logs are now known to be the same." },
+]
+uses = [{ name = "Entry", says = "can carry" }]
+
+[[type]]
+name = "Role"
+kind = "enum"
+says = "What a node is at the moment."
+can = ["std::fmt::Debug", "Clone", "Copy", "PartialEq", "Eq"]
+variant = [
+  { name = "Follower", says = "It takes entries from a leader." },
+  { name = "Candidate", says = "It asked for votes and waits for them." },
+  { name = "Leader", says = "A majority voted for it. It takes new entries and sends them to the others." },
+]
+
+[[call]]
+on = "Node"
+name = "open"
+takes = ["its number", "the numbers of the other nodes", "a disk"]
+returns = "the node as its files have it, as a follower"
+errors = "Corrupt, Io"
+example = "`open 0, [1, 2]` on an empty disk: a follower in term 0 with an empty log"
+rust = "fn(u8, Vec<u8>, D) -> Result<Node<D>, Error>"
+
+[[call]]
+on = "Node"
+name = "campaign"
+returns = "a request for a vote to every other node. The caller says that it is time for an election. A leader ignores it and returns no messages"
+errors = "Invalid, Poisoned, Io"
+example = "node 0 in term 0: it is a candidate in term 1 now, and there are two messages, for nodes 1 and 2"
+rust = "fn(&mut Node<D>) -> Result<Vec<Envelope>, Error>"
+
+[[call]]
+on = "Node"
+name = "heartbeat"
+returns = "from a leader: an `Append` for every other node. From any other node: no messages"
+errors = "Poisoned"
+example = "leader 0 gives two messages, for nodes 1 and 2"
+rust = "fn(&mut Node<D>) -> Result<Vec<Envelope>, Error>"
+
+[[call]]
+on = "Node"
+name = "propose"
+takes = ["data"]
+returns = "the index of the new entry, and the messages that carry it to the others"
+errors = "Invalid, also when this node is not the leader. Poisoned, Io"
+example = "`propose milk` on a new leader gives index 1 and two messages"
+rust = "fn(&mut Node<D>, Vec<u8>) -> Result<(u64, Vec<Envelope>), Error>"
+
+[[call]]
+on = "Node"
+name = "step"
+takes = ["a message for this node"]
+returns = "the messages to send because of it"
+errors = "Invalid, Poisoned, Io"
+example = "node 1 gets a request for a vote from node 0 and gives one message back: yes or no"
+rust = "fn(&mut Node<D>, Envelope) -> Result<Vec<Envelope>, Error>"
+
+[[call]]
+on = "Node"
+name = "role"
+returns = "what this node is at the moment"
+example = "after a majority said yes: Leader"
+rust = "fn(&Node<D>) -> Role"
+
+[[call]]
+on = "Node"
+name = "term"
+returns = "the number of the current term"
+example = "a new node after its first `campaign`: 1"
+rust = "fn(&Node<D>) -> u64"
+
+[[call]]
+on = "Node"
+name = "voted_for"
+returns = "the node it voted for in the current term, or nothing"
+example = "node 1 said yes to node 0 in this term: 0"
+rust = "fn(&Node<D>) -> Option<u8>"
+
+[[call]]
+on = "Node"
+name = "commit_index"
+returns = "the index of the last entry it knows to be committed, 0 when there is none"
+example = "the first entry is on two of three nodes: the leader says 1"
+rust = "fn(&Node<D>) -> u64"
+
+[[call]]
+on = "Node"
+name = "last_index"
+returns = "the index of the last entry in its log, 0 when it is empty"
+example = "after three entries: 3"
+rust = "fn(&Node<D>) -> u64"
+
+[[call]]
+on = "Node"
+name = "entry"
+takes = ["an index"]
+returns = "the entry there, or nothing. The first entry has index 1"
+example = "after `propose milk` on a new leader, `entry 1` gives `milk`, and `entry 2` nothing"
+rust = "for<'a> fn(&'a Node<D>, u64) -> Option<&'a Entry>"
+
+[[call]]
+on = "Node"
+name = "into_disk"
+returns = "the disk. The node is gone"
+example = "used by tests, to look at the files"
+rust = "fn(Node<D>) -> D"

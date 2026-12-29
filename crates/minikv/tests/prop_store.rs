@@ -32,6 +32,7 @@ fn fill(disk: &SimDisk, batches: &[Vec<Op>]) -> Vec<Vec<(Vec<u8>, Vec<u8>)>> {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(250))]
 
+    // rule: S2 v1
     #[test]
     fn s2_the_log_holds_one_numbered_frame_per_write(batches in batches()) {
         let disk = SimDisk::new();
@@ -49,6 +50,7 @@ proptest! {
 
     /// A crash can cut the log only after what was synced (decision 1). A cut there leaves
     /// the state after some whole write, and no synced one is missing.
+    // rule: S3 v1, S4 v1, S5 v1
     #[test]
     fn s3_s5_a_log_cut_after_the_sync_is_a_whole_number_of_writes(synced in batches(), later in batches(), cut in any::<prop::sample::Index>()) {
         let disk = SimDisk::new();
@@ -70,6 +72,7 @@ proptest! {
     }
 
     /// A crash can't take away synced bytes, so a cut among them is damage (decision 1).
+    // rule: S6 v1
     #[test]
     fn s6_a_log_cut_before_the_sync_is_reported(batches in batches(), cut in any::<prop::sample::Index>()) {
         let disk = SimDisk::new();
@@ -80,6 +83,7 @@ proptest! {
     }
 
     /// S6, as written: damage anywhere in the synced log is reported.
+    // rule: S6 v1
     #[test]
     fn s6_any_damaged_byte_is_reported(batches in batches(), at in any::<prop::sample::Index>(), flip in 1..=255u8) {
         let disk = SimDisk::new();
@@ -91,6 +95,7 @@ proptest! {
         prop_assert!(matches!(Store::open(disk), Err(Error::Corrupt(_))), "byte {} changed and open said nothing", at);
     }
 
+    // rule: S8 v1
     #[test]
     fn s8_compaction_changes_no_answer(before in batches(), after in batches()) {
         let (plain, compacted) = (SimDisk::new(), SimDisk::new());
@@ -110,6 +115,7 @@ proptest! {
         prop_assert_eq!((a.scan(b"", None), a.last_seq()), (b.scan(b"", None), b.last_seq()));
     }
 
+    // rule: S9 v1
     #[test]
     fn s9_any_log_opens_or_is_refused(junk in vec(any::<u8>(), 0..200), valid in batches(), at in any::<prop::sample::Index>()) {
         let disk = SimDisk::new();

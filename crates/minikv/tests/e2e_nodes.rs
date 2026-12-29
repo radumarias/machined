@@ -87,6 +87,7 @@ impl Drop for Cluster {
 const FIRST: Duration = Duration::from_secs(10);
 const AGAIN: Duration = Duration::from_secs(5);
 
+// rule: N1 v1, N2 v1, N3 v1
 #[test]
 fn n1_n2_no_acknowledged_write_is_lost_when_nodes_are_killed() {
     let mut c = Cluster::start("kill");
@@ -119,6 +120,7 @@ fn n1_n2_no_acknowledged_write_is_lost_when_nodes_are_killed() {
     }
 }
 
+// rule: N1 v1, N2 v1
 #[test]
 fn n1_every_node_restarts_at_once() {
     let mut c = Cluster::start("restart");
@@ -135,6 +137,7 @@ fn n1_every_node_restarts_at_once() {
     }
 }
 
+// rule: N4 v1
 #[test]
 fn n4_bad_input_stops_nothing() {
     let c = Cluster::start("bad");
@@ -152,6 +155,7 @@ fn n4_bad_input_stops_nothing() {
     assert!((0..3).all(|id| c.ask(id, "get b").as_deref() == Some("value 2")));
 }
 
+// rule: N1 v1, N3 v1
 #[test]
 fn n3_a_minority_does_not_say_ok() {
     let mut c = Cluster::start("minority");
@@ -167,6 +171,7 @@ fn n3_a_minority_does_not_say_ok() {
     c.write("put c 3", AGAIN);
 }
 
+// rule: N5 v1
 #[test]
 fn n5_a_plain_store_is_refused_and_stays_as_it_was() {
     let dir = std::env::temp_dir().join(format!("minikv-plain-{}", std::process::id()));
@@ -179,6 +184,7 @@ fn n5_a_plain_store_is_refused_and_stays_as_it_was() {
     assert!(put.status.success(), "N5: the store is locked now: {put:?}");
 }
 
+// rule: N5 v1
 #[test]
 fn n5_connections_beyond_the_limit_are_closed_and_idle_ones_end() {
     let c = Cluster::start("limits");

@@ -80,6 +80,7 @@ impl Cluster {
     }
 
     /// Runs one call on a node. If its disk failed, the node goes down.
+    // rule: R7 v1
     fn act(
         &mut self,
         id: NodeId,
@@ -113,6 +114,7 @@ impl Cluster {
         }
     }
 
+    // rule: R4 v1
     fn note_promise(&mut self, id: NodeId, env: &Envelope) -> Result<(), String> {
         let p = &mut self.members[id as usize].promises;
         let term = match &env.msg {
@@ -167,6 +169,7 @@ impl Cluster {
     }
 
     /// Stops a node, most often by cutting its power, and starts it again.
+    // rule: R4 v1
     pub fn restart(&mut self, id: NodeId, rng: Option<&mut Rng>) -> Result<(), String> {
         let peers = self.peers(id);
         let m = &mut self.members[id as usize];
@@ -200,6 +203,7 @@ impl Cluster {
         self.check(id)
     }
 
+    // rule: R1 v1, R2 v1, R3 v1
     fn check(&mut self, id: NodeId) -> Result<(), String> {
         let node = self.members[id as usize].node.as_ref().unwrap();
         let term = node.term();

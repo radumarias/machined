@@ -1,0 +1,40 @@
+# The models of a node and the lines it understands. This is the one place where they are written
+# down. `scripts/contracts.py write` makes the diagram and the tables in node.md from it.
+part = "node"
+# Public, because the program in main.rs starts a node with it. What it does is the first command below.
+also_public = ["run"]
+
+[[type]]
+name = "Status"
+says = "What a node says about itself."
+field = [
+  { name = "role", says = "leader, follower or candidate" },
+  { name = "term", says = "the number of the current term" },
+  { name = "commit index", says = "the last write it knows to be committed" },
+  { name = "applied index", says = "the last write that is in its own store" },
+]
+
+[[command]]
+say = "minikv <dir> node <id> <addr>,<addr>,..."
+answer = "starts the node and keeps running. `<id>` is its place in the list of addresses, from 0"
+example = "`minikv shop0 node 0 10.0.0.1:7000,10.0.0.2:7000,10.0.0.3:7000` starts the first of three nodes"
+
+[[command]]
+say = "put K V"
+answer = "`ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now. After `retry` the write may still happen, so sending it again can apply it twice"
+example = "`put milk 2` gives `ok 12`: it is entry 12 of the log"
+
+[[command]]
+say = "del K"
+answer = "the same as for `put`"
+example = "`del milk` gives `ok 13`"
+
+[[command]]
+say = "get K"
+answer = "`value V` or `none`, from this node's own store, which may be behind"
+example = "after `put milk 2`, `get milk` gives `value 2`"
+
+[[command]]
+say = "status"
+answer = "`<role> <term> <commit index> <applied index>`, with the role as `leader`, `follower` or `candidate`"
+example = "`leader 3 13 13`: it leads term 3, and all 13 entries are committed and applied"

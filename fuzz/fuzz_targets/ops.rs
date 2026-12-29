@@ -17,6 +17,7 @@ enum Call {
     Crash(u64),
 }
 
+// rule: S1 v1, S2 v1, S3 v1, S4 v1, S5 v1, S8 v1
 fuzz_target!(|calls: Vec<Call>| {
     let disk = SimDisk::new();
     let mut store = Store::open(disk.clone()).unwrap();

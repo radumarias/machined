@@ -28,6 +28,7 @@ fn settle(nodes: &mut [Node<SimDisk>], mut mail: Vec<Envelope>) {
     }
 }
 
+// rule: R5 v1
 #[test]
 fn an_election_and_a_write() {
     let disks = [SimDisk::new(), SimDisk::new(), SimDisk::new()];
@@ -46,6 +47,7 @@ fn an_election_and_a_write() {
     assert!(matches!(nodes[1].propose(b"y".to_vec()), Err(Error::Invalid(_))));
 }
 
+// rule: R5 v1
 #[test]
 fn a_lone_node_leads_and_commits() {
     let mut n = Node::open(0, vec![], SimDisk::new()).unwrap();
@@ -55,6 +57,7 @@ fn a_lone_node_leads_and_commits() {
     assert_eq!(n.commit_index(), 1);
 }
 
+// rule: R1 v1, R4 v1
 #[test]
 fn r1_one_vote_per_term_even_after_a_restart() {
     let disk = SimDisk::new();
@@ -70,6 +73,7 @@ fn r1_one_vote_per_term_even_after_a_restart() {
     assert_eq!(reply(n.step(ask(0)).unwrap()), Msg::Vote { term: 5, granted: true });
 }
 
+// rule: R3 v1
 #[test]
 fn r3_no_vote_for_a_shorter_log() {
     let mut n = node(1, &SimDisk::new());
@@ -80,6 +84,7 @@ fn r3_no_vote_for_a_shorter_log() {
     assert_eq!(reply(n.step(ask(2, 2)).unwrap()), Msg::Vote { term: 3, granted: true });
 }
 
+// rule: R2 v1, R6 v1
 #[test]
 fn r2_a_gap_is_refused_and_a_conflict_is_replaced() {
     let mut n = node(1, &SimDisk::new());
@@ -89,6 +94,7 @@ fn r2_a_gap_is_refused_and_a_conflict_is_replaced() {
     assert_eq!((n.last_index(), n.entry(2).unwrap().term), (2, 2));
 }
 
+// rule: R6 v1
 #[test]
 fn r6_an_old_append_removes_nothing() {
     let mut n = node(1, &SimDisk::new());
@@ -97,6 +103,7 @@ fn r6_an_old_append_removes_nothing() {
     assert_eq!(n.last_index(), 3);
 }
 
+// rule: R6 v1
 #[test]
 fn r6_commit_covers_only_what_the_message_proved() {
     let mut n = node(1, &SimDisk::new());
@@ -106,6 +113,7 @@ fn r6_commit_covers_only_what_the_message_proved() {
     assert_eq!(n.commit_index(), 1);
 }
 
+// rule: R4 v1
 #[test]
 fn r4_the_log_survives_a_crash() {
     let disk = SimDisk::new();
@@ -119,6 +127,7 @@ fn r4_the_log_survives_a_crash() {
     assert_eq!(n.entry(2).unwrap().term, 4);
 }
 
+// rule: R7 v1
 #[test]
 fn r7_a_disk_failure_stops_the_node() {
     let disk = SimDisk::new();
@@ -129,6 +138,7 @@ fn r7_a_disk_failure_stops_the_node() {
     assert!(matches!(n.step(append(3, (0, 0), &[3], 0)), Err(Error::Poisoned)));
 }
 
+// rule: R4 v1
 #[test]
 fn r4_a_restart_does_not_trust_what_a_failed_sync_left() {
     for fail_after in 0..6 {
@@ -147,6 +157,7 @@ fn r4_a_restart_does_not_trust_what_a_failed_sync_left() {
     }
 }
 
+// rule: R5 v1
 #[test]
 fn r5_a_majority_does_not_commit_an_older_term() {
     let disk = SimDisk::new();

@@ -4,6 +4,7 @@
 # Decision 5: the code is wrong, and the tests were blind
 
 * **Rules:** R3, R4
+* **Source:** [sim-decision-5](../sources/README.md#sim-decision-5)
 * **What failed:** no check. The reviewing agent found this by reading and then reproduced it.
 * **The case:** a sync of the `raft` file fails. The process restarts, but the machine stays up. `open` reads the file from memory, syncs it again, is told `Ok` and trusts it. Then the power goes, and an entry that the node had acknowledged is gone.
 

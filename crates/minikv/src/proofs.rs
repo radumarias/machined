@@ -10,6 +10,7 @@ fn any_slice<const N: usize>(bytes: &[u8; N]) -> &[u8] {
 }
 
 /// C2, C4: no panic, no overflow and no read out of bounds for any input of up to 12 bytes.
+// rule: C2 v1
 #[kani::proof]
 #[kani::unwind(14)]
 fn c2_decode_frame_is_total() {
@@ -20,6 +21,7 @@ fn c2_decode_frame_is_total() {
     }
 }
 
+// rule: C2 v1
 #[kani::proof]
 #[kani::unwind(22)]
 fn c2_decode_record_is_total() {
@@ -28,6 +30,7 @@ fn c2_decode_record_is_total() {
 }
 
 /// C1, C3: round trip and prefixes for any payload of up to 3 bytes.
+// rule: C1 v1, C3 v1
 #[kani::proof]
 #[kani::unwind(14)]
 fn c1_c3_frames() {

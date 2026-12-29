@@ -4,6 +4,7 @@
 # Decision 10: a hidden test was wrong
 
 * **Rule:** R5
+* **Source:** [sim-decision-10](../sources/README.md#sim-decision-10)
 * **What failed:** `a6_an_old_entry_on_a_majority_is_not_yet_committed`, one of the nine hidden tests, when they were opened.
 * **What happened:** the test asks a node to lead while that node still believes that it leads an older term. So nothing happens, and the test looks for an entry that was never sent.
 

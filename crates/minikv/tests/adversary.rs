@@ -22,6 +22,7 @@ use testkit::{Rng, SimDisk};
 /// log was promised. If the process ends in between, the next one finds the new note in the
 /// system's memory, takes it for durable, and answers `sync` with Ok without a single disk
 /// call. A power cut then takes the note away, and damage to the synced write looks like a torn one.
+// rule: S6 v1
 #[test]
 fn s6_a_sync_after_a_restart_trusts_a_note_that_is_not_on_the_disk() {
     let disk = SimDisk::new();
@@ -53,6 +54,7 @@ fn s6_a_sync_after_a_restart_trusts_a_note_that_is_not_on_the_disk() {
 /// idle one. The first write a node applies needs three new handles (`store.tmp`, the folder, `wal`).
 /// If garbage connections hold them all, that counts as a failed disk and the node exits.
 /// The limit is lowered here to keep the test small. It also happens with 1,024, a usual default.
+// rule: N4 v1
 #[test]
 fn n4_garbage_on_many_connections_stops_a_node() {
     let mut c = Cluster::start("handles", Some(128));
@@ -68,6 +70,7 @@ fn n4_garbage_on_many_connections_stops_a_node() {
 
 /// N3. The same cause without a crash: a leader whose handles are used up takes no new client, but
 /// keeps leading. All three nodes are up, and nobody can write for as long as the garbage stays.
+// rule: N3 v1
 #[test]
 fn n3_a_leader_that_garbage_made_deaf_goes_on_leading() {
     let c = Cluster::start("deaf", Some(128));
@@ -82,6 +85,7 @@ fn n3_a_leader_that_garbage_made_deaf_goes_on_leading() {
 /// `retry` after a second, and never drops one. When the majority is back, all of it has to be
 /// copied, one batch per round trip, before a new write can commit. The client's writes hear
 /// `retry` until then, and the time grows with the length of the outage.
+// rule: N3 v1, N5 v1
 #[test]
 fn n3_writes_queued_while_the_majority_was_away_block_the_new_ones() {
     const CLIENTS: usize = 600;
@@ -116,6 +120,7 @@ fn n3_writes_queued_while_the_majority_was_away_block_the_new_ones() {
 
 /// S3, S4: every pair of disk errors or power cuts, with a restart of the process or of the
 /// machine after the first, and new work after it.
+// rule: S3 v1, S4 v1
 #[test]
 fn s3_s4_two_failures_with_a_restart_between_lose_nothing() {
     fn work(s: &mut Store<SimDisk>, plan: &str) -> u64 {
@@ -162,6 +167,7 @@ fn s3_s4_two_failures_with_a_restart_between_lose_nothing() {
 }
 
 /// R4, R7: after any failure and restart, one damaged byte in either file is reported or harmless.
+// rule: R4 v1, R7 v1
 #[test]
 fn r7_damage_after_a_failed_disk_never_takes_an_acknowledged_entry() {
     let open = |disk: &SimDisk| Node::open(1, vec![0, 2], disk.clone());
@@ -205,6 +211,7 @@ fn r7_damage_after_a_failed_disk_never_takes_an_acknowledged_entry() {
 }
 
 /// G3, G4: a sink that panics takes only its own caller with it.
+// rule: G3 v1, G4 v1
 #[test]
 fn g3_a_sink_that_panics_leaves_no_thread_waiting() {
     struct Bomb;
@@ -229,6 +236,7 @@ fn g3_a_sink_that_panics_leaves_no_thread_waiting() {
 
 /// N1, N3: a leader that stands still, but keeps its connections, is replaced. When it goes on
 /// it may not say `ok` to a write that the others never got.
+// rule: N1 v1, N3 v1
 #[test]
 fn n1_a_paused_leader_is_replaced_and_says_nothing_wrong() {
     let c = Cluster::start("pause", None);
@@ -247,6 +255,7 @@ fn n1_a_paused_leader_is_replaced_and_says_nothing_wrong() {
 }
 
 /// N2: a node whose store was compacted by hand while it was down applies nothing twice.
+// rule: N2 v1
 #[test]
 fn n2_a_node_goes_on_after_its_store_was_compacted() {
     let mut c = Cluster::start("compact", None);

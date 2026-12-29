@@ -53,10 +53,12 @@ fn crc_update(crc: u32, data: &[u8]) -> u32 {
 }
 
 /// The length is covered too, so a damaged one can't pass for a shorter valid frame (C4).
+// rule: C4 v1
 fn frame_crc(len: [u8; 4], payload: &[u8]) -> u32 {
     !crc_update(crc_update(!0, &len), payload)
 }
 
+// rule: C1 v1, C6 v1
 pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, CodecError> {
     if payload.len() > MAX_PAYLOAD {
         return Err(CodecError::TooLarge);
@@ -70,6 +72,7 @@ pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, CodecError> {
 }
 
 /// The payload of the first frame in `buf`, and the number of bytes the frame takes.
+// rule: C1 v1, C3 v1, C4 v1
 pub fn decode_frame(buf: &[u8]) -> Result<(&[u8], usize), CodecError> {
     let mut rest = buf;
     let len_bytes: [u8; 4] = take_array(&mut rest).ok_or(CodecError::Incomplete)?;
@@ -87,6 +90,7 @@ pub fn decode_frame(buf: &[u8]) -> Result<(&[u8], usize), CodecError> {
 }
 
 /// The payload for a frame, without the frame.
+// rule: C1 v1, C6 v1
 pub fn encode_record(rec: &Record) -> Result<Vec<u8>, CodecError> {
     let mut out = rec.seq.to_le_bytes().to_vec();
     out.extend((rec.ops.len() as u32).to_le_bytes());
@@ -116,6 +120,7 @@ pub fn encode_record(rec: &Record) -> Result<Vec<u8>, CodecError> {
     Ok(out)
 }
 
+// rule: C5 v1
 pub fn decode_record(payload: &[u8]) -> Result<Record, CodecError> {
     // `encode_record` never makes a longer one, so it isn't a valid form (C5).
     if payload.len() > MAX_PAYLOAD {
@@ -124,6 +129,7 @@ pub fn decode_record(payload: &[u8]) -> Result<Record, CodecError> {
     parse_record(payload).ok_or(CodecError::Corrupt)
 }
 
+// rule: C2 v1, C5 v1
 fn parse_record(mut rest: &[u8]) -> Option<Record> {
     let seq = u64::from_le_bytes(take_array(&mut rest)?);
     let count = u32::from_le_bytes(take_array(&mut rest)?);
@@ -135,6 +141,7 @@ fn parse_record(mut rest: &[u8]) -> Option<Record> {
     rest.is_empty().then_some(Record { seq, ops })
 }
 
+// rule: C5 v1
 fn take_op(rest: &mut &[u8]) -> Option<Op> {
     let [tag] = take_array(rest)?;
     let key_len = u16::from_le_bytes(take_array(rest)?);
@@ -157,6 +164,7 @@ fn valid_key(key: &[u8]) -> bool {
     (1..=MAX_KEY).contains(&key.len())
 }
 
+// rule: C2 v1
 fn take<'a>(rest: &mut &'a [u8], n: usize) -> Option<&'a [u8]> {
     let (head, tail) = rest.split_at_checked(n)?;
     *rest = tail;

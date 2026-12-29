@@ -4,6 +4,7 @@ use minikv::codec::{self, Op, Record};
 use minikv::store::{Error, Store};
 use testkit::{store_sim::random_op, to_ref, Rng, SimDisk};
 
+// rule: C1 v1
 #[test]
 fn the_same_bytes() {
     for seed in 0..3000 {
@@ -21,6 +22,7 @@ fn the_same_bytes() {
     }
 }
 
+// rule: S1 v1, S2 v1, S5 v1
 #[test]
 fn the_same_answers() {
     for seed in 0..400 {

@@ -11,6 +11,7 @@ SHA-256 of the file, committed before any code:
 ```
 
 The file joined this folder after the code was finished, with this hash. `git log` shows both
-commits. One helper changed afterwards, see [decision 10](../decisions/0010-the-hidden-test-made-the-same-mistake.md).
+commits. Two things changed afterwards: one helper, see [decision 10](../decisions/0010-the-hidden-test-made-the-same-mistake.md),
+and the comments that name the rule of each test.
 
 In a real project, keep hidden tests in a repository or a CI secret that the agent can't read.

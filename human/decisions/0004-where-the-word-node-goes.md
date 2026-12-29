@@ -4,6 +4,7 @@
 # Decision 4: the contract contradicted itself
 
 * **Rules:** sections 5 and 6
+* **Source:** [sim-decision-4](../sources/README.md#sim-decision-4)
 * **What failed:** all four end-to-end tests with real nodes. No node ever started.
 * **Why:** section 6 said `minikv node <dir> <id> ...`. Section 5 puts the folder first for every other command, and the test did the same. The author agent followed section 6, saw the clash, and did not accept both forms, "because that would hide the contradiction".
 

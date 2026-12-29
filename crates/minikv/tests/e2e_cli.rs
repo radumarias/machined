@@ -30,6 +30,7 @@ impl Drop for Dir {
     }
 }
 
+// rule: E1 v1
 #[test]
 fn commands_work_across_runs() {
     let d = Dir::new("commands");
@@ -44,6 +45,7 @@ fn commands_work_across_runs() {
     assert_eq!(d.run(&["nonsense"]).status.code(), Some(2));
 }
 
+// rule: S6 v1
 #[test]
 fn a_damaged_log_is_an_error_not_an_empty_store() {
     let d = Dir::new("damage");
@@ -58,6 +60,7 @@ fn a_damaged_log_is_an_error_not_an_empty_store() {
     assert!(!out.stderr.is_empty());
 }
 
+// rule: E1 v1
 #[test]
 fn what_was_acknowledged_survives_kill_9() {
     let d = Dir::new("kill");
@@ -98,6 +101,7 @@ fn what_was_acknowledged_survives_kill_9() {
     }
 }
 
+// rule: E1 v1
 #[test]
 fn e1_folders_can_be_created_at_the_same_moment() {
     for round in 0..30 {

@@ -4,6 +4,7 @@
 # Decision 1: the test was wrong, not the code
 
 * **Rules:** S3, S6
+* **Source:** [sim-decision-1](../sources/README.md#sim-decision-1)
 * **What failed:** `s3_s5_a_cut_log_is_a_whole_number_of_writes`. Smallest case: one synced write, log cut to 0 bytes. The test expected an empty store. The store said `Corrupt`.
 * **What the author agent said:** S6 forbids losing synced writes silently, and a crash can't remove synced bytes. So this cut is damage. It changed nothing and asked.
 

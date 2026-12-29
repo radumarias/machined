@@ -72,16 +72,19 @@ fn check(threads: usize, preemptions: Option<usize>, fail_at: Option<usize>) {
     });
 }
 
+// rule: G1 v1, G2 v1, G3 v1
 #[test]
 fn two_threads() {
     check(2, None, None);
 }
 
+// rule: G1 v1, G2 v1, G3 v1
 #[test]
 fn three_threads() {
     check(3, Some(2), None);
 }
 
+// rule: G1 v1, G3 v1, G4 v1
 #[test]
 fn two_threads_and_a_failing_sink() {
     for fail_at in 1..=4 {

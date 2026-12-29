@@ -4,6 +4,7 @@
 # Decision 6: the rule promised too much
 
 * **Rule:** S6
+* **Source:** [sim-decision-6](../sources/README.md#sim-decision-6)
 * **What failed:** no check. The reviewing agent damaged two files at once, the log and the note of how much of it is synced, and synced writes vanished without an error.
 
 **Decision: the rule changes.** It now promises this for damage in one place only. Two files damaged at the

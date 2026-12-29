@@ -28,6 +28,7 @@ pub fn random_op(rng: &mut Rng) -> Op {
 }
 
 /// S1, S3 and S4 after a reopen: the state is that of some prefix `p` in `at_least..=written`.
+// rule: S3 v1, S4 v1
 pub fn check_recovered(store: &Store<SimDisk>, model: &mut reference::Store, at_least: u64) -> Result<u64, String> {
     let p = store.last_seq();
     ensure!(p >= at_least, "S4: synced write {at_least} is lost, only {p} came back");
@@ -37,6 +38,7 @@ pub fn check_recovered(store: &Store<SimDisk>, model: &mut reference::Store, at_
     Ok(p)
 }
 
+// rule: S1 v1, S2 v1, S7 v1, S8 v1
 pub fn run(seed: u64) -> Result<Stats, String> {
     let mut rng = Rng::new(seed);
     let mut stats = Stats::default();

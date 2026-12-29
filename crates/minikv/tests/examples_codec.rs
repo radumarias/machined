@@ -5,12 +5,14 @@ fn put(k: &[u8], v: &[u8]) -> Op {
     Op::Put { key: k.to_vec(), value: v.to_vec() }
 }
 
+// rule: C1 v1
 #[test]
 fn c1_crc_matches_the_published_check_value() {
     assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
     assert_eq!(crc32(b""), 0);
 }
 
+// rule: C1 v1
 #[test]
 fn c1_a_frame_has_the_documented_bytes() {
     let frame = encode_frame(b"hi").unwrap();
@@ -21,6 +23,7 @@ fn c1_a_frame_has_the_documented_bytes() {
     assert_eq!(decode_frame(&frame), Ok((&b"hi"[..], 10)));
 }
 
+// rule: C1 v1
 #[test]
 fn c1_a_record_has_the_documented_bytes() {
     let rec = Record { seq: 7, ops: vec![put(b"k", b"vv"), Op::Delete { key: b"x".to_vec() }] };
@@ -29,6 +32,7 @@ fn c1_a_record_has_the_documented_bytes() {
     assert_eq!(decode_record(&bytes), Ok(rec));
 }
 
+// rule: C1 v1
 #[test]
 fn c1_frames_can_follow_each_other() {
     let mut buf = encode_frame(b"first").unwrap();
@@ -38,6 +42,7 @@ fn c1_frames_can_follow_each_other() {
     assert_eq!(decode_frame(&buf[used..]), Ok((&b""[..], 8)));
 }
 
+// rule: C3 v1
 #[test]
 fn c3_a_cut_frame_is_incomplete() {
     let frame = encode_frame(b"hello").unwrap();
@@ -46,6 +51,7 @@ fn c3_a_cut_frame_is_incomplete() {
     }
 }
 
+// rule: C4 v1
 #[test]
 fn c4_a_changed_byte_is_corrupt() {
     let mut frame = encode_frame(b"hello").unwrap();
@@ -53,11 +59,13 @@ fn c4_a_changed_byte_is_corrupt() {
     assert_eq!(decode_frame(&frame), Err(CodecError::Corrupt));
 }
 
+// rule: C4 v1
 #[test]
 fn c4_an_absurd_length_is_corrupt() {
     assert_eq!(decode_frame(&[0xFF, 0xFF, 0xFF, 0xFF]), Err(CodecError::Corrupt));
 }
 
+// rule: C5 v1
 #[test]
 fn c5_trailing_bytes_are_corrupt() {
     let mut bytes = encode_record(&Record { seq: 1, ops: vec![put(b"k", b"v")] }).unwrap();
@@ -65,6 +73,7 @@ fn c5_trailing_bytes_are_corrupt() {
     assert_eq!(decode_record(&bytes), Err(CodecError::Corrupt));
 }
 
+// rule: C6 v1
 #[test]
 fn c6_limits() {
     assert!(encode_frame(&vec![0; MAX_PAYLOAD]).is_ok());

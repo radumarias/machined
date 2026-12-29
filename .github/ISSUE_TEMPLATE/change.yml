@@ -1,0 +1,44 @@
+name: A change
+description: Something new or different. Start here, before any code.
+title: "<what a user will notice>"
+body:
+  - type: markdown
+    attributes:
+      value: You only have to fill in the brief. An agent proposes the rest, and you correct and accept it. You can also say all of this to the agent, and it fills in the form.
+  - type: textarea
+    id: brief
+    attributes:
+      label: Brief
+      description: What do you want, for whom, and why? A few sentences in your own words.
+    validations: { required: true }
+  - type: textarea
+    id: examples
+    attributes:
+      label: For example
+      description: One or two everyday examples. Pictures and Mermaid diagrams are welcome.
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: Given ..., when ..., then ..., with real values. Three to eight. Another agent turns them into tests that the coding agent never sees.
+      placeholder: "1. **Given** a store with milk = 2, **when** I put milk = 3, **then** get milk gives 3."
+  - type: textarea
+    id: contract
+    attributes:
+      label: Contract
+      description: A link to the proposed text, or the text itself. Goal, models and calls, rules, constraints, when things fail, out of scope.
+  - type: textarea
+    id: guesses
+    attributes:
+      label: Guesses
+      description: What the agent filled in because the brief didn't say it. The most expensive one first. This is the part to read.
+  - type: textarea
+    id: clashes
+    attributes:
+      label: Clashes
+      description: What the checking agent found against the rules, decisions and code that exist.
+  - type: dropdown
+    id: accepted
+    attributes:
+      label: Accepted
+      options: ["Not yet", "Yes, by a person"]
