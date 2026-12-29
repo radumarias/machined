@@ -3,15 +3,25 @@
 use minikv::codec::Op;
 use minikv::disk::Disk;
 use minikv::store::{Error, Store};
-use testkit::store_sim::random_op;
-use testkit::{Rng, SimDisk};
+use testkit::store_sim::random_op_at;
+use testkit::{Rng, SimClock, SimDisk};
 
 type Pairs = Vec<(Vec<u8>, Vec<u8>)>;
+
+/// The stores are made at this moment. It is later than the computer's, so that `repair`, which asks that one,
+/// finds no key ended.
+const NOW: u64 = 4_000_000_000_000;
+
+/// What the store on this disk has now and at two later moments, when some of its keys have ended.
+fn seen(disk: &SimDisk) -> Vec<Pairs> {
+    let at = |now| Store::open_with_clock(disk.fork(), SimClock::at(now).for_store()).unwrap().scan(b"", None);
+    [NOW, NOW + 1500, NOW + 4000].into_iter().map(at).collect()
+}
 
 struct Made {
     disk: SimDisk,
     /// The state after each write, from none on.
-    states: Vec<Pairs>,
+    states: Vec<Vec<Pairs>>,
     /// How many writes the snapshot has.
     compacted: usize,
     /// Where each write after those ends in the log.
@@ -22,12 +32,12 @@ struct Made {
 
 fn make(rng: &mut Rng) -> Made {
     let disk = SimDisk::new();
-    let mut s = Store::open(disk.clone()).unwrap();
-    let mut made = Made { disk: disk.clone(), states: vec![vec![]], compacted: 0, ends: vec![], synced: 0 };
+    let mut s = Store::open_with_clock(disk.clone(), SimClock::at(NOW).for_store()).unwrap();
+    let mut made = Made { disk: disk.clone(), states: vec![seen(&disk)], compacted: 0, ends: vec![], synced: 0 };
     for _ in 0..1 + rng.below(14) {
-        let ops: Vec<Op> = (0..1 + rng.below(3)).map(|_| random_op(rng)).collect();
+        let ops: Vec<Op> = (0..1 + rng.below(3)).map(|_| random_op_at(rng, NOW)).collect();
         s.write(ops).unwrap();
-        made.states.push(s.scan(b"", None));
+        made.states.push(seen(&disk));
         made.ends.push(disk.file("wal").unwrap().len());
         if rng.percent(30) {
             s.sync().unwrap();
@@ -76,7 +86,7 @@ fn damage(made: &Made, rng: &mut Rng) -> usize {
     }
 }
 
-// rule: S16 v1, S17 v1, S18 v2, S19 v1, S20 v2
+// rule: S12 v1, S16 v1, S17 v1, S18 v2, S19 v1, S20 v2
 #[test]
 fn s16_after_any_damage_every_write_before_it_is_there() {
     for seed in 0..3000 {
@@ -103,8 +113,8 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
         }
         let (s, aside) = Store::repair(disk.clone()).unwrap_or_else(|e| panic!("seed {seed}: {e:?}"));
         assert_eq!(s.last_seq(), kept as u64, "S16: seed {seed}");
-        assert_eq!(s.scan(b"", None), made.states[kept], "S16: seed {seed}");
         drop(s);
+        assert_eq!(seen(disk), made.states[kept], "S16, S12: seed {seed}");
 
         if !stopped {
             match (&aside, opened) {
@@ -131,7 +141,7 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
 
         disk.crash_losing_all();
         let mut s = Store::open(disk.clone()).unwrap_or_else(|e| panic!("S19: seed {seed}: {e:?}"));
-        assert_eq!((s.last_seq(), s.scan(b"", None)), (kept as u64, made.states[kept].clone()), "S19: seed {seed}");
+        assert_eq!((s.last_seq(), seen(disk)), (kept as u64, made.states[kept].clone()), "S19: seed {seed}");
         assert_eq!(s.put(b"next", b"1").unwrap(), kept as u64 + 1);
     }
 }

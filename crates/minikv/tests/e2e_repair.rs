@@ -116,6 +116,25 @@ fn s18_a_good_store_and_one_with_a_damaged_compaction() {
     assert_eq!(d.read("snapshot.damaged-1"), snapshot);
 }
 
+// rule: S12 v1, S16 v1
+#[test]
+fn s12_a_login_ends_on_time_also_after_a_repair() {
+    let d = Dir::new("times");
+    let start = std::time::Instant::now();
+    d.ok(&["put", "session", "anna", "ttl", "4"]);
+    d.ok(&["put", "milk", "2"]);
+    d.ok(&["put", "eggs", "12"]);
+    d.change("wal", |b| *b.last_mut().unwrap() ^= 1);
+    assert_eq!(d.run(&["repair"]).1, "ok 2\n");
+    let there = d.run(&["get", "session"]);
+    if start.elapsed().as_millis() < 4000 {
+        assert_eq!(there, (0, "anna\n".into(), String::new()));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(4100).saturating_sub(start.elapsed()));
+    assert_eq!(d.run(&["get", "session"]), (1, String::new(), String::new()));
+    assert_eq!(d.ok(&["scan"]), "milk\t2\n");
+}
+
 // rule: S21 v2
 #[test]
 fn s21_a_mistyped_folder_is_an_error_and_not_a_new_store() {

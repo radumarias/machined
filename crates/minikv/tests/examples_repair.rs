@@ -2,7 +2,7 @@
 use minikv::codec::decode_frame;
 use minikv::disk::Disk;
 use minikv::store::{Error, SetAside, Store};
-use testkit::{Rng, SimDisk};
+use testkit::{Rng, SimClock, SimDisk};
 
 const FILES: [&str; 4] = ["wal", "wal.synced", "snapshot", "store.tmp"];
 type Pairs = Vec<(Vec<u8>, Vec<u8>)>;
@@ -182,6 +182,45 @@ fn s16_in_the_middle_of_a_compaction_one_good_file_is_enough() {
         assert!(repaired(&snapshot, 10).is_some());
     }
     assert!(seen > 0, "no stop left both files, so this shows nothing");
+}
+
+/// The login has ten minutes left, wherever it is written and whatever `repair` had to do.
+// rule: S12 v1, S16 v1
+#[test]
+fn s12_repair_keeps_the_moment_at_which_a_key_ends() {
+    const NOON: u64 = 4_000_000_000_000;
+    for (compacted, damaged) in [(false, "wal"), (true, "wal"), (false, "wal.synced"), (true, "wal.synced")] {
+        let (disk, clock) = (SimDisk::new(), SimClock::at(NOON));
+        let mut s = Store::open_with_clock(disk.clone(), clock.for_store()).unwrap();
+        s.put_ttl(b"session", b"anna", 1800).unwrap();
+        s.put(b"milk", b"2").unwrap();
+        if compacted {
+            s.compact().unwrap();
+        }
+        s.put_ttl(b"code", b"1234", 60).unwrap();
+        s.put(b"eggs", b"12").unwrap();
+        s.sync().unwrap();
+        drop(s);
+        match damaged {
+            "wal" => damage_frame(&disk, frame_ends(&disk).len() - 1),
+            _ => disk.set_file(damaged, b"?".to_vec()),
+        }
+        let kept = if damaged == "wal" { 3 } else { 4 };
+        let (s, aside) = Store::repair(disk.clone()).unwrap();
+        assert_eq!((s.last_seq(), aside.is_some()), (kept, true));
+        drop(s);
+        disk.crash_losing_all();
+        let there = |seconds: u64, key: &[u8]| {
+            let clock = SimClock::at(NOON + seconds * 1000 - 1);
+            let before = Store::open_with_clock(disk.fork(), clock.for_store()).unwrap().get(key).is_some();
+            clock.wait(1);
+            (before, Store::open_with_clock(disk.fork(), clock.for_store()).unwrap().get(key).is_some())
+        };
+        let what = format!("{damaged} damaged, compacted: {compacted}");
+        assert_eq!(there(60, b"code"), (true, false), "S12: {what}");
+        assert_eq!(there(1800, b"session"), (true, false), "S12: {what}");
+        assert_eq!(there(1800, b"milk"), (true, true), "S12: {what}");
+    }
 }
 
 /// Damage after the last sync looks like a torn write, and `open` cuts it off without a word.
