@@ -1,0 +1,15 @@
+repair-1-one-name: always the same name for the old file, so the second repair overwrites the first
+Caught by: repair-again
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.966186575 +0000
+@@ -198,7 +198,7 @@
+                 let mut copy = String::new();
+                 for n in 1.. {
+                     copy = format!("{name}.damaged-{n}");
+-                    if s.disk.read(&copy)?.is_none() {
++                    if n == 1 {
+                         break;
+                     }
+                 }

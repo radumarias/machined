@@ -1,0 +1,21 @@
+repair-4-skips-bad: leaves out the bad write and keeps what comes after it
+Caught by: repair-example
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.985666347 +0000
+@@ -179,7 +179,13 @@
+         };
+         let mut rest = log;
+         let mut before = None;
+-        while let Ok((payload, used)) = decode_frame(rest) {
++        while !rest.is_empty() {
++            let Ok((payload, used)) = decode_frame(rest) else {
++                rest = &rest[1..];
++                (before, last) = (before.map(|b| b + 1), last + 1);
++                while !rest.is_empty() && decode_frame(rest).is_err() { rest = &rest[1..]; }
++                continue;
++            };
+             let Ok(rec) = decode_record(payload) else { break };
+             if before.is_some_and(|b: u64| b.checked_add(1) != Some(rec.seq)) || rec.seq > last + 1 {
+                 break;

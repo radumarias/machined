@@ -1,0 +1,15 @@
+count-3-text: compares keys as text, so different broken bytes look the same
+Caught by: count-bytes
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.826020090 +0000
+@@ -305,7 +305,7 @@
+     pub fn count(&self, prefix: &[u8]) -> usize {
+         let now = now();
+         let from = (Bound::Included(prefix), Bound::Unbounded);
+-        self.map.range::<[u8], _>(from).take_while(|(k, _)| k.starts_with(prefix)).filter(|(_, e)| alive(e, now)).count()
++        self.map.range::<[u8], _>(from).filter(|(k, _)| String::from_utf8_lossy(k).starts_with(&*String::from_utf8_lossy(prefix))).filter(|(_, e)| alive(e, now)).count()
+     }
+ 
+     /// The number of the last write, 0 when there is none.

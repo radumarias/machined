@@ -1,0 +1,17 @@
+count-6-damage-is-zero: a damaged store counts as empty
+Caught by: count-damage
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:57.846775729 +0000
+@@ -117,6 +117,10 @@
+         out.flush()?;
+         return Ok(ExitCode::SUCCESS);
+     }
++    if let (Command::Count(_), Err(_)) = (&command, Store::open(FsDisk::open(dir)?)) {
++        writeln!(out, "0")?;
++        return Ok(ExitCode::SUCCESS);
++    }
+     let mut store = Store::open(FsDisk::open(dir)?)?;
+     match command {
+         Command::Get(key) => get(&store, key, &mut out),

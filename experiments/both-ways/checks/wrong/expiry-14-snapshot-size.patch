@@ -1,0 +1,18 @@
+expiry-14-snapshot-size: the record of a compacted ttl key is bigger, so a large one can never be compacted
+Caught by: ttl-large
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.959804094 +0000
+@@ -280,7 +280,10 @@
+             let (key, value) = (key.clone(), entry.0.clone());
+             let op = match entry.1 {
+                 None => Op::Put { key, value },
+-                Some(until) => Op::PutUntil { key, value, until },
++                Some(until) => {
++                    record_frame(&Record { seq: 0, ops: vec![Op::PutUntil { key: key.clone(), value: [&value[..], b"12345678"].concat(), until }] }).map_err(|_| Error::Invalid("a pair is too large"))?;
++                    Op::PutUntil { key, value, until }
++                }
+             };
+             snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
+         }

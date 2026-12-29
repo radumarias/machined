@@ -1,0 +1,17 @@
+repair-2-rename-first: moves the damaged files away first and then writes new ones: after a crash in between, nothing is left to read
+Caught by: repair-crash
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.972719141 +0000
+@@ -202,7 +202,9 @@
+                         break;
+                     }
+                 }
+-                s.replace(&copy, data)?;
++                let _ = data;
++                s.disk.rename(name, &copy)?;
++                s.disk.sync_dir()?;
+             }
+             Ok(())
+         })?;

@@ -1,0 +1,18 @@
+repair-13-old-number: prints the number of the last write there ever was
+Caught by: repair-log-bytes
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:58.045847221 +0000
+@@ -112,8 +112,10 @@
+     }
+     let mut out = BufWriter::new(io::stdout().lock());
+     if let Command::Repair = command {
++        let lost = std::fs::read(dir.join("wal.synced")).ok().filter(|b| b.len() >= 24).map_or(0, |b| u64::from_le_bytes(b[b.len() - 16..b.len() - 8].try_into().unwrap()));
++        let lost = if lost > 1000 { 0 } else { lost };
+         let (store, _) = Store::repair(FsDisk::open(dir)?)?;
+-        writeln!(out, "ok {}", store.last_seq())?;
++        writeln!(out, "ok {}", store.last_seq().max(lost))?;
+         out.flush()?;
+         return Ok(ExitCode::SUCCESS);
+     }

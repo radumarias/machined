@@ -1,0 +1,15 @@
+expiry-13-far-end-dropped: takes an end that is more than half an hour away for a broken clock and drops the key
+Caught by: ttl-clock-back
+
+diff -ru a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+--- a/crates/minikv/src/store.rs	2026-12-29 09:30:15.681446314 +0000
++++ b/crates/minikv/src/store.rs	2026-12-29 09:36:57.953537814 +0000
+@@ -37,7 +37,7 @@
+ }
+ 
+ fn alive(entry: &Entry, now: u64) -> bool {
+-    entry.1.is_none_or(|until| now < until)
++    entry.1.is_none_or(|until| now < until && until - now <= 1800 * 1000)
+ }
+ 
+ #[derive(Debug)]

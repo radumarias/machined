@@ -72,14 +72,14 @@ cargo-mutants 27.1 changes the code in small ways and runs the tests. The number
 
 | Check | Good runs | Middle time |
 |---|---:|---:|
-| deep | 29 | 284 s |
-| quick | 40 | 77 s |
-| compare | 33 | 63 s |
-| hidden | 25 | 8 s |
-| review | 7 | 4 s |
+| deep | 46 | 293 s |
+| quick | 60 | 82 s |
+| compare | 52 | 65 s |
+| hidden | 46 | 9 s |
+| review | 12 | 4 s |
 | test | 3 | 91 s |
 
-54 runs so far, 399 minutes as GitHub counts them, about $2.39 at list price.
+80 runs so far, 641 minutes as GitHub counts them, about $3.85 at list price.
 
 ### Agents
 

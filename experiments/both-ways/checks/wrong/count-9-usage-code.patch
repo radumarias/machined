@@ -1,0 +1,15 @@
+count-9-usage-code: a wrong command now ends with exit code 1
+Caught by: old-commands
+
+diff -ru a/crates/minikv/src/main.rs b/crates/minikv/src/main.rs
+--- a/crates/minikv/src/main.rs	2026-12-29 09:30:15.681777221 +0000
++++ b/crates/minikv/src/main.rs	2026-12-29 09:36:57.866756254 +0000
+@@ -47,7 +47,7 @@
+         [_, b"compact"] => Command::Compact,
+         [_, b"load"] => Command::Load,
+         [_, b"node", id, addrs] => return node(args[0].as_ref(), id, addrs),
+-        _ => return wrong_usage(USAGE),
++        _ => { wrong_usage(USAGE); return ExitCode::from(1) }
+     };
+     run(args[0].as_ref(), command).unwrap_or_else(store_error)
+ }

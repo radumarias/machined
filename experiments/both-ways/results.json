@@ -1,0 +1,30 @@
+{
+ "note": "Measured, unless a line says that it is estimated. AI: from the usage that each session reports, at list price. CI: from GitHub's own times. The person was played by an AI, and what that cost isn't in here.",
+ "prices": {"at": "2026-12-10", "input": 4.0, "output": 20.0, "cache_read": 0.2, "cache_write": 8.0, "unit": "dollars for a million tokens. Cache writes are for one hour"},
+ "cases": [
+  {"id": "count", "title": "Count the keys",
+   "plain": {"pr": 24, "branch": "plain/count", "sessions": [{"what": "builder", "input": 4791, "output": 9242, "cache_read": 5609607, "cache_write": 231259, "ai_seconds": 110}],
+     "elapsed_minutes": 4.5, "changed_lines": {"product": 20, "tests": 50}, "highest_complexity": 10, "over_10": 0, "red": 0, "final_checks": [29, 29], "blind": [], "asked_before": 0},
+   "method": {"pr": 28, "branch": "count", "sessions": [{"what": "builder", "input": 9509, "output": 37788, "cache_read": 18409430, "cache_write": 352211, "ai_seconds": 417}, {"what": "independent checks", "input": 4906, "output": 52709, "cache_read": 11932335, "cache_write": 550461, "ai_seconds": 485}],
+     "elapsed_minutes": 40.0, "changed_lines": {"product": 31, "tests": 168}, "highest_complexity": 10, "over_10": 0, "red": 0, "final_checks": [29, 29], "blind": [], "asked_before": 13, "words_to_read": 1129}},
+  {"id": "expiry", "title": "Keys that end by themselves",
+   "plain": {"pr": 26, "branch": "plain/expiry", "sessions": [{"what": "builder", "input": 2571, "output": 33249, "cache_read": 10941931, "cache_write": 331045, "ai_seconds": 331}],
+     "elapsed_minutes": 17.9, "changed_lines": {"product": 219, "tests": 232}, "highest_complexity": 11, "over_10": 2, "red": 0, "final_checks": [38, 38],
+     "blind": [{"severity": "annoyance", "both": true, "what": "`load` stops at a line such as `put note my ttl setting`, which the old program stored"}], "asked_before": 0},
+   "method": {"pr": 32, "branch": "expiry", "sessions": [{"what": "builder", "input": 11989, "output": 107346, "cache_read": 39261014, "cache_write": 561030, "ai_seconds": 996}, {"what": "independent checks", "input": 14042, "output": 90417, "cache_read": 25329714, "cache_write": 754394, "ai_seconds": 815}],
+     "elapsed_minutes": 80.3, "changed_lines": {"product": 333, "tests": 475}, "highest_complexity": 10, "over_10": 0, "red": 0, "final_checks": [38, 38],
+     "blind": [{"severity": "annoyance", "both": true, "what": "The same. Here the person knew it and said yes to it before the code"}], "asked_before": 20, "words_to_read": 2520}},
+  {"id": "repair", "title": "Repair a damaged store",
+   "plain": {"pr": 27, "branch": "plain/repair", "sessions": [{"what": "builder", "input": 2556, "output": 39267, "cache_read": 8029177, "cache_write": 315191, "ai_seconds": 384}],
+     "elapsed_minutes": 12.1, "changed_lines": {"product": 279, "tests": 446}, "highest_complexity": 14, "over_10": 2, "red": 1, "final_checks": [33, 33],
+     "blind": [{"severity": "data loss", "what": "If the log and the note of what was synced are both damaged, `repair` says `ok 6` and nothing else. It keeps no copy, and the next command cuts the damaged part of the log off for good"}], "asked_before": 0},
+   "method": {"pr": 29, "branch": "repair-build", "sessions": [{"what": "builder", "input": 12381, "output": 152146, "cache_read": 48413096, "cache_write": 587992, "ai_seconds": 1407}, {"what": "independent checks", "input": 14045, "output": 120651, "cache_read": 30717666, "cache_write": 802983, "ai_seconds": 1129}],
+     "elapsed_minutes": null, "changed_lines": {"product": 350, "tests": 1072}, "highest_complexity": 10, "over_10": 0, "red": 2, "final_checks": [31, 33],
+     "blind": [{"severity": "data loss", "what": "One extra byte behind a snapshot, and `repair` gives up every write in it, though all can still be read. A copy stays. The contract allowed it"}, {"severity": "stuck", "what": "After a full disk the next try makes a whole new set of copies, so it needs more room than the first"}, {"severity": "data loss, small", "what": "A damaged note of what was synced is replaced without a copy, when the store opens all the same. No write is lost"}], "asked_before": 18, "words_to_read": 2552}}
+ ],
+ "estimates": {
+  "note": "Not measured. No person did this work. The page lets you change each of them.",
+  "person_per_hour": 60, "review_lines_per_hour": 400, "reading_words_per_minute": 238, "minutes_per_answer": 1, "hours_per_escaped_bug": 4,
+  "sources": {"review_lines_per_hour": "https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/", "reading_words_per_minute": "https://www.bps.org.uk/research-digest/most-comprehensive-review-date-finds-average-persons-reading-speed-slower"}
+ }
+}
