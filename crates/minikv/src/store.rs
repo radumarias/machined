@@ -456,25 +456,27 @@ fn mend(disk: &mut impl Disk) -> Result<SetAside, Error> {
     let done = SetAside { number: free_number(disk)?, given_up };
 
     // All copies are durable before the first file changes, so a stop can't lose one.
-    let mut has_copies = false;
-    let result = set_aside(disk, done.number, &mut has_copies).and_then(|()| keep(disk, &readable)).map_err(Error::Io);
-    result.map_err(|e| if has_copies { done.explain(e) } else { e })?;
+    let mut complete = false;
+    let result = set_aside(disk, done.number, &mut complete).and_then(|()| keep(disk, &readable)).map_err(Error::Io);
+    result.map_err(|e| if complete { done.explain(e) } else { e })?;
     Ok(done)
 }
 
 /// Copies every file of the store. A copy gets its name only once it is whole and durable.
-/// `has_copies` says whether any got that far, because a disk that failed may not answer any more.
+/// `complete` says whether all of them have their names, also if the disk fails right after.
 // rule: S17 v1, S19 v1
-fn set_aside(disk: &mut impl Disk, number: u64, has_copies: &mut bool) -> io::Result<()> {
+fn set_aside(disk: &mut impl Disk, number: u64, complete: &mut bool) -> io::Result<()> {
+    // All of them before the first copy: if one can't be read, nothing changes.
+    let mut files = Vec::new();
     for name in [WAL, SYNCED, SNAPSHOT, TMP] {
-        if let Some(bytes) = disk.read(name)? {
-            write_new(disk, COPY, &bytes)?;
-            disk.rename(COPY, &aside(name, number))?;
-            *has_copies = true;
-            disk.sync_dir()?;
-        }
+        files.extend(disk.read(name)?.map(|bytes| (name, bytes)));
     }
-    Ok(())
+    for (name, bytes) in files {
+        write_new(disk, COPY, &bytes)?;
+        disk.rename(COPY, &aside(name, number))?;
+    }
+    *complete = true;
+    disk.sync_dir()
 }
 
 fn aside(name: &str, number: u64) -> String {
