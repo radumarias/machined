@@ -30,6 +30,7 @@ log, part, start = open(sys.argv[1]).read(), sys.argv[2], int(sys.argv[3])
 failed = sorted(set(re.findall(r"^test (\S+) \.\.\. FAILED", log, re.M)))
 passed = len(re.findall(r"^test \S+ .*\.\.\. ok", log, re.M))
 built = not re.search(r"^error(\[E\d+\])?: (?!test failed|\d+ target)", log, re.M)
+os.makedirs("timeline/attempts", exist_ok=True)
 path = f"timeline/attempts/{part}.jsonl"
 n = sum(1 for _ in open(path)) + 1 if os.path.exists(path) else 1
 entry = dict(part=part, attempt=n, at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
