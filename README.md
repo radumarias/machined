@@ -33,5 +33,8 @@ line is kept.
 
 ## Status
 
+[PLAN.md](PLAN.md) lists the phases: Rust first, then a rewrite in Blood, and later
+proofs with Lean (through Aeneas) and Rattle for the small critical core.
+
 Under construction. Done so far: [the contracts](human/contracts/CONTRACTS.md) and
 [the reference store](crates/reference/src/lib.rs) that plays the old code.
