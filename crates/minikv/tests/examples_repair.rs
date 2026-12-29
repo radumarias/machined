@@ -325,7 +325,8 @@ fn s18_a_note_with_a_broken_entry_is_set_aside() {
         } else {
             disk.set_file("wal.synced", disk.file("wal.synced").unwrap()[..at - len].to_vec());
         }
-        taken += u32::from(Store::open(disk.fork()).is_ok());
+        let opens = Store::open(disk.fork()).is_ok();
+        taken += u32::from(opens);
         let before = files(&disk);
         let aside = repaired(&disk, 10);
         if at > len && at % 24 == 0 {
@@ -333,13 +334,49 @@ fn s18_a_note_with_a_broken_entry_is_set_aside() {
             continue;
         }
         let aside = aside.unwrap_or_else(|| panic!("S17: nothing set aside at {at}"));
-        assert_eq!((aside.number, aside.given_up), (1, None));
+        assert_eq!((aside.number, aside.given_up, aside.perhaps_power_cut), (1, None, opens), "S20: at {at}");
         check_set_aside(&before, &disk, 1);
         let after = files(&disk);
         assert!(repaired(&disk, 10).is_none());
         assert_eq!(files(&disk), after, "S18: a file changed at {at}");
     }
     assert!(taken > 300, "open refused nearly all of them, so this shows little");
+}
+
+/// Only if the note is all that was broken. With other damage beside it, or none in it, a power cut explains nothing.
+// rule: S20 v3
+#[test]
+fn s20_it_says_when_it_may_only_have_been_a_power_cut() {
+    let note = |disk: &SimDisk| damage(disk, "wal.synced", 5);
+    let cut_off = |disk: &SimDisk| add(disk, "wal", &[7; 9]);
+    let behind = |disk: &SimDisk| add(disk, "snapshot", b"x");
+    let write = |disk: &SimDisk| damage_frame(disk, 3);
+    let cant_tell = "files were set aside with the number 1, and minikv can't tell whether writes are missing";
+    let power_cut = format!("{cant_tell}; it may only have been a power cut");
+    let given_up = "files were set aside with the number 1, and at least 3 writes were given up";
+    type Case<'a> = (&'a [&'a dyn Fn(&SimDisk)], u64, &'a str);
+    let cases: [Case; 7] = [
+        (&[&note], 10, &power_cut),
+        (&[&cut_off], 10, cant_tell),
+        (&[&note, &cut_off], 10, cant_tell),
+        (&[&behind], 10, cant_tell),
+        (&[&note, &behind], 10, cant_tell),
+        (&[&write], 7, given_up),
+        (&[&note, &write], 7, given_up),
+    ];
+    for (which, (changes, kept, line)) in cases.into_iter().enumerate() {
+        // One run after a compaction, so the note has more than one entry.
+        let disk = store_with(5, &[5]);
+        let mut s = Store::open(disk.clone()).unwrap();
+        for i in 6..=10 {
+            s.put(format!("k{i}").as_bytes(), format!("v{i}").as_bytes()).unwrap();
+            s.sync().unwrap();
+        }
+        drop(s);
+        changes.iter().for_each(|change| change(&disk));
+        let aside = repaired(&disk, kept).unwrap();
+        assert_eq!((aside.to_string().as_str(), aside.perhaps_power_cut), (line, line == power_cut), "S20: case {which}");
+    }
 }
 
 /// What a stopped program left half done is no damage.
@@ -699,7 +736,13 @@ fn s19_a_write_after_a_repair_that_failed_is_durable() {
 #[test]
 fn s20_an_error_after_files_were_set_aside_says_so() {
     let (mut before, mut after) = (0, 0);
-    let stores = [(the_brief(), "at least 4 writes were given up"), (damaged_stores().remove(2).0, "can't tell whether writes are missing")];
+    let broken_entry = one_run();
+    damage(&broken_entry, "wal.synced", 5);
+    let stores = [
+        (the_brief(), "at least 4 writes were given up"),
+        (damaged_stores().remove(2).0, "can't tell whether writes are missing"),
+        (broken_entry, "can't tell whether writes are missing; it may only have been a power cut"),
+    ];
     for ((store, words), power_off) in stores.iter().flat_map(|s| [(s, false), (s, true)]) {
         for calls in 0.. {
             let disk = store.fork();
@@ -713,7 +756,7 @@ fn s20_an_error_after_files_were_set_aside_says_so() {
             assert!(message.contains("simulated"), "the cause is gone: {what}");
             let says = |words: &str| message.contains(words);
             if store.file_names().iter().all(|name| disk.file(&format!("{name}.damaged-1")).is_some()) {
-                assert!(says("set aside with the number 1") && says(words) && says("run repair again"), "{what}");
+                assert!(says("set aside with the number 1") && says(&format!("{words}; run repair again")), "{what}");
                 after += 1;
             } else {
                 assert!(!says("set aside"), "{what}");

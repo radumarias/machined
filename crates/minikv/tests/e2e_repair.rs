@@ -188,9 +188,8 @@ fn s18_a_damaged_note_is_set_aside_also_if_the_store_opens() {
             assert_eq!(d.ok(&["get", "k1"]), "v1\n");
         }
         assert_eq!(d.read("wal.synced"), note);
-        let (code, out, err) = d.run(&["repair"]);
-        assert_eq!((code, out.as_str(), err.lines().count()), (0, "ok 10\n", 1), "{err}");
-        assert!(err.contains("files were set aside with the number 1"), "{err}");
+        let line = "minikv: files were set aside with the number 1, and minikv can't tell whether writes are missing; it may only have been a power cut\n";
+        assert_eq!(d.run(&["repair"]), (0, "ok 10\n".into(), line.into()));
         assert_eq!(d.read("wal.synced.damaged-1"), note);
         let after = d.files();
         assert_eq!(d.ok(&["repair"]), "ok 10\n");
@@ -198,19 +197,43 @@ fn s18_a_damaged_note_is_set_aside_also_if_the_store_opens() {
     }
 }
 
+/// Something else was broken than the note alone, so nothing is said about a power cut.
+// rule: S20 v3
+#[test]
+fn s20_no_power_cut_is_named_if_the_log_or_the_snapshot_is_damaged_too() {
+    for name in ["wal", "snapshot"] {
+        let d = Dir::new(&format!("note-and-{name}"));
+        d.write(1, 1);
+        d.ok(&["compact"]);
+        assert!(d.load("put k2 v2\nput k3 v3\n").ends_with("ok 3\n"));
+        d.change("wal.synced", |b| b.truncate(b.len() - 1));
+        d.change(name, |b| b.push(b'x'));
+        let line = "minikv: files were set aside with the number 1, and minikv can't tell whether writes are missing\n";
+        assert_eq!(d.run(&["repair"]), (0, "ok 3\n".into(), line.into()), "{name}");
+    }
+}
+
 /// The repair is done, but nobody hears `ok`. That is an error too, and it says everything in one line.
 // rule: S20 v3
 #[test]
 fn s20_an_ok_that_cant_be_printed_is_an_error_with_the_same_words() {
-    let d = the_brief("full");
-    // Only Linux has this file, on which every write fails.
-    let Ok(full) = std::fs::File::options().write(true).open("/dev/full") else { return };
-    let out = Command::new(env!("CARGO_BIN_EXE_minikv")).arg(&d.0).arg("repair").stdout(full).output().unwrap();
-    let err = String::from_utf8(out.stderr).unwrap();
-    assert_eq!((out.status.code(), err.lines().count()), (Some(3), 1), "{err}");
-    let end = "; files were set aside with the number 1, and at least 4 writes were given up; run repair again\n";
-    assert!(err.starts_with("minikv: I/O error: ") && err.ends_with(end), "{err}");
-    assert_eq!(d.ok(&["repair"]), "ok 6\n");
+    let note = Dir::new("full-note");
+    assert!(note.load("put k1 v1\nput k2 v2\n").ends_with("ok 2\n"));
+    note.change("wal.synced", |b| b.truncate(b.len() - 1));
+    let cases = [
+        (the_brief("full"), "at least 4 writes were given up", "ok 6\n"),
+        (note, "minikv can't tell whether writes are missing; it may only have been a power cut", "ok 2\n"),
+    ];
+    for (d, words, ok) in cases {
+        // Only Linux has this file, on which every write fails.
+        let Ok(full) = std::fs::File::options().write(true).open("/dev/full") else { return };
+        let out = Command::new(env!("CARGO_BIN_EXE_minikv")).arg(&d.0).arg("repair").stdout(full).output().unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!((out.status.code(), err.lines().count()), (Some(3), 1), "{err}");
+        let end = format!("; files were set aside with the number 1, and {words}; run repair again\n");
+        assert!(err.starts_with("minikv: I/O error: ") && err.ends_with(&end), "{err}");
+        assert_eq!(d.ok(&["repair"]), ok);
+    }
 }
 
 // rule: S12 v1, S16 v2

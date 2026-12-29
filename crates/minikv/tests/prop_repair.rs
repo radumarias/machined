@@ -129,6 +129,7 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
         assert_eq!(seen(disk), made.states[kept], "S16, S12: seed {seed}");
 
         if !stopped {
+            let opens = opened.is_ok();
             match (&aside, opened) {
                 (None, Err(e)) => panic!("S17: seed {seed}: nothing set aside, but open said {e:?}"),
                 (None, Ok(s)) => {
@@ -139,6 +140,8 @@ fn s16_after_any_damage_every_write_before_it_is_there() {
                     assert_eq!(aside.number, 1, "S17: seed {seed}");
                     assert!(opened.is_err() || !note_is_whole || disk.file("wal.damaged-1") != disk.file("wal"), "S18: seed {seed}: a good store was set aside");
                     assert!(aside.given_up.is_none_or(|n| n > 0 && n as usize <= made.synced - kept), "S20: seed {seed}: {aside:?}");
+                    // Only one file was damaged. If it was the note, nothing else was.
+                    assert_eq!(aside.perhaps_power_cut, opens && !note_is_whole, "S20: seed {seed}: {aside:?}");
                 }
             }
             if aside.is_none() {
