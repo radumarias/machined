@@ -1,19 +1,23 @@
 //! The previous version and this one, side by side, on the same random work.
 //!
-//!     versions <lives> [allowed difference]...
+//!     versions <lives> [check=call]...        a difference that is intended, like same_answers=scan
 //!
-//! Three checks:
+//! Four checks:
 //! * `same_answers`: with no crash, both give the same answer to every call.
 //! * `new_opens_old`: after a crash, this version opens what the previous one left behind.
 //! * `old_opens_new`: the other way round. Without it, going back to the previous version
 //!   after a release loses data, and no flag can help.
+//! * `raft_files`: each version reads the term, the vote and the log that the other one saved.
 //!
+//! The version that took over also writes, and both must read the mixed result.
 //! Two versions may keep a different part of the unsynced writes after a crash, and both be
 //! right. So after a crash neither is compared with the other, only with the rules S3 and S4.
 
 use compare::disk_for_both;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::io;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use testkit::{Rng, SimDisk};
 
 #[derive(Clone)]
@@ -46,6 +50,9 @@ disk_for_both!(Shared);
 
 type Pairs = Vec<(Vec<u8>, Vec<u8>)>;
 
+/// Term, vote and log.
+type RaftState = (u64, Option<u8>, Vec<(u64, Vec<u8>)>);
+
 /// One write, in a form that belongs to neither version. `None` deletes.
 type Write = Vec<(Vec<u8>, Option<Vec<u8>>)>;
 
@@ -55,6 +62,7 @@ macro_rules! version {
         mod $name {
             use super::*;
             use $krate::{codec::Op, store::Store};
+            use $krate::raft::{Entry, Envelope, Msg, Node};
 
             pub struct Version(pub Store<Shared>);
 
@@ -86,6 +94,44 @@ macro_rules! version {
                 pub fn look(&self, from: &[u8], to: &[u8]) -> (Option<Vec<u8>>, Pairs) {
                     (self.0.get(from).map(<[u8]>::to_vec), self.0.scan(from, Some(to)))
                 }
+            }
+
+            fn raft(disk: &SimDisk) -> Result<Node<Shared>, String> {
+                Node::open(0, vec![1, 2], Shared(disk.clone())).map_err(|e| format!("does not open: {e:?}"))
+            }
+
+            /// What the files of a replication node say.
+            pub fn raft_state(disk: &SimDisk) -> Result<RaftState, String> {
+                raft(disk).map(|n| saved(&n))
+            }
+
+            fn saved(n: &Node<Shared>) -> RaftState {
+                let log = (1..=n.last_index()).filter_map(|i| n.entry(i)).map(|e| (e.term, e.data.clone())).collect();
+                (n.term(), n.voted_for(), log)
+            }
+
+            /// Some elections, votes and entries from a leader, conflicts included. R4 says that all of
+            /// it is saved by the end of each call.
+            pub fn raft_work(disk: &SimDisk, rng: &mut Rng) -> Result<RaftState, String> {
+                let mut n = raft(disk)?;
+                for _ in 0..rng.below(12) {
+                    let term = n.term() + rng.below(2) as u64;
+                    let msg = match rng.below(4) {
+                        0 => {
+                            n.campaign().map_err(|e| format!("{e:?}"))?;
+                            continue;
+                        }
+                        1 => Msg::RequestVote { term, last_index: 99, last_term: 99 },
+                        _ => {
+                            let prev = rng.below(n.last_index() as usize + 1) as u64;
+                            let prev_term = n.entry(prev).map_or(0, |e| e.term);
+                            let entries = (0..rng.below(4)).map(|_| Entry { term, data: rng.bytes(9) }).collect();
+                            Msg::Append { term, prev_index: prev, prev_term, entries, commit: 0 }
+                        }
+                    };
+                    n.step(Envelope { from: 1, to: 0, msg }).map_err(|e| format!("{e:?}"))?;
+                }
+                Ok(saved(&n))
             }
         }
     };
@@ -141,15 +187,74 @@ fn differ(check: &'static str, what: impl Into<String>) -> Difference {
     Difference { check, what: what.into() }
 }
 
-fn same<T: PartialEq + std::fmt::Debug>(call: &str, old: T, new: T) -> Result<(), Difference> {
-    if old == new {
-        return Ok(());
+/// The intended differences, each with whether it was seen.
+struct Intended(Vec<(String, Cell<bool>)>);
+
+impl Intended {
+    fn covers(&self, check: &str, call: &str) -> bool {
+        self.0.iter().filter(|(i, _)| *i == format!("{check}={call}")).inspect(|(_, seen)| seen.set(true)).count() > 0
     }
-    let short = |v: T| format!("{v:?}").chars().take(120).collect::<String>();
-    Err(differ("same_answers", format!("{call}: the previous version says {}, this one {}", short(old), short(new))))
+
+    /// An intended difference in one call excuses that call only, and the life goes on.
+    fn same<T: PartialEq + std::fmt::Debug>(&self, call: &str, old: T, new: T) -> Result<(), Difference> {
+        if old == new || self.covers("same_answers", call) {
+            return Ok(());
+        }
+        let short = |v: T| format!("{v:?}").chars().take(120).collect::<String>();
+        Err(differ("same_answers", format!("{call}: the previous version says {}, this one {}", short(old), short(new))))
+    }
+
+    /// For the checks on files, the call is always `open`.
+    fn files(&self, check: &'static str, who: &str, result: Result<(), String>) -> Result<(), Difference> {
+        match result {
+            Err(e) if !self.covers(check, "open") => Err(differ(check, format!("{who}: {e}"))),
+            _ => Ok(()),
+        }
+    }
 }
 
-fn life(seed: u64) -> Result<(), Difference> {
+/// The version that took over writes some more, and then both can read all of it.
+macro_rules! goes_on {
+    ($taker:ident, $other:ident, $disk:expr, $history:expr) => {
+        (|| {
+            let mut store = $taker::Version::open($disk)?;
+            $history.allows(store.state())?;
+            for i in 0..3u8 {
+                store.write(&vec![(vec![b'z', i], Some(vec![i; 5]))])?;
+            }
+            store.sync()?;
+            let wanted = store.state();
+            for (who, state) in [("it", $taker::Version::open($disk)?.state()), ("the other version", $other::Version::open($disk)?.state())] {
+                if state != wanted {
+                    return Err(format!("after more writes {who} reads something else"));
+                }
+            }
+            Ok(())
+        })()
+    };
+}
+
+fn raft_life(seed: u64) -> Result<(), String> {
+    let mut rng = Rng::new(seed);
+    let disk = SimDisk::new();
+    for turn in 0..4 {
+        let (writer, wanted) = if (seed + turn) % 2 == 0 {
+            ("the previous version", old::raft_work(&disk, &mut rng)?)
+        } else {
+            ("this version", new::raft_work(&disk, &mut rng)?)
+        };
+        disk.crash(&mut rng);
+        for (reader, state) in [("the previous version", old::raft_state(&disk)?), ("this version", new::raft_state(&disk)?)] {
+            if state != wanted {
+                return Err(format!("{writer} saved {wanted:?}, and {reader} reads {state:?}").chars().take(300).collect());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn life(seed: u64, intended: &Intended) -> Result<(), Difference> {
+    intended.files("raft_files", "replication", raft_life(seed))?;
     let mut rng = Rng::new(seed);
     let (old_disk, new_disk) = (SimDisk::new(), SimDisk::new());
     let mut old = old::Version::open(&old_disk).map_err(|e| differ("same_answers", format!("the previous version {e}")))?;
@@ -161,33 +266,33 @@ fn life(seed: u64) -> Result<(), Difference> {
         match rng.below(100) {
             0..=59 => {
                 let write = random_write(&mut rng);
-                same("write", old.write(&write), new.write(&write))?;
+                intended.same("write", old.write(&write), new.write(&write))?;
                 let (seq, pairs) = new.state();
                 history.states.insert(seq, pairs);
             }
             60..=74 => {
-                same("sync", old.sync(), new.sync())?;
+                intended.same("sync", old.sync(), new.sync())?;
                 history.synced = new.state().0;
             }
             75..=81 => {
-                same("compact", old.compact(), new.compact())?;
+                intended.same("compact", old.compact(), new.compact())?;
                 history.synced = new.state().0;
             }
             82..=93 => {
                 let (from, to) = (random_key(&mut rng), random_key(&mut rng));
-                same("get and scan", old.look(&from, &to), new.look(&from, &to))?;
+                intended.same("get and scan", old.look(&from, &to), new.look(&from, &to))?;
             }
             _ => {
                 (old, new) = match (old::Version::open(&old_disk), new::Version::open(&new_disk)) {
                     (Ok(old), Ok(new)) => (old, new),
                     (old, new) => {
-                        same("reopen", old.map(|v| v.state()), new.map(|v| v.state()))?;
+                        intended.same("reopen", old.map(|v| v.state()), new.map(|v| v.state()))?;
                         return Ok(());
                     }
                 };
             }
         }
-        same("state", old.state(), new.state())?;
+        intended.same("state", old.state(), new.state())?;
     }
 
     // The power goes, for some lives in the middle of a call.
@@ -218,33 +323,38 @@ fn life(seed: u64) -> Result<(), Difference> {
     }
     old_disk.crash(&mut rng);
     new_disk.crash(&mut rng);
-    let taken_over = new::Version::open(&old_disk).and_then(|v| history.allows(v.state()));
-    taken_over.map_err(|e| differ("new_opens_old", format!("this version on files of the previous one: {e}")))?;
-    let gone_back = old::Version::open(&new_disk).and_then(|v| history.allows(v.state()));
-    gone_back.map_err(|e| differ("old_opens_new", format!("the previous version on files of this one: {e}")))
+    let taken_over = goes_on!(new, old, &old_disk, history);
+    intended.files("new_opens_old", "this version on files of the previous one", taken_over)?;
+    let gone_back = goes_on!(old, new, &new_disk, history);
+    intended.files("old_opens_new", "the previous version on files of this one", gone_back)
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let lives: u64 = args.first().and_then(|a| a.parse().ok()).unwrap_or(5000);
-    let allowed = &args[1.min(args.len())..];
+    let intended = Intended(args.into_iter().skip(1).map(|a| (a, Cell::new(false))).collect());
     let mut seen: BTreeMap<&str, (u64, u64, String)> = BTreeMap::new();
+    std::panic::set_hook(Box::new(|_| {}));
     for seed in 0..lives {
-        if let Err(d) = life(seed) {
+        let result = catch_unwind(AssertUnwindSafe(|| life(seed, &intended))).unwrap_or_else(|panic| {
+            let why = panic.downcast_ref::<String>().cloned().or(panic.downcast_ref::<&str>().map(|s| s.to_string()));
+            Err(differ("no_panic", why.unwrap_or_default()))
+        });
+        if let Err(d) = result {
             seen.entry(d.check).or_insert((0, seed, d.what)).0 += 1;
         }
     }
-    let mut bad = false;
-    for check in ["same_answers", "new_opens_old", "old_opens_new"] {
-        let intended = allowed.iter().any(|a| a == check);
+    for check in ["no_panic", "same_answers", "new_opens_old", "old_opens_new", "raft_files"] {
         match seen.get(check) {
-            None if intended => println!("{check}: no difference in {lives} lives, though one was declared"),
-            None => println!("{check}: ok in {lives} lives"),
-            Some((count, seed, what)) => {
-                bad |= !intended;
-                println!("{check}: {} in {count} of {lives} lives, first with seed {seed}: {what}", if intended { "differs as declared" } else { "FAILED" });
-            }
+            None => println!("{check}: ok"),
+            Some((count, seed, what)) => println!("{check}: FAILED in {count} of {lives} lives, first with seed {seed}: {what}"),
         }
     }
-    std::process::exit(bad as i32);
+    if !seen.is_empty() {
+        println!("A life stops at its first difference, so an ok above can hide a second one.");
+    }
+    for (name, seen) in &intended.0 {
+        println!("intended difference {name}: {}", if seen.get() { "seen" } else { "declared, but never seen" });
+    }
+    std::process::exit(!seen.is_empty() as i32);
 }

@@ -15,31 +15,38 @@ use testkit::Rng;
 
 /// Files in memory that count what is asked of them. No crashes, so that it costs little itself.
 #[derive(Clone, Default)]
-struct Counting(Rc<RefCell<Counts>>);
+struct Counting(Rc<RefCell<Counts>>, u8);
 
 #[derive(Default)]
 struct Counts {
-    files: BTreeMap<String, Vec<u8>>,
+    files: BTreeMap<(u8, String), Vec<u8>>,
     syncs: u64,
     written: u64,
 }
 
 impl Counting {
+    /// A folder of its own on the same disk.
+    fn folder(&self, id: u8) -> Counting {
+        Counting(self.0.clone(), id)
+    }
+    fn at(&self, name: &str) -> (u8, String) {
+        (self.1, name.into())
+    }
     fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
-        Ok(self.0.borrow().files.get(name).cloned())
+        Ok(self.0.borrow().files.get(&self.at(name)).cloned())
     }
     fn append(&mut self, name: &str, data: &[u8]) -> io::Result<()> {
         let mut c = self.0.borrow_mut();
         c.written += data.len() as u64;
-        if let Some(file) = c.files.get_mut(name) {
+        if let Some(file) = c.files.get_mut(&self.at(name)) {
             file.extend_from_slice(data);
         } else {
-            c.files.insert(name.into(), data.to_vec());
+            c.files.insert(self.at(name), data.to_vec());
         }
         Ok(())
     }
     fn truncate(&mut self, name: &str, len: u64) -> io::Result<()> {
-        if let Some(file) = self.0.borrow_mut().files.get_mut(name) {
+        if let Some(file) = self.0.borrow_mut().files.get_mut(&self.at(name)) {
             file.truncate(len as usize);
         }
         Ok(())
@@ -50,12 +57,12 @@ impl Counting {
     }
     fn rename(&mut self, from: &str, to: &str) -> io::Result<()> {
         let mut c = self.0.borrow_mut();
-        let file = c.files.remove(from).ok_or(io::ErrorKind::NotFound)?;
-        c.files.insert(to.into(), file);
+        let file = c.files.remove(&self.at(from)).ok_or(io::ErrorKind::NotFound)?;
+        c.files.insert(self.at(to), file);
         Ok(())
     }
     fn remove(&mut self, name: &str) -> io::Result<()> {
-        self.0.borrow_mut().files.remove(name);
+        self.0.borrow_mut().files.remove(&self.at(name));
         Ok(())
     }
     fn sync_dir(&mut self) -> io::Result<()> {
@@ -132,7 +139,8 @@ macro_rules! version {
             fn cluster(delay: usize) -> Cost {
                 let disk = Counting::default();
                 let ids = [0u8, 1, 2];
-                let folder = |id| if id == 0 { disk.clone() } else { Counting::default() };
+                // One counter for all three, because a follower's syncs cost as much as the leader's.
+                let folder = |id| disk.folder(id);
                 let mut nodes: Vec<_> =
                     ids.iter().map(|&id| Node::open(id, ids.iter().copied().filter(|&p| p != id).collect(), folder(id)).unwrap()).collect();
                 let mut waiting: std::collections::VecDeque<Vec<Envelope>> = [nodes[0].campaign().unwrap()].into();

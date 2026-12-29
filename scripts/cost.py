@@ -28,6 +28,8 @@ def measure(version, case):
                            capture_output=True, text=True, check=True)
     counted = json.loads(p.stdout)
     counted["instructions"] = int(re.search(r"Collected : (\d+)", p.stderr).group(1))
+    if not counted["instructions"]:
+        sys.exit(f"{case}: valgrind counted nothing, so this check is blind. Is `measured` still in cost.rs?")
     return counted
 
 
