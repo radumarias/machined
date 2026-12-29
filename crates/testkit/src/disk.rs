@@ -171,7 +171,7 @@ impl SimDisk {
 
     /// Power comes back. Synced data is there; of the rest, a random prefix is.
     pub fn crash(&self, rng: &mut Rng) {
-        let mut torn = Rng::new(rng.next());
+        let mut torn = Rng::new(rng.draw());
         self.crash_with(|n| rng.below(n + 1), Some(&mut torn));
     }
 

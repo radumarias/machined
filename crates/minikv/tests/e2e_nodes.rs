@@ -91,7 +91,7 @@ const AGAIN: Duration = Duration::from_secs(5);
 fn n1_n2_no_acknowledged_write_is_lost_when_nodes_are_killed() {
     let mut c = Cluster::start("kill");
     let mut acked = Vec::new();
-    let mut last = c.write("put start 0", FIRST).1;
+    c.write("put start 0", FIRST);
     for round in 0..6 {
         let mut leader = 0;
         for i in 0..15 {
@@ -104,12 +104,12 @@ fn n1_n2_no_acknowledged_write_is_lost_when_nodes_are_killed() {
                 writeln!(conn, "put limbo {round}").unwrap();
                 c.kill(victim);
             }
-            (leader, last) = c.write(&format!("put {key} {value}"), AGAIN);
+            leader = c.write(&format!("put {key} {value}"), AGAIN).0;
             acked.push((key, value));
         }
         (0..3).filter(|i| c.nodes[*i].is_none()).collect::<Vec<_>>().into_iter().for_each(|i| c.up(i));
     }
-    (_, last) = c.write("del start", AGAIN);
+    let (_, last) = c.write("del start", AGAIN);
     c.settled(last);
     for id in 0..3 {
         assert_eq!(c.ask(id, "get start").as_deref(), Some("none"));
@@ -123,7 +123,7 @@ fn n1_n2_no_acknowledged_write_is_lost_when_nodes_are_killed() {
 fn n1_every_node_restarts_at_once() {
     let mut c = Cluster::start("restart");
     let (_, last) = c.write("put a 1", FIRST);
-    let (_, last) = (0..20).fold((0, last), |_, i| c.write(&format!("put n {i}"), AGAIN));
+    let last = (0..20).fold(last, |_, i| c.write(&format!("put n {i}"), AGAIN).1);
     (0..3).for_each(|i| c.kill(i));
     (0..3).for_each(|i| c.up(i));
     let (_, index) = c.write("put b 2", FIRST);
