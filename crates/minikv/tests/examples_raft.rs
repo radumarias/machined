@@ -128,3 +128,37 @@ fn r7_a_disk_failure_stops_the_node() {
     assert!(matches!(n.step(append(3, (0, 0), &[3], 0)), Err(Error::Io(_))));
     assert!(matches!(n.step(append(3, (0, 0), &[3], 0)), Err(Error::Poisoned)));
 }
+
+#[test]
+fn r4_a_restart_does_not_trust_what_a_failed_sync_left() {
+    for fail_after in 0..6 {
+        let disk = SimDisk::new();
+        let mut n = node(1, &disk);
+        disk.error_after(fail_after);
+        let _ = n.step(append(1, (0, 0), &[1], 0));
+        // The process restarts, the machine stays up. The same message comes again.
+        drop(n);
+        disk.clear_fault();
+        let mut n = node(1, &disk);
+        assert_eq!(reply(n.step(append(1, (0, 0), &[1], 0)).unwrap()), Msg::AppendReply { term: 1, ok: true, match_index: 1 });
+        drop(n);
+        disk.crash_losing_all();
+        assert_eq!(node(1, &disk).last_index(), 1, "failed at call {fail_after}: an acknowledged entry is gone");
+    }
+}
+
+#[test]
+fn r5_a_majority_does_not_commit_an_older_term() {
+    let disk = SimDisk::new();
+    let mut n = node(1, &disk);
+    n.step(append(1, (0, 0), &[1], 0)).unwrap();
+    n.campaign().unwrap();
+    let term = n.term();
+    n.step(msg(2, 1, Msg::Vote { term, granted: true })).unwrap();
+    assert_eq!(n.role(), Role::Leader);
+    n.step(msg(2, 1, Msg::AppendReply { term, ok: true, match_index: 1 })).unwrap();
+    assert_eq!(n.commit_index(), 0, "entry 1 is from term 1, and this is term {term}");
+    n.propose(b"mine".to_vec()).unwrap();
+    n.step(msg(2, 1, Msg::AppendReply { term, ok: true, match_index: 2 })).unwrap();
+    assert_eq!(n.commit_index(), 2);
+}

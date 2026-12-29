@@ -166,13 +166,21 @@ impl Cluster {
         self.act(env.to, "recv", Some(&env.clone()), |n| n.step(env))
     }
 
-    /// Cuts the power of a node and starts it again.
+    /// Stops a node, most often by cutting its power, and starts it again.
     pub fn restart(&mut self, id: NodeId, rng: Option<&mut Rng>) -> Result<(), String> {
         let peers = self.peers(id);
         let m = &mut self.members[id as usize];
         m.node = None;
         match rng {
-            Some(rng) => m.disk.crash(rng),
+            Some(rng) => {
+                // Sometimes only the process restarts. The files then still hold what a failed
+                // sync left in memory, and nobody can see that it isn't safe (decision 5).
+                if !m.disk.is_off() && rng.percent(30) {
+                    m.disk.clear_fault()
+                } else {
+                    m.disk.crash(rng)
+                }
+            }
             None => m.disk.crash_losing_all(),
         }
         let node = Node::open(id, peers, m.disk.clone()).map_err(|e| format!("node {id} does not restart: {e:?}"))?;
@@ -242,6 +250,10 @@ impl Cluster {
         for round in 0..20 {
             let id = (round % self.members.len()) as u8;
             self.campaign(id)?;
+            self.deliver_all()?;
+            // A node that still leads an old term ignores `campaign`. Its next heartbeat
+            // tells it that the others moved on (decision 2).
+            self.heartbeat(id)?;
             self.deliver_all()?;
             if self.node(id).unwrap().role() != Role::Leader {
                 continue;
