@@ -18,6 +18,7 @@ impl Cluster {
     fn start(name: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("minikv-nodes-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
         // Take free ports, all at once so that they differ, then let the nodes have them.
         let held: Vec<TcpListener> = (0..3).map(|_| TcpListener::bind("127.0.0.1:0").unwrap()).collect();
         let addrs = held.iter().map(|l| l.local_addr().unwrap().to_string()).collect();
@@ -27,7 +28,12 @@ impl Cluster {
         c
     }
     fn up(&mut self, id: usize) {
-        self.up_with(id, Stdio::inherit());
+        // Not ours: a line in the middle of what the tests print could hide a failure from a script.
+        let stderr = std::fs::File::options().create(true).append(true).open(self.stderr(id)).unwrap();
+        self.up_with(id, stderr.into());
+    }
+    fn stderr(&self, id: usize) -> PathBuf {
+        self.dir.join(format!("stderr{id}"))
     }
     fn up_with(&mut self, id: usize, stderr: Stdio) {
         let child = Command::new(env!("CARGO_BIN_EXE_minikv"))
@@ -85,6 +91,9 @@ impl Drop for Cluster {
         for child in self.nodes.iter_mut().flatten() {
             let _ = child.kill();
             let _ = child.wait();
+        }
+        if std::thread::panicking() {
+            (0..3).for_each(|id| eprintln!("node {id}: {}", std::fs::read_to_string(self.stderr(id)).unwrap_or_default()));
         }
         let _ = std::fs::remove_dir_all(&self.dir);
     }
@@ -604,14 +613,10 @@ fn n5_a_full_node_still_answers_what_starts_with_flag() {
 // rule: F8 v1
 #[test]
 fn f8_stderr_says_what_was_switched() {
-    let mut c = Cluster::start("flag-record");
-    c.awake(2);
-    c.kill(2);
-    let said = c.dir.join("stderr");
-    c.up_with(2, std::fs::File::create(&said).unwrap().into());
+    let c = Cluster::start("flag-record");
     c.awake(2);
     let lines = || {
-        let all = std::fs::read_to_string(&said).unwrap();
+        let all = std::fs::read_to_string(c.stderr(2)).unwrap();
         all.lines().filter(|l| l.contains("new-send")).map(String::from).collect::<Vec<_>>()
     };
     let mut expected = 0;
