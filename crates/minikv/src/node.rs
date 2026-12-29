@@ -437,6 +437,8 @@ struct Place {
     /// Beyond the limit only a node may stay. This is what `make_room` closes it with, until its
     /// first line has come.
     only_for_nodes: Option<Arc<TcpStream>>,
+    /// Which of the two counts it is part of.
+    beyond: bool,
 }
 
 impl Place {
@@ -456,7 +458,7 @@ impl Place {
             return None;
         };
         let line_wait = if taken + QUICK_PLACES < door.places { LINE_WAIT } else { QUICK_LINE_WAIT };
-        Some(Place { door: door.clone(), line_wait, only_for_nodes })
+        Some(Place { door: door.clone(), line_wait, beyond: only_for_nodes.is_some(), only_for_nodes })
     }
 }
 
@@ -477,7 +479,8 @@ fn make_room(conn: &TcpStream, unknown: &mut VecDeque<Weak<TcpStream>>) -> Optio
 impl Drop for Place {
     fn drop(&mut self) {
         // First the connection, then the place, or for a moment there is one too many.
-        let count = if self.only_for_nodes.take().is_some() { &self.door.beyond } else { &self.door.taken };
+        self.only_for_nodes = None;
+        let count = if self.beyond { &self.door.beyond } else { &self.door.taken };
         count.fetch_sub(1, Ordering::SeqCst);
     }
 }

@@ -32,7 +32,7 @@ run() {
              && echo "test same_as_before ... ok" || echo "test same_as_before ... FAILED" ;;
   esac
 }
-case $part in store|group|raft|node|simplify) ;; *) echo "unknown part $part. Add it to run() first"; exit 2 ;; esac
+grep -qE "^    $part\)" "$0" || { echo "unknown part $part. Add it to run() first"; exit 2; }
 log=$(mktemp)
 start=$(date +%s)
 # The first gate. The tests run all the same, so that one attempt shows everything that is wrong.
