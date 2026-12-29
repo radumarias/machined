@@ -119,20 +119,24 @@ def accept(found, source):
 def recorded(file):
     """What `main` has recorded never changes and never goes away. A new text is a new version beside the old one.
 
-    The same holds for what an earlier commit of this branch has recorded, but there only for rules: when two
-    branches give a page the same version, the one that comes second has to take the next number.
+    The same holds for what an earlier commit of this branch has recorded, merges included. One exception: when two
+    branches use the same number, the one that comes second has to take the next one. Then main has that number,
+    and what main has recorded is compared above.
     """
     git = lambda *args: subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT)
     at = lambda commit: json.loads(git("show", f"{commit}:human/rules.json").stdout or "{}")
     if git("rev-parse", "-q", "--verify", "origin/main").returncode:
         sys.exit("can't read origin/main, so nobody knows what it has recorded. Run git fetch origin main")
     now = json.loads(file.read_text())
-    own = git("rev-list", "--no-merges", "origin/main..HEAD", "--", "human/rules.json").stdout.split()
-    lost = lambda then, pages: [f"{id} {v}" for id, versions in then.items() if pages or not id.endswith(".md")
-                                for v, entry in versions.items() if now.get(id, {}).get(v) != entry]
-    if gone := lost(at("origin/main"), True):
+    # Without --full-history git leaves out the side of a merge that didn't win.
+    own = git("rev-list", "--full-history", "origin/main..HEAD", "--", "human/rules.json").stdout.split()
+    main = at("origin/main")
+    lost = lambda then: [f"{id} {v}" for id, versions in then.items()
+                         for v, entry in versions.items() if now.get(id, {}).get(v) != entry]
+    if gone := lost(main):
         sys.exit(f"{', '.join(gone)}: main has recorded this, and it says something else here or is gone")
-    if gone := sorted({one for commit in own for one in lost(at(commit), False)}):
+    taken = {f"{id} {v}" for id, versions in main.items() for v in versions}
+    if gone := sorted({one for commit in own for one in lost(at(commit))} - taken):
         sys.exit(f"{', '.join(gone)}: an earlier commit of this branch has recorded this, and it says something else now or is gone")
     print("ok: everything that was recorded is still there")
 
