@@ -42,7 +42,7 @@ Written by a separate agent from the [criteria](../changes/0021-expiry.md), befo
 7d712caae6b39cc95c4c1b621d0673b1653496c47c0cb8dcf1d8ad09db1eabba  expiry.rs
 ```
 
-The file joined `main` after the change was finished ([#48](https://github.com/radumarias/machined/issues/48)) and runs with every quick check. It still has this hash.
+The file joined `main` after the change was finished ([#48](https://github.com/radumarias/machined/issues/48)) and runs with every quick check. It had this hash then. Since [change 47](../changes/0047-backup.md) one of its tests names S7 v2 in place of v1. The test itself is the same: it only has the store's own disk, and there both versions say the same.
 
 ## Change 22, repair
 
