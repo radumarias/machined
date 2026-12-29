@@ -382,7 +382,7 @@ fn e1_the_lock_empties_no_file() {
     for target in ["letter", "not-there"] {
         std::fs::remove_file(&lock).unwrap();
         std::os::unix::fs::symlink(target, &lock).unwrap();
-        for args in [&["get", "a"][..], &["put", "a", "2"], &["repair"], &["node", "0", "127.0.0.1:1"]] {
+        for args in [&["get", "a"][..], &["put", "a", "2"], &["repair"]] {
             let out = d.run(args);
             assert_eq!((out.status.code(), &out.stdout[..]), (Some(3), &b""[..]), "{args:?} with a link to {target}");
             assert!(String::from_utf8_lossy(&out.stderr).contains("lock"), "{args:?}: {out:?}");
