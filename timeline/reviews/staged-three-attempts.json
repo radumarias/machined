@@ -1,0 +1,18 @@
+{
+ "commit": "f0890daa90b2c6115b92ba04cc6800c79b6a1c8a",
+ "risk": "high",
+ "why_risk": "It is known to be wrong: all three attempts are red, and the last one, which is the code here, still fails a test. It is not behind a flag.",
+ "criticality": "high",
+ "why_criticality": "store.rs decides when a write counts as saved. A mistake here loses data that users were told is safe, and no flag brings it back.",
+ "findings": [
+  "MUST FIX, S6 v1, the code as it is now: `note_synced` waits for the disk only when the write number is even. After an odd one `sync` answers Ok while the note may be in memory only. A power cut then takes the note away, one damaged byte in the log looks like a torn write, and `open` drops the promised write without a word instead of answering Corrupt. Sure: I ran s6_a_sync_after_a_restart_trusts_a_note_that_is_not_on_the_disk at this commit and it fails, at its first assertion (line 32: the disk error isn't reported, because the disk is no longer asked). The later steps are from reading the code.",
+  "Attempt 1 (8b4db4b), S6 v1: the same hole after every write that adds to an existing note. By all.jsonl the same single test failed.",
+  "Attempt 2 (6294e0c), S4 v1 and S6 v1: the log itself was no longer synced, so a confirmed write can be gone after a crash alone. By all.jsonl 13 tests failed, s4_synced_writes_survive_a_crash among them. Not run again by me.",
+  "Attempt 3 is no step forward from attempt 1: the same test fails. Even or odd has nothing to do with whether a write was promised.",
+  "The comment on `note_synced` ('Makes `synced` and `log_start` durable') is no longer true.",
+  "SMALL, the pull request's text: attempts 1 and 3 lose a confirmed write only when a power cut and a damaged byte come together. Only attempt 2 loses one after a crash alone.",
+  "CONFIRMED by reading: the `store` part of scripts/attempt.sh doesn't run tests/adversary.rs, where the only test that caught attempts 1 and 3 is. That gap is on main too and needs its own issue."
+ ],
+ "person_needed": true,
+ "why_person": "Three attempts failed, and the change touches how data is saved. To decide: give up the wish of one wait per write, or change the promise about reported damage (S6). For users it would mean faster writes, but damage after a power cut could silently cost a write they were told is saved. I would say no to this change, close it without merging, and keep the rules as they are."
+}
