@@ -26,8 +26,8 @@ d1fca78942d6fd121c77357ade975a1992239d9932eaa036a1b487fd079da9d7  flags.rs
 
 ## Change 21, keys that end by themselves
 
-Written by a separate agent from the [criteria](../changes/0021-expiry.md), before it saw any code of the change, and kept on a branch of its own that the coding agent was told not to open. 43 tests.
+Written by a separate agent from the [criteria](../changes/0021-expiry.md), before it saw any code of the change, and kept on a branch of its own that the coding agent was told not to open. 44 tests. The first version had 43 and the hash `59ef6a16`. The person then settled an open case of E5 and E6, and one test for it was added.
 
 ```
-59ef6a16dab4ce298f728be972391976f1e290561306c734ee97706132237088  expiry.rs
+5f2f5552d94e21c5132da8ce87726f0b8e79f099b5884771effdae9411ab445c  expiry.rs
 ```
