@@ -1,19 +1,20 @@
 {
- "commit": "c07f92e7ef5fa68548b89b6fda8a0f37206cc8b5",
+ "commit": "5f4dc56d2fe728fdf31dcb77ef92a793c11dfec9",
  "risk": "low",
- "why_risk": "It only adds tests. No product code, check, limit or older test changes. scripts/check.sh quick is green. The one test whose timing changed since the last look, `n5_a_client_that_sends_a_line_byte_by_byte_is_closed`, passed 200 of 200 runs, 40 at a time with 16 busy loops on 4 cores, and took 10.07 to 10.22 seconds. It can fail by chance only if the test stands still for about 2 seconds between the node's answer and the next line (1.5 seconds passed, 2.5 failed), or if the node is about 3 seconds late. Both fail loudly.",
+ "why_risk": "It only adds tests. No product code, check, limit or older test changes. scripts/check.sh quick is green. Since the second look one assertion was added, which makes a test stricter. The one test whose timing matters, `n5_a_client_that_sends_a_line_byte_by_byte_is_closed`, is unchanged since c07f92e, where it passed 200 of 200 runs, 40 at a time with 16 busy loops on 4 cores, and took 10.07 to 10.22 seconds. It can fail by chance only if the test stands still for about 2 seconds between the node's answer and the next line (1.5 seconds passed, 2.5 failed), or if the node is about 3 seconds late. Both fail loudly.",
  "criticality": "low",
  "why_criticality": "The rules these tests stand for are critical, but a wrong test here can't lose data or let in a bug that was kept out before: every older test is still there as it was. The worst is a red run for a harmless change, or a gap that somebody believes is closed. Removing a test undoes it.",
  "findings": [
-  "Second look, at the changes since ce6e372. No product bug found. Each case from the first record was planted again in a copy.",
+  "Third look, at the one test that changed since c07f92e. No product bug found. The other points are carried over from the second look, at c07f92e.",
   "Closed: the byte-by-byte test took any answer for a closed connection. A node that says `error` and stays open now fails it after 13 seconds, and so does one whose time starts again with each byte.",
   "Closed: the same test had no lower limit. A node that closes at the first incomplete byte fails it at once, and one that waits only 5 seconds fails it too.",
   "Closed: the name of the checksum test said more than it shows. It has a new name that says what is tried, and it finds the planted overflow of the index.",
   "Closed: the 'corrupt' message. 'damaged' passes, and a message that says neither fails.",
-  "Closed, but it opened a small gap: `r7_an_entry_that_does_not_fit_in_a_frame_does_not_stop_a_node` now lets a node ignore an entry that is too large, and a node that stops still fails it. New, sure, tried: it accepts any Ok without a look at the answer, though its comment says 'an error or silence'. Case: a node that drops the entry and answers `ok: true, match_index: 1`. That breaks R4, because it acknowledges an entry it doesn't have, and every test of the crate passes. At ce6e372 this test failed on it. Fix: when nothing was taken, want no answer with `ok: true`. Small, because `propose` never lets such an entry into a leader's log.",
-  "New, small, sure, tried: a byte-by-byte test that is stopped and continued (Ctrl-Z and fg) reads `Interrupted`, takes it for a closed connection and says 'closed after 3s already'. No normal run does that. Treating `Interrupted` like a timeout is enough.",
+  "Closed: `r7_an_entry_that_does_not_fit_in_a_frame_does_not_stop_a_node` accepted a node that drops a too large entry and answers `ok: true`. Planted again in a copy: with `match_index: 1` the test now fails (R4), and with `match_index: 0` too, which is right, because R6 wants `prev_index` plus its entries when `ok` is true. An error, silence and `ok: false` pass, which is right. A node that stops, one that cuts the entry to size, and one whose limit is a byte too high fail.",
+  "New, very small, read and not tried: that test looks for the text `ok: true` in the debug output of the answer. If `Msg` is ever printed another way, the check finds nothing and stays green. Comparing with `Msg::AppendReply { ok: true, .. }` would not have that problem.",
+  "Still open, small, sure, tried: a byte-by-byte test that is stopped and continued (Ctrl-Z and fg) reads `Interrupted`, takes it for a closed connection and says 'closed after 3s already'. No normal run does that. Treating `Interrupted` like a timeout is enough.",
   "Partly closed: the comment at `around_the_limit` now says that it goes by today's layout. Still open, small: `r7_an_entry_that_is_missing_between_others_is_reported` and the two S6 tests in examples_store.rs don't say that they depend on today's files. They fail loudly if those change.",
-  "Still open, record only: the pull request says 12 new tests, there are 13."
+  "Closed: the pull request now says 13 new tests, which is right."
  ],
  "person_needed": false,
  "why_person": "Both ratings are low, no file on the always-risky list changes, no attempt failed, and no test that is on main is loosened. What is open is small and for the author, and none of it has to wait for a person."
