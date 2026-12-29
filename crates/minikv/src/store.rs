@@ -295,8 +295,17 @@ impl<D: Disk> Store<D> {
         // Also from memory, or a clock that is set back would show here what no file has.
         let now = self.clock.now();
         self.map.retain(|_, value| value.is_there(|| now));
+        let snapshot = self.snapshot(now)?;
+        self.on_disk(|s| {
+            replace(&mut s.disk, SNAPSHOT, &snapshot)?;
+            s.start_log()
+        })
+    }
+
+    /// The bytes of a snapshot with every key that is there at `now`.
+    fn snapshot(&self, now: u64) -> Result<Vec<u8>, Error> {
         let mut snapshot = Vec::new();
-        for (key, Value { bytes, ends }) in &self.map {
+        for (key, Value { bytes, ends }) in self.map.iter().filter(|(_, value)| value.is_there(|| now)) {
             let (key, value) = (key.clone(), bytes.clone());
             // without a time, the same bytes as ever.
             let op = match *ends {
@@ -306,10 +315,19 @@ impl<D: Disk> Store<D> {
             snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
         }
         snapshot.extend(snapshot_frame(self.last_seq, vec![])?);
-        self.on_disk(|s| {
-            replace(&mut s.disk, SNAPSHOT, &snapshot)?;
-            s.start_log()
-        })
+        Ok(snapshot)
+    }
+
+    /// Makes an empty disk a store that holds what is in this one now, with the same number of the last
+    /// write. All of it is durable when this is done. This store and its files stay as they are.
+    pub fn copy_to(&self, to: &mut impl Disk) -> Result<(), Error> {
+        self.check()?;
+        let snapshot = self.snapshot(self.clock.now())?;
+        // The note promises every write and says that the snapshot has them. So until that is there,
+        // which is last, `open` refuses the copy.
+        replace(to, SYNCED, &note_frame(self.last_seq, self.last_seq))?;
+        replace(to, WAL, b"")?;
+        Ok(replace(to, SNAPSHOT, &snapshot)?)
     }
 
     /// The pairs with `from <= key < to`, in order.

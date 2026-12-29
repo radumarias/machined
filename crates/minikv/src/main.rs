@@ -1,5 +1,6 @@
 //! The command line.
 
+use minikv::backup::{backup, refuse_unfinished};
 use minikv::disk::FsDisk;
 use minikv::flags::Flags;
 use minikv::store::{Error, Store, MAX_TTL};
@@ -8,9 +9,9 @@ use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: minikv <dir> put K V | put K V ttl SECONDS | del K | get K | scan | count [PREFIX] | compact | load | repair
+const USAGE: &str = "usage: minikv <dir> put K V | put K V ttl SECONDS | del K | get K | scan | count [PREFIX] | compact | load | repair | backup FOLDER
        minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)
-SECONDS is a whole number from 1 to 1000000000.";
+SECONDS is a whole number from 1 to 1000000000. FOLDER is a new name for the copy.";
 
 enum Command<'a> {
     Put(&'a [u8], &'a [u8]),
@@ -37,6 +38,9 @@ fn main() -> ExitCode {
     }
     if let [_, b"repair"] = bytes[..] {
         return repair(args[0].as_ref()).unwrap_or_else(store_error);
+    }
+    if let [_, b"backup", _] = bytes[..] {
+        return back_up(args[0].as_ref(), args[2].as_ref()).unwrap_or_else(store_error);
     }
     let Some(command) = bytes.get(1..).and_then(parse_command) else { return wrong_usage(USAGE) };
     run(args[0].as_ref(), command).unwrap_or_else(store_error)
@@ -85,6 +89,7 @@ fn node(dir: &Path, id: &[u8], addrs: &[u8]) -> ExitCode {
         return wrong_usage(USAGE);
     }
     let run = || {
+        refuse_unfinished(dir)?;
         // before `lock` adds its file, and again when no other process can start a store.
         refuse_plain_store(dir)?;
         let _lock = lock(dir)?;
@@ -116,6 +121,7 @@ fn has_store(dir: &Path) -> io::Result<bool> {
 
 /// Takes the folder, and creates it if needed. The caller has it until the file is dropped.
 fn lock(dir: &Path) -> io::Result<File> {
+    refuse_unfinished(dir)?;
     FsDisk::open(dir)?;
     // `Store::open` may replace the log. Under another running process that would lose writes
     // it goes on to acknowledge. The system frees the lock when a process dies.
@@ -150,6 +156,7 @@ fn carry_out(store: &mut Store<FsDisk>, command: Command, out: &mut impl Write) 
 
 /// Unlike the other commands it creates no folder, so that a mistyped name is no empty store.
 fn repair(dir: &Path) -> Result<ExitCode, Error> {
+    refuse_unfinished(dir)?;
     if !has_store(dir)? {
         return Err(Error::Invalid("there is no store in this folder to repair"));
     }
@@ -161,6 +168,24 @@ fn repair(dir: &Path) -> Result<ExitCode, Error> {
     said.map_err(|e| io::Error::new(e.kind(), format!("{e}; {set_aside}; run repair again")))?;
     // The store is repaired either way, so a closed stderr is no reason to stop.
     let _ = writeln!(io::stderr(), "minikv: {set_aside}");
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Like `repair` it creates no folder, or a mistyped name would give an empty copy and an `ok`.
+fn back_up(dir: &Path, target: &Path) -> Result<ExitCode, Error> {
+    refuse_unfinished(dir)?;
+    if !has_store(dir)? {
+        return Err(Error::Invalid("there is no store in this folder to back up"));
+    }
+    let _lock = lock(dir)?;
+    let store = Store::open(FsDisk::open(dir)?).map_err(|e| match e {
+        Error::Corrupt(what) => Error::Corrupt(format!("{what}; no copy was made; run repair first")),
+        other => other,
+    })?;
+    backup(&store, dir, target)?;
+    // Whoever sees only the error has to learn that there is a copy.
+    let said = writeln!(io::stdout(), "ok {}", store.last_seq());
+    said.map_err(|e| io::Error::new(e.kind(), format!("{e}; the copy is whole and has its name")))?;
     Ok(ExitCode::SUCCESS)
 }
 
