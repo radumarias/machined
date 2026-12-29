@@ -160,5 +160,23 @@
   "at": "2026-12-29T10:57:00Z",
   "quote": "",
   "about": "The correction of E5, after the code was written."
+ },
+ {
+  "id": "sim-change-22",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0022-repair.md",
+  "at": "2026-12-29T10:16:00Z",
+  "quote": "",
+  "about": "The brief, the corrections and the acceptance of repair."
+ },
+ {
+  "id": "sim-change-22-later",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0022-repair.md",
+  "at": "2026-12-29T11:02:00Z",
+  "quote": "",
+  "about": "The corrections of S18, S20 and S21, after the code was written, and the pages joined with counting and with keys that end."
  }
 ]

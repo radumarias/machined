@@ -3,11 +3,11 @@
 
 # Command line
 
-Page version 3. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
+Page version 4. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
 
 ## 1. Goal
 
-The `minikv` program. `minikv <dir> <command>` works on the store in the folder `dir`, which it creates if needed.
+The `minikv` program. `minikv <dir> <command>` works on the store in the folder `dir`, which it creates if needed. Only `repair` doesn't create it.
 
 ## 2. Models and calls
 
@@ -23,6 +23,7 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
 | `minikv <dir> count` | how many keys there are, and nothing else. Exit code 0, also for `0` | with milk, milkshake and eggs in the store, `minikv shop count` prints `3` |
 | `minikv <dir> count PREFIX` | how many keys start with PREFIX, and nothing else. Exit code 0, also for `0` | with the same three, `minikv shop count milk` prints `2`: milk itself and milkshake |
 | `minikv <dir> compact` | `ok <last seq>`. Exit code 0 | after 1,000 writes, `minikv shop compact` prints `ok 1000`, and the log is empty |
+| `minikv <dir> repair` | `ok <seq>`, the last write that is in the store now. A damaged store works again, with every write up to the first one that can't be read. A store that is fine stays as it is. If files were set aside, a line on stderr says so. Exit code 0, or 3 if there is no store | ten writes, then the seventh is damaged on the disk: `minikv shop repair` prints `ok 6`, and `get` and `put` work again |
 | `minikv <dir> load` | reads the lines `put K V`, `put K V ttl SECONDS`, `del K` and `compact`, and prints `ok <seq>` for each, after a sync. Exit code 0 | the lines `put milk 2` and `del milk`, on a new store, print `ok 1` and `ok 2` |
 
 <!-- end of the generated part -->
@@ -49,6 +50,13 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
 * In a folder without a store, `count` makes an empty store and prints `0`, as the other commands do. This is so for a folder that doesn't exist and for one that exists but holds no store.
 * While `count` runs, other commands on this folder and a node that starts there are refused with exit code 3, and nothing is written. It is the same with `scan`.
 * `count` is not behind a flag, because the commands on a folder [have none](flags.md#6-out-of-scope). The commands that existed before it behave as before.
+* `repair` also works on a folder that belongs to a node, while the node is stopped. It repairs the store in it and never touches the node's own files, `raft` and `raft.synced`. The writes it gave up come back from there when the node runs again.
+* If `repair` set files aside, it prints one line on stderr. On a store that is fine it prints none ([S20](store.md#s20)). The line is one of these, with the real numbers, and with `write was` for a single one:
+  * `minikv: files were set aside with the number 1, and at least 4 writes were given up`
+  * `minikv: files were set aside with the number 1, and minikv can't tell whether writes are missing`
+  They go to stderr. Stdout still has `ok <number>`, and the exit code is 0.
+* If `repair` fails after it set files aside, it prints one line on stderr and nothing on stdout, and exits with 3. After the error, the line says the same and what to do, for example `minikv: I/O error: no space left; files were set aside with the number 1, and at least 4 writes were given up; run repair again`.
+* On a store that is fine, `repair` only reports the last write it can read. This `ok` doesn't make that write any safer than it was. When `repair` did set files aside, its `ok` promises as much as the `ok` of `put`.
 
 ## 5. When things fail
 
@@ -58,6 +66,11 @@ Wrong usage exits with 2, a store error with 3 and a message on stderr.
   *Depends on:* [S6 v1](store.md#s6)
 * <a id="e6"></a>**E6 v1 A time that isn't understood.** If the word for `SECONDS` is anything but a whole number from 1 to 1000000000 in digits, `put` exits with 2, prints nothing on stdout and changes nothing. In `load`, such a line stops the program the same way. The lines before it stay done. Zeros in front don't matter: `0060` is 60 seconds. `0` and `000` are wrong.
   *Depends on:* [S14 v1](store.md#s14)
+
+A damaged store is a store error for every command except `repair`. What `repair` keeps, sets aside and says is in the rules [S16 to S21](store.md#s16) of the store. It may give up writes that were once printed as `ok`: E1 is about a stopped program and a power cut, not about damage.
+If the disk fails, `repair` exits with 3 like the others, and can be run again.
+
+If the folder doesn't exist, or holds no store, `repair` prints a message on stderr, exits with 3 and makes no store, and not even the folder. In a folder that exists, an empty file `lock` may stay behind ([S21](store.md#s21)).
 
 ## 6. Out of scope
 
