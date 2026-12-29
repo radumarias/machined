@@ -126,3 +126,99 @@ fn s6_the_message_says_that_the_store_is_damaged() {
     let message = String::from_utf8(out.stderr).unwrap();
     assert!(["corrupt", "damage"].iter().any(|w| message.contains(w)), "S6: the message is only {message:?}");
 }
+
+const SHORT: std::time::Duration = std::time::Duration::from_secs(4);
+
+impl Dir {
+    /// What `load` prints for these lines, and its exit code.
+    fn load(&self, lines: &str) -> (String, Option<i32>) {
+        let mut child = self.cmd().arg("load").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        // It may have stopped at an earlier line.
+        let _ = child.stdin.take().unwrap().write_all(lines.as_bytes());
+        let out = child.wait_with_output().unwrap();
+        (String::from_utf8(out.stdout).unwrap(), out.status.code())
+    }
+    fn is_gone(&self, key: &str) {
+        let out = self.run(&["get", key]);
+        assert_eq!((out.status.code(), out.stdout.len()), (Some(1), 0), "{key}");
+    }
+}
+
+// rule: S10 v1, S11 v1, S12 v1, E1 v1, E6 v1
+#[test]
+fn s10_a_login_ends_by_itself() {
+    let d = Dir::new("ttl");
+    assert_eq!(d.ok(&["put", "session", "anna", "ttl", "3"]), "ok 1\n");
+    assert_eq!(d.ok(&["get", "session"]), "anna\n");
+    assert_eq!(d.ok(&["scan"]), "session\tanna\n");
+    assert_eq!(d.ok(&["put", "tea", "hot", "ttl", "0003"]), "ok 2\n");
+    assert_eq!(d.ok(&["put", "milk", "1"]), "ok 3\n");
+    assert_eq!(d.ok(&["put", "milk", "2", "ttl", "3"]), "ok 4\n");
+    assert_eq!(d.ok(&["compact"]), "ok 4\n");
+    assert_eq!(d.ok(&["put", "note", "see ttl 3"]), "ok 5\n");
+    assert_eq!(d.ok(&["get", "tea"]), "hot\n");
+    std::thread::sleep(SHORT);
+    for key in ["session", "tea", "milk"] {
+        d.is_gone(key);
+    }
+    assert_eq!(d.ok(&["scan"]), "note\tsee ttl 3\n");
+    assert_eq!(d.ok(&["put", "bread", "1"]), "ok 6\n");
+}
+
+// rule: E6 v1, S14 v1
+#[test]
+fn e6_a_wrong_time_changes_nothing() {
+    let d = Dir::new("wrong-ttl");
+    d.ok(&["put", "milk", "2"]);
+    for wrong in ["0", "000", "-5", "+5", "1.5", "soon", "", " 5", "1000000001", "99999999999999999999999"] {
+        let out = d.run(&["put", "milk", "3", "ttl", wrong]);
+        assert_eq!((out.status.code(), out.stdout.len()), (Some(2), 0), "ttl {wrong:?}");
+        assert!(!out.stderr.is_empty());
+    }
+    for words in [&["put", "milk", "3", "ttl"][..], &["put", "milk", "3", "TTL", "5"], &["put", "milk", "3", "ttl", "5", "6"]] {
+        assert_eq!(d.run(words).status.code(), Some(2), "{words:?}");
+    }
+    assert_eq!(d.ok(&["get", "milk"]), "2\n");
+    assert_eq!(d.ok(&["put", "milk", "4", "ttl", "1000000000"]), "ok 2\n");
+}
+
+// rule: E5 v1
+#[test]
+fn e5_only_some_lines_have_a_time() {
+    let d = Dir::new("load-ttl");
+    let kept = [
+        ("a", "ttl 3"),
+        ("b", "see ttl"),
+        ("c", "3"),
+        ("d", "anna TTL 3"),
+        ("e", "anna ttl  3"),
+        ("f", "anna ttl 3 "),
+        ("g", "anna ttl "),
+        ("h", "attl 3"),
+    ];
+    let mut lines: String = kept.iter().map(|(k, v)| format!("put {k} {v}\n")).collect();
+    lines += "put session anna b ttl 3\nput empty  ttl 3\nput twice x ttl 1 ttl 3\nput spaces x  ttl 3\n";
+    let numbers: String = (1..=12).map(|n| format!("ok {n}\n")).collect();
+    assert_eq!(d.load(&lines), (numbers, Some(0)));
+    let timed = [("session", "anna b"), ("empty", ""), ("twice", "x ttl 1"), ("spaces", "x ")];
+    for (key, value) in kept.iter().chain(&timed) {
+        assert_eq!(d.ok(&["get", key]), format!("{value}\n"), "{key}");
+    }
+    std::thread::sleep(SHORT);
+    for (key, _) in timed {
+        d.is_gone(key);
+    }
+    for (key, value) in kept {
+        assert_eq!(d.ok(&["get", key]), format!("{value}\n"), "{key}");
+    }
+}
+
+// rule: E6 v1
+#[test]
+fn e6_load_stops_at_a_time_it_doesnt_understand() {
+    for wrong in ["see ttl below", "x ttl 0", "x ttl -5", "x ttl 1000000001", " ttl soon", "x ttl 5\r"] {
+        let d = Dir::new("load-wrong-ttl");
+        assert_eq!(d.load(&format!("put d 1\nput note {wrong}\nput e 1\n")), ("ok 1\n".into(), Some(2)), "{wrong:?}");
+        assert_eq!(d.ok(&["scan"]), "d\t1\n");
+    }
+}

@@ -103,3 +103,32 @@ fn c5_c6_a_record_fits_in_a_frame_to_the_last_byte() {
     assert_eq!(bytes.len(), MAX_PAYLOAD + 1);
     assert_eq!(decode_record(&bytes).map(|r| r.seq), Err(CodecError::Corrupt));
 }
+
+// rule: C1 v1, S12 v1
+#[test]
+fn c1_a_put_until_has_the_documented_bytes() {
+    let rec = Record { seq: 1, ops: vec![Op::PutUntil { key: b"k".to_vec(), value: b"vv".to_vec(), ends: 0x0102_0304_0506_0708 }] };
+    let bytes = encode_record(&rec).unwrap();
+    assert_eq!(bytes, [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 3, 1, 0, b'k', 2, 0, 0, 0, b'v', b'v', 8, 7, 6, 5, 4, 3, 2, 1]);
+    assert_eq!(decode_record(&bytes), Ok(rec));
+    for cut in 0..bytes.len() {
+        assert_eq!(decode_record(&bytes[..cut]), Err(CodecError::Corrupt), "cut at {cut}");
+    }
+}
+
+// rule: C1 v1, C6 v1
+#[test]
+fn c6_a_put_until_has_the_same_limits() {
+    let until = |key: usize, value: usize| Record { seq: 1, ops: vec![Op::PutUntil { key: vec![b'k'; key], value: vec![0; value], ends: u64::MAX }] };
+    assert_eq!(encode_record(&until(0, 1)), Err(CodecError::TooLarge));
+    assert!(encode_record(&until(MAX_KEY, 1)).is_ok());
+    assert_eq!(encode_record(&until(MAX_KEY + 1, 1)), Err(CodecError::TooLarge));
+    let around = encode_record(&until(1, 0)).unwrap().len();
+    let full = until(1, MAX_PAYLOAD - around);
+    let bytes = encode_record(&full).unwrap();
+    assert_eq!(bytes.len(), MAX_PAYLOAD);
+    assert!(decode_record(&bytes) == Ok(full), "C1: a full record doesn't come back");
+    for more in 1..10 {
+        assert_eq!(encode_record(&until(1, MAX_PAYLOAD - around + more)).map(|b| b.len()), Err(CodecError::TooLarge), "{more} bytes over");
+    }
+}

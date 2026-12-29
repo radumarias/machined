@@ -696,3 +696,28 @@ fn f8_a_node_goes_on_when_nobody_reads_its_stderr() {
     let (_, last) = c.write("put a 1", AGAIN);
     c.settled(last);
 }
+
+// rule: N6 v1
+#[test]
+fn n6_a_node_refuses_a_line_with_a_time() {
+    let c = Cluster::start("times");
+    let (leader, before) = c.write("put session bob", FIRST);
+    for line in ["put session anna ttl 1800", "put session  ttl 5", "put session a b ttl 0", "put session anna ttl 99999999999999999999999"] {
+        for id in 0..3 {
+            assert_eq!(c.ask(id, line).as_deref(), Some("error"), "{line:?} on node {id}, and {leader} leads");
+        }
+    }
+    let kept = ["see ttl below", "ttl 5", "anna TTL 5", "anna ttl  5", "anna ttl 5 ", "anna ttl", "anna ttl -5", "anna ttl 1.5"];
+    let mut last = before;
+    for (i, value) in kept.iter().enumerate() {
+        last = c.write(&format!("put note{i} {value}"), AGAIN).1;
+    }
+    assert!(last >= before + kept.len() as u64);
+    c.settled(last);
+    for id in 0..3 {
+        assert_eq!(c.ask(id, "get session").as_deref(), Some("value bob"));
+        for (i, value) in kept.iter().enumerate() {
+            assert_eq!(c.ask(id, &format!("get note{i}")), Some(format!("value {value}").trim_end().to_string()));
+        }
+    }
+}
