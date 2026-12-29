@@ -199,7 +199,7 @@ fn parse_put<'a>(key: &'a [u8], text: &'a [u8]) -> Option<Command<'a>> {
 }
 
 /// Makes one change, and prints `ok` only once it is durable (E1).
-// rule: E1 v1
+// rule: E1 v1, E7 v1
 fn acknowledge(store: &mut Store<FsDisk>, change: Command, out: &mut impl Write) -> Result<(), Error> {
     match change {
         Command::Put(key, value) => store.put(key, value).map(drop),
