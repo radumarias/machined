@@ -30,6 +30,7 @@ Written by a separate agent from the [criteria](../changes/0020-count.md), while
 
 ```
 89bc8ce593df89101974610b4e4b68839e4f8c93d6ae57f30ab804a1f87f731b  count.rs
+```
 
 ## Change 21, keys that end by themselves
 

@@ -55,7 +55,7 @@ classDiagram
 * <a id="n5"></a>**N5 v2 Limits.** A node takes at most 64 incoming connections at once and closes any further one right away. The other nodes always have room, even if that means a few more. A line that starts with `flag` is also answered on one of those few more, and then the connection is closed. A client that sends no complete line for 10 seconds is closed. When few places are left, that time may be much shorter, so that idle clients can't lock others out. A leader holds at most 1 MiB or 1,024 entries that are not yet committed. Beyond that it answers `retry` at once and adds nothing to its log, except for the one empty entry a new leader needs. A folder that holds a plain store is refused with exit code 3, and nothing in it changes. When another node gives a different list of addresses, the node says so on stderr.
   *Decided in:* [decision 8](../decisions/0008-a-node-has-limits.md), [decision 9](../decisions/0009-choices-the-author-had-to-make.md), [change 7](../changes/0007-flags.md)
 * <a id="n6"></a>**N6 v1 No times.** A node can't let a key end by itself, and doesn't keep quiet about it. A `put` line with a value, one space, `ttl`, one space and a whole number in digits gets `error` and stores nothing, also on a node that doesn't lead. As in `load`, the value may be empty, and `put a ttl 5` with one space is no such line. All other lines work as before: `put note see ttl below` stores `see ttl below`. What a node already holds stays, also if it looks like such a line.
-  *Depends on:* [E5 v1](cli.md#e5)
+  *Depends on:* [E5 v2](cli.md#e5)
 
 ## 4. Constraints
 

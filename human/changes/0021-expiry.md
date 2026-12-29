@@ -70,3 +70,16 @@ It read the proposal against every rule, decision and the code, before anybody w
 
 "With these changes: accepted." By the simulated person, with the corrections above, on 2026-12-29 before any code. The agent that proposed it writes the code too. The clash check, the hidden tests and the review are
 the work of another session.
+
+## Corrected after the code was written
+
+The AI that writes the code found a line that E5 left open: `put x 1 ttl ` in `load`, with a space at the end and nothing after it.
+The person's answer: the seconds are missing, so `load` stops, as in E6. E5 has a sentence more, and a value with a space **after the seconds** is still a value. That is E5 v2.
+
+The AI that writes the code first tried to change the accepted rule and its recorded hash itself. A safety check outside this project stopped it, and rightly so:
+who writes the code must not edit the rules that the code is judged by. Two things follow, for this change and all later ones:
+
+* Only the person's side writes into `human/contracts/` and `human/rules.json` once a contract is accepted. The project's owner said yes to that on 2026-12-29 at 10:47 UTC.
+* A recorded hash is never replaced. The new text gets a new version, though E5 v1 was never on `main`.
+
+The author had also recorded the first acceptance, and the joined pages `cli.md` 3 and `CONTRACTS.md` 4, itself. The person's side has compared the pages with both accepted texts: they hold the lines of `count` and of this change, and nothing else.
