@@ -196,5 +196,53 @@
    "hash": "3a1b079494c20260",
    "source": "sim-contracts"
   }
+ },
+ "CONTRACTS.md": {
+  "v1": {
+   "hash": "852412264f1996c8",
+   "source": "sim-contracts"
+  }
+ },
+ "cli.md": {
+  "v1": {
+   "hash": "9bf8f7323ea66e1f",
+   "source": "sim-contracts"
+  }
+ },
+ "codec.md": {
+  "v1": {
+   "hash": "35e4d7bdb367f8ef",
+   "source": "sim-contracts"
+  }
+ },
+ "disk.md": {
+  "v1": {
+   "hash": "59c1b0f3ca2ea818",
+   "source": "sim-contracts"
+  }
+ },
+ "group.md": {
+  "v1": {
+   "hash": "5c0823bd9cff49c0",
+   "source": "sim-contracts"
+  }
+ },
+ "node.md": {
+  "v1": {
+   "hash": "474982eefd4ae935",
+   "source": "sim-contracts"
+  }
+ },
+ "raft.md": {
+  "v1": {
+   "hash": "644cf8c0e4a68099",
+   "source": "sim-contracts"
+  }
+ },
+ "store.md": {
+  "v1": {
+   "hash": "8e3b1e51bda78b7e",
+   "source": "sim-contracts"
+  }
  }
 }

@@ -3,7 +3,7 @@
 
 # A node
 
-Part of the [contracts](CONTRACTS.md). Builds on [Replication](raft.md), [Store](store.md) and [Command line](cli.md).
+Page version 1. Part of the [contracts](CONTRACTS.md). Builds on [Replication](raft.md), [Store](store.md) and [Command line](cli.md).
 
 ## 1. Goal
 
@@ -35,19 +35,19 @@ classDiagram
 | Say this | Answer | For example |
 |---|---|---|
 | `minikv <dir> node <id> <addr>,<addr>,...` | starts the node and keeps running. `<id>` is its place in the list of addresses, from 0 | `minikv shop0 node 0 10.0.0.1:7000,10.0.0.2:7000,10.0.0.3:7000` starts the first of three nodes |
-| `put K V` | `ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now. After `retry` the write may still happen, so sending it again can apply it twice | `put milk 2` gives `ok 12`: it is the twelfth write of the cluster |
+| `put K V` | `ok <index>` once it is committed, or `retry` if this node isn't the leader or can't commit it now. After `retry` the write may still happen, so sending it again can apply it twice | `put milk 2` gives `ok 12`: it is entry 12 of the log |
 | `del K` | the same as for `put` | `del milk` gives `ok 13` |
 | `get K` | `value V` or `none`, from this node's own store, which may be behind | after `put milk 2`, `get milk` gives `value 2` |
-| `status` | `<role> <term> <commit index> <applied index>`, with the role as `leader`, `follower` or `candidate` | `leader 3 13 13`: it leads term 3, and all 13 writes are in its store |
+| `status` | `<role> <term> <commit index> <applied index>`, with the role as `leader`, `follower` or `candidate` | `leader 3 13 13`: it leads term 3, and all 13 entries are committed and applied |
 
 <!-- end of the generated part -->
 
 ## 3. Rules
 
 * <a id="n1"></a>**N1 v1 Acknowledged means replicated.** A write answered with `ok` is in the store of every later leader, even if any one node is killed at any moment and its files stay.
-  *Depends on:* [R3](raft.md#r3), [R4](raft.md#r4)
+  *Depends on:* [R3 v1](raft.md#r3), [R4 v1](raft.md#r4)
 * <a id="n2"></a>**N2 v1 Same order.** All nodes apply the same writes in the same order, each exactly once, also after a restart.
-  *Depends on:* [R3](raft.md#r3), [S2](store.md#s2)
+  *Depends on:* [R3 v1](raft.md#r3), [S2 v1](store.md#s2)
 * <a id="n3"></a>**N3 v1 Keeps working.** With a majority up, the cluster elects a leader and accepts writes again within 5 seconds.
 * <a id="n5"></a>**N5 v1 Limits.** A node takes at most 64 incoming connections at once and closes any further one right away. The other nodes always have room, even if that means a few more. A client that sends no complete line for 10 seconds is closed. When few places are left, that time may be much shorter, so that idle clients can't lock others out. A leader holds at most 1 MiB or 1,024 entries that are not yet committed. Beyond that it answers `retry` at once and adds nothing to its log, except for the one empty entry a new leader needs. A folder that holds a plain store is refused with exit code 3, and nothing in it changes. When another node gives a different list of addresses, the node says so on stderr.
   *Decided in:* [decision 8](../decisions/0008-a-node-has-limits.md), [decision 9](../decisions/0009-choices-the-author-had-to-make.md)

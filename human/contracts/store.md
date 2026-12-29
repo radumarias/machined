@@ -3,7 +3,7 @@
 
 # Store
 
-Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
+Page version 1. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -80,12 +80,12 @@ Keys and values are bytes. The examples show them as words.
 * <a id="s3"></a>**S3 v1 Crash.** After a crash and reopen, the state is exactly the first `p` writes for some `p`, with `last_seq() == p`. No write is half there.
   *Depends on:* [the disk's crash rules](disk.md)
 * <a id="s4"></a>**S4 v1 Durable.** That `p` is at least the `last_seq` at the last `sync` that returned `Ok`.
-  *Depends on:* [S3](#s3)
+  *Depends on:* [S3 v1](#s3)
   *Decided in:* [decision 5](../decisions/0005-a-failed-sync-and-a-warm-restart.md), [decision 7](../decisions/0007-the-same-mistake-in-the-store.md)
 * <a id="s5"></a>**S5 v1 All or nothing.** A batch is one write: all its operations are there, or none. An empty batch, or one with an invalid operation or too much data, is `Invalid` and changes nothing.
-  *Depends on:* [C6](codec.md#c6)
+  *Depends on:* [C6 v1](codec.md#c6)
 * <a id="s8"></a>**S8 v1 Compaction.** `compact` changes no answer, keeps `last_seq`, makes all accepted writes durable, and leaves the `wal` file empty. A crash at any point inside it obeys S3 and S4.
-  *Depends on:* [S3](#s3), [S4](#s4)
+  *Depends on:* [S3 v1](#s3), [S4 v1](#s4)
 
 ## 4. Constraints
 
@@ -94,11 +94,11 @@ The log is the file `wal`: one frame per write, each holding one `Record`. Other
 ## 5. When things fail
 
 * <a id="s6"></a>**S6 v1 Damage is reported.** If any byte of the synced log was damaged, `open` returns `Corrupt`. It never drops synced writes silently. This holds for damage in one place: if two files are damaged at once, `open` may miss it.
-  *Depends on:* [C4](codec.md#c4)
+  *Depends on:* [C4 v1](codec.md#c4)
   *Decided in:* [decision 1](../decisions/0001-a-cut-log-is-damage.md), [decision 6](../decisions/0006-one-fault-at-a-time.md)
 * <a id="s7"></a>**S7 v1 Failed disk.** After any disk call fails, every later `put`, `delete`, `write`, `sync` and `compact` returns `Poisoned` until the store is reopened. Reads may go on.
 * <a id="s9"></a>**S9 v1 Any log.** `open` never panics, whatever bytes the files hold.
-  *Depends on:* [C2](codec.md#c2)
+  *Depends on:* [C2 v1](codec.md#c2)
 
 ## 6. Out of scope
 

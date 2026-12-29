@@ -3,7 +3,7 @@
 
 # Command line
 
-Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
+Page version 1. Part of the [contracts](CONTRACTS.md). Builds on [Store](store.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -27,7 +27,7 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
 ## 3. Rules
 
 * <a id="e1"></a>**E1 v1 Acknowledged means durable.** What was printed as `ok` is there after `kill -9` or a power cut.
-  *Depends on:* [S4](store.md#s4)
+  *Depends on:* [S4 v1](store.md#s4)
 
 ## 4. Constraints
 

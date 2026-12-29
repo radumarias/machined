@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Tests scripts/contracts.py by cheating: each change below must turn the check red.
+# The first eight are the ways that the reviewing agent of pull request 11 got past it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d); trap 'rm -r "$work"' EXIT
+mkdir "$work/clean"
+git ls-files -co --exclude-standard -z ':!compare' ':!experiments' | tar -c --null -T - | tar -x -C "$work/clean"
+bad=0
+try() {
+  local name=$1; shift
+  rm -rf "$work/try"; cp -r "$work/clean" "$work/try"
+  (cd "$work/try" && "$@" && { scripts/contracts.py write >/dev/null || true; })
+  if (cd "$work/try" && scripts/contracts.py check >"$work/out"); then echo "NOT NOTICED: $name"; bad=1; else echo "noticed: $name"; fi
+}
+store=human/contracts/store.md; api=human/contracts/store.toml; tests=crates/minikv/tests/examples_store.rs
+try "a test that names no rule" bash -c "printf '\n#[test]\nfn nameless() {}\n' >>$tests"
+try "a new sentence behind the links of a rule" perl -0pi -e 's/(a id="s4".*?0005[^\n]*\n)/$1  The last 10 writes may be lost.\n/s' $store
+try "a call that suddenly has no errors" sed -i '0,/errors = "Invalid, Poisoned, Io"/s//errors = "none"/' $api
+try "a rule in the wrong form" bash -c "echo '* **S10 New.** something' >>$store"
+try "a test that never runs" sed -i '0,/#\[test\]/s//#[test]\n#[ignore]/' $tests
+try "a name without a test under it" bash -c "echo '// rule: S5 v1' >>$tests"
+try "a part whose calls are no longer compared" sed -i '/^use = /d' $api
+try "something public and unsafe" bash -c "echo 'pub unsafe fn sneaky() {}' >>crates/minikv/src/store.rs"
+try "a rule that changed quietly" sed -i 's/It never drops synced writes silently/It may drop synced writes/' $store
+try "code that follows an old version" sed -i '0,/rule: S7 v1/s//rule: S7 v0/' crates/minikv/src/store.rs
+try "a rule without a test" sed -i '/rule: S7 v1/d' $tests crates/minikv/tests/adversary.rs crates/minikv/tests/dst.rs crates/minikv/tests/diff.rs
+try "a dead link" bash -c "echo '[nowhere](nowhere.md)' >>README.md"
+try "a rule nobody asked for" sed -i '0,/sim-contracts/s//nobody/' human/rules.json
+(cd "$work/clean" && scripts/contracts.py check >/dev/null) || { echo "the check is red without any cheating"; bad=1; }
+exit $bad

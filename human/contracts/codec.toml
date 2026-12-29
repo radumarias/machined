@@ -48,7 +48,7 @@ variant = [
 [[call]]
 name = "crc32"
 takes = ["bytes"]
-returns = "their checksum, a number that changes when the bytes do"
+returns = "their checksum, a number that shows almost any change of the bytes"
 example = "`123456789` gives `CBF43926`, the check value that is published for this checksum"
 rust = "fn(&[u8]) -> u32"
 

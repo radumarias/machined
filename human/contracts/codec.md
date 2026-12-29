@@ -3,7 +3,7 @@
 
 # Codec
 
-Part of the [contracts](CONTRACTS.md). In the code: `minikv::codec`.
+Page version 1. Part of the [contracts](CONTRACTS.md). In the code: `minikv::codec`.
 
 ## 1. Goal
 
@@ -62,7 +62,7 @@ classDiagram
 
 | Call | Takes | Returns | Errors | For example |
 |---|---|---|---|---|
-| `crc32` | bytes | their checksum, a number that changes when the bytes do | none | `123456789` gives `CBF43926`, the check value that is published for this checksum |
+| `crc32` | bytes | their checksum, a number that shows almost any change of the bytes | none | `123456789` gives `CBF43926`, the check value that is published for this checksum |
 | `encode_frame` | a payload | a frame: the length, the checksum and the payload | TooLarge | `hi` gives 10 bytes: 4 for the length, 4 for the checksum, 2 for `hi` |
 | `decode_frame` | bytes that start with a frame | the payload, and how many bytes the frame used | Incomplete, Corrupt | the frame of `hi` with other bytes after it gives `hi` and 10 |
 | `encode_record` | a record | its bytes: the payload, without a frame | TooLarge | write 7, `[put milk 2]`, gives 24 bytes that start with the number 7 |
