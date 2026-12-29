@@ -132,5 +132,21 @@ Its log is the file `raft`. How it is laid out is the author's choice, but every
 * **R3 Committed stays.** An entry that any node ever reported as committed is in the log of every later leader, and never changes on any node that reported it.
 * **R4 Persist first.** Term, vote and log changes are synced before any message that depends on them is returned. A restarted node keeps its term, vote and every entry it acknowledged. Its commit index restarts at 0.
 * **R5 Own term only.** A leader moves its commit index only to an entry of its own term, once a majority, itself included, has it.
-* **R6 Old news is harmless.** Messages can be lost, repeated, delayed and reordered. An old `Append` never removes an entry that matches it, and `match_index` covers only what that message proved.
-* **R7 Damage and failure.** S6, S7 and S9 hold for the `raft` file and for `Node` too.
+* **R6 Old news is harmless.** Messages can be lost, repeated, delayed and reordered. An old `Append` never removes an entry that matches it, and `match_index` covers only what that message proved: `prev_index` plus its entries, or 0 when `ok` is false.
+* **R7 Damage and failure.** S6, S7 and S9 hold for the `raft` file and for `Node` too. Proposing data that does not fit in one frame is `Invalid` and changes nothing.
+
+## 5. Command line: the `minikv` program
+
+`minikv <dir> <command>` works on the store in the folder `dir`, which it creates if needed, through `minikv::disk::FsDisk` (`FsDisk::open(dir) -> io::Result<FsDisk>`), the `Disk` for real files.
+
+| Command | Prints | Exit code |
+|---|---|---|
+| `put K V`, `del K` | `ok <seq>`, after a sync | 0 |
+| `get K` | the value | 0, or 1 and nothing if missing |
+| `scan` | a line `K<tab>V` for each pair, in order | 0 |
+| `compact` | `ok <last seq>` | 0 |
+| `load` | reads the lines `put K V`, `del K` and `compact`, and prints `ok <seq>` for each, after a sync | 0 |
+
+Wrong usage exits with 2, a store error with 3 and a message on stderr.
+
+* **E1 Acknowledged means durable.** What was printed as `ok` is there after `kill -9` or a power cut.

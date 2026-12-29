@@ -1,0 +1,16 @@
+> **HUMAN PART, WRITTEN BY AI FOR THIS SAMPLE.**
+> Normally a person writes the hidden tests. No person wrote or approved them.
+
+# Hidden acceptance tests: the promise
+
+The tests exist, but the agents that write the code may not see them. This is the
+SHA-256 of the file, committed before any code:
+
+```
+8bd8f5a5717efe531310b2c8863ba82224077c4c8a57e9fb896a51d4eb300a2c  acceptance.rs
+```
+
+The file itself joins this folder after the code is finished. `sha256sum` then shows
+that nobody adjusted the tests to the code, or the code to the tests.
+
+In a real project, keep hidden tests in a repository or a CI secret that the agent can't read.
