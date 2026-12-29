@@ -15,7 +15,7 @@ use crate::codec::{decode_frame, decode_record, encode_frame, encode_record, Cod
 use crate::disk::FsDisk;
 use crate::raft::{Entry, Envelope, Msg, Node, NodeId, Role};
 use crate::store::{Error, Store};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::convert::Infallible;
 use std::hash::{BuildHasher, RandomState};
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -23,7 +23,7 @@ use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -37,7 +37,8 @@ const ACK_WAIT: Duration = Duration::from_secs(1);
 /// How long to wait for our own port, which another program may hold for a moment.
 const BIND_WAIT: Duration = Duration::from_secs(5);
 
-/// How many connections to our port are open at once, those of the other nodes included.
+/// How many connections to our port are open at once, those of the other nodes included, but
+/// not the few beyond it that `HELLO_PLACES` is about.
 const MAX_CONNECTIONS: usize = 64;
 /// How long a connection may take for a line.
 const LINE_WAIT: Duration = Duration::from_secs(10);
@@ -45,6 +46,10 @@ const LINE_WAIT: Duration = Duration::from_secs(10);
 /// keep out a node that reconnects, and every client of a leader, for `LINE_WAIT` (N3).
 const QUICK_PLACES: usize = 4;
 const QUICK_LINE_WAIT: Duration = Duration::from_millis(100);
+/// Beyond the limit, for a node that comes back: who it is shows only in its first line. Any
+/// other first line ends the connection, and so does none within `QUICK_LINE_WAIT`. With all
+/// of them taken the oldest has to go, or silent connections could keep the node out.
+const HELLO_PLACES: usize = 3;
 /// A cluster that is set up wrong stays wrong for a while. Say so, but not 20 times a second.
 const WARN_AGAIN: Duration = Duration::from_secs(10);
 
@@ -108,6 +113,7 @@ pub fn run(dir: &Path, id: NodeId, addrs: &[String]) -> Result<Infallible, Error
         // Every other node has a place of its own. More than 61 nodes don't fit in the limit.
         places: MAX_CONNECTIONS.saturating_sub(peer_ids.len()).max(QUICK_PLACES),
         taken: AtomicUsize::new(0),
+        beyond: AtomicUsize::new(0),
         nodes: Mutex::new(peer_ids.iter().map(|p| (*p, None)).collect()),
         warned: Mutex::new(None),
     });
@@ -306,31 +312,62 @@ struct Door {
     /// For all but the other nodes.
     places: usize,
     taken: AtomicUsize,
+    /// How many connections there are beyond the limit. Counted apart, or silent ones would block
+    /// places that are free again.
+    beyond: AtomicUsize,
     /// The connection of each other node.
     nodes: Mutex<HashMap<NodeId, Option<TcpStream>>>,
     warned: Mutex<Option<Instant>>,
 }
 
-/// One of the `places`, until it is dropped.
+/// One of the `places` or one beyond the limit, until it is dropped.
 struct Place {
     door: Arc<Door>,
     line_wait: Duration,
+    /// Beyond the limit only a node may stay. This is what `make_room` closes it with.
+    only_for_nodes: Option<Arc<TcpStream>>,
 }
 
 impl Place {
     /// Only called by the one thread that accepts, so nobody can take a place in between.
     // rule: N3 v1, N5 v1
-    fn take(door: &Arc<Door>) -> Option<Place> {
-        let left = door.places.checked_sub(door.taken.load(Ordering::SeqCst)).filter(|left| *left > 0)?;
-        door.taken.fetch_add(1, Ordering::SeqCst);
-        let line_wait = if left > QUICK_PLACES { LINE_WAIT } else { QUICK_LINE_WAIT };
-        Some(Place { door: door.clone(), line_wait })
+    fn take(door: &Arc<Door>, conn: &TcpStream, unknown: &mut VecDeque<Weak<TcpStream>>) -> Option<Place> {
+        let taken = door.taken.load(Ordering::SeqCst);
+        let only_for_nodes = if taken < door.places {
+            door.taken.fetch_add(1, Ordering::SeqCst);
+            None
+        } else if door.beyond.load(Ordering::SeqCst) < 2 * HELLO_PLACES {
+            // Twice as many, because one that had to go needs a moment to be gone.
+            let conn = make_room(conn, unknown)?;
+            door.beyond.fetch_add(1, Ordering::SeqCst);
+            Some(conn)
+        } else {
+            return None;
+        };
+        let line_wait = if taken + QUICK_PLACES < door.places { LINE_WAIT } else { QUICK_LINE_WAIT };
+        Some(Place { door: door.clone(), line_wait, only_for_nodes })
     }
+}
+
+/// Adds a connection to those beyond the limit that haven't said yet who they are.
+// rule: N5 v1
+fn make_room(conn: &TcpStream, unknown: &mut VecDeque<Weak<TcpStream>>) -> Option<Arc<TcpStream>> {
+    unknown.retain(|other| other.strong_count() > 0);
+    if unknown.len() >= HELLO_PLACES {
+        if let Some(oldest) = unknown.pop_front().and_then(|oldest| oldest.upgrade()) {
+            let _ = oldest.shutdown(Shutdown::Both);
+        }
+    }
+    let conn = Arc::new(conn.try_clone().ok()?);
+    unknown.push_back(Arc::downgrade(&conn));
+    Some(conn)
 }
 
 impl Drop for Place {
     fn drop(&mut self) {
-        self.door.taken.fetch_sub(1, Ordering::SeqCst);
+        // First the connection, then the place, or for a moment there is one too many.
+        let count = if self.only_for_nodes.take().is_some() { &self.door.beyond } else { &self.door.taken };
+        count.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -370,11 +407,12 @@ impl Door {
 
 // rule: N4 v1
 fn accept(listener: TcpListener, door: &Arc<Door>, events: SyncSender<Event>) {
+    let mut unknown = VecDeque::new();
     for conn in listener.incoming() {
         // Out of files or threads: only this connection is lost, not the node (N4).
         let started = conn.and_then(|conn| {
             // N5: with no place left, this closes it.
-            let Some(place) = Place::take(door) else { return Ok(()) };
+            let Some(place) = Place::take(door, &conn, &mut unknown) else { return Ok(()) };
             let events = events.clone();
             thread::Builder::new().spawn(move || receive(conn, place, &events)).map(drop)
         });
@@ -385,7 +423,7 @@ fn accept(listener: TcpListener, door: &Arc<Door>, events: SyncSender<Event>) {
 }
 
 /// Serves one connection until it ends or breaks. Either way only this thread cares (N4).
-// rule: N4 v1
+// rule: N4 v1, N5 v1
 fn receive(conn: TcpStream, place: Place, events: &SyncSender<Event>) -> Option<()> {
     conn.set_nodelay(true).ok()?;
     // A client that never reads its answers would keep its place forever.
@@ -394,16 +432,25 @@ fn receive(conn: TcpStream, place: Place, events: &SyncSender<Event>) -> Option<
     loop {
         let line = read_line(&mut conn, place.line_wait).ok()??;
         if let Some(hello) = line.strip_prefix(HELLO.as_bytes()) {
-            place.door.let_in(hello, conn.get_ref())?;
-            drop(place);
-            receive_messages(&mut conn, events);
-            // `Door` still holds a handle, so dropping ours doesn't end the connection.
-            return conn.get_ref().shutdown(Shutdown::Both).ok();
+            return receive_from_node(place, conn, hello, events);
+        }
+        if place.only_for_nodes.is_some() {
+            return None;
         }
         let mut answer = answer(&line, events)?;
         answer.push(b'\n');
         conn.get_mut().write_all(&answer).ok()?;
     }
+}
+
+/// The rest of a connection that said it is another node's. That one needs no place.
+// rule: N5 v1
+fn receive_from_node(place: Place, mut conn: BufReader<TcpStream>, hello: &[u8], events: &SyncSender<Event>) -> Option<()> {
+    place.door.let_in(hello, conn.get_ref())?;
+    drop(place);
+    receive_messages(&mut conn, events);
+    // `Door` still holds a handle, so dropping ours doesn't end the connection.
+    conn.get_ref().shutdown(Shutdown::Both).ok()
 }
 
 /// What a client hears back for its line. `None` if the node has stopped.

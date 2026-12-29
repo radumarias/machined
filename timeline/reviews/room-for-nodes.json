@@ -1,0 +1,18 @@
+{
+ "commit": "8f3e4424b5bf53901d2992965f7932503f7d686e",
+ "risk": "medium",
+ "why_risk": "No product code changed since the last look, only the branch method came in. The change itself is still one with threads and shared counters in how every connection is let in, no flag switches it off, and no test holds the last fix in place.",
+ "criticality": "high",
+ "why_criticality": "This is the port open to the network, and the way a node gets back into replication. A mistake could keep a node or all clients out. It touches no bytes on disk and can be undone by going back a version.",
+ "findings": [
+  "Since 4cd754d: nothing in crates/ or docs/ changed. The merge of method added nothing of its own, and the scripts, skills and list of risky files are the same as on method. The rules and links have 0 problems.",
+  "From the look at 4cd754d, not measured again: new clients get in again while silent connections hold the places beyond the limit, 29 to 43 of 200, where it was 0 before the fix and 14 to 17 on main. No mistake was found in the counting.",
+  "STILL OPEN, test gap, sure: the fix came without a test, so the bug can come back unseen. Case for the test: 58 busy clients, 6 silent connections that keep coming, and at least one of 200 new clients gets an answer.",
+  "STILL OPEN, test gap: without the limit of 6 beyond the places, all six n5 tests pass.",
+  "STILL OPEN, test gap: `n5_one_more_client_than_places_is_closed_right_away` allows 1 second, docs/CHOICES.md promises 100 ms.",
+  "Record: no attempt was recorded for the fix (34d4b14 changes only node.rs). It makes no difference to the rating.",
+  "This branch contains the branch `method`, which has a record of its own, timeline/reviews/method.json, and should be merged first."
+ ],
+ "person_needed": true,
+ "why_person": "The way into a node is on the always-risky list, and both ratings are above low. To decide: is it fine that a client beyond the limit of 64 is held until its first line, or for up to 100 ms, before it is closed, and that up to 6 such connections wait at once? I would say yes, write both numbers into the rule N5, and have the missing test of the fix added, before the merge or as the first issue after it."
+}
