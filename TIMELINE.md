@@ -1,0 +1,197 @@
+# Timeline
+
+Made by `scripts/timeline.py write` from the recorded data. Times are UTC on December 29, 2026.
+
+How the project grew, phase by phase: what each step caught, what it missed, how the code got better and where the person came in. **The person is played by an AI in this sample.** Nothing here was planted. The planted bugs are in [the results](docs/RESULTS.md).
+
+| | Phase | Who does it | Caught | The person |
+|---:|---|---|---:|---|
+| 03:25 | [Contracts first](#phase-1) | 🟧 person |  | yes |
+| 03:43 | [Tests before the code](#phase-2) | 🟦 coding agent | 1 |  |
+| 03:46 | [Agents write the code](#phase-3) | 🟦 coding agent | 4 | yes |
+| 04:14 | [Review](#phase-4) | 🟪 independent agent | 2 | yes |
+| 04:29 | [Integration and end to end](#phase-5) | 🟦 coding agent | 1 | yes |
+| 04:34 | [Attack](#phase-6) | 🟪 independent agent | 6 | yes |
+| 05:07 | [CI](#phase-7) | 🟦 coding agent | 1 |  |
+| 05:40 | [Hidden tests opened](#phase-8) | 🟪 independent agent | 1 | yes |
+| 05:45 | [Test the tests](#phase-9) | 🟪 independent agent |  |  |
+| 05:56 | [Compare with the version before](#phase-10) | 🟦 coding agent | 1 | yes |
+| 06:14 | [A limit on complexity](#phase-11) | 🟦 coding agent |  | yes |
+| 06:23 | [Rules, code and tests linked](#phase-12) | 🟦 coding agent | 4 | yes |
+| 06:53 | [The method written down](#phase-13) | 🟦 coding agent | 1 | yes |
+| 06:55 | [The whole path, once](#phase-14) | 🟧 person | 3 | yes |
+
+**25 real findings:** 9 in the code, 7 in the contract, 3 in a test, 3 in a check, 2 in a test tool, 1 in a tool.
+
+Of the 9 bugs in the code, who found them first: review 3, the node's author 1, attack 1, the author agent 1, a longer simulation 1, linking rules to code 1, hidden tests 1.
+
+## <a id="phase-1"></a>1. Contracts first
+
+03:25, 🟧 person. Rules with IDs, the review rules, the promise of the hidden tests and the model's invariants, before any code.
+
+**What got past it:** Four of these rules turned out to be unclear, wrong or contradictory later. Nothing checked a contract at this point.
+
+**The person:** Wrote everything in human/.
+
+## <a id="phase-2"></a>2. Tests before the code
+
+03:43, 🟦 coding agent. 50 visible tests and 9 hidden ones. All of them failed on empty functions, as they should. Then four end-to-end tests with real processes.
+
+* <a id="f3"></a>**F3 The attempt counter crashed in a fresh clone.** Git keeps no empty folders. *Found by the author agents.* Wrong was a test tool. Fixed. The first run of three agents wasn't recorded.
+
+**What got past it:** Two tests from the same contract contradicted each other, and nobody saw it before the code existed.
+
+## <a id="phase-3"></a>3. Agents write the code
+
+03:46, 🟦 coding agent. Store, group commit and replication, each by an agent of its own that saw only the contract and the visible tests.
+
+* <a id="f1"></a>**F1 Two tests from one contract contradicted each other.** One synced write, log cut to 0 bytes: one test wanted an empty store, the other an error. *Found by property tests.* Wrong was a test. The test was wrong and changed. [#1](https://github.com/radumarias/machined/pull/1)
+* <a id="f2"></a>**F2 The simulator called a healthy cluster stuck.** Seed 9: a node that still leads an old term ignores the call to campaign. *Found by simulation.* Wrong was a test tool. The simulator was wrong and changed. [#3](https://github.com/radumarias/machined/pull/3)
+* <a id="f4"></a>**F4 The rule for a failed group didn't say what an error means.** 72 of 102 interleavings told a thread that its safe data had failed. *Found by the author agent's question, then the review.* Missed by: thread interleavings, example tests. Wrong was the contract. The rule changed twice, then two lines of code. [#2](https://github.com/radumarias/machined/pull/2)
+* <a id="f7"></a>**F7 Two stores that create their folder at once: one fails.** Six stores under one new folder. *Found by the node's author, in scratch runs.* Missed by: end-to-end tests, review. Wrong was the code. Fixed, with a test. [#1](https://github.com/radumarias/machined/pull/1)
+
+**Better after it:** Everything green after the second attempt.
+
+**What got past it:** All tests, the simulator and the model said yes to code that could lose an acknowledged write.
+
+**The person:** Three decisions: twice the test was wrong, once the rule.
+
+## <a id="phase-4"></a>4. Review
+
+04:14, 🟪 independent agent. An agent that didn't write the code reads it.
+
+* <a id="f5"></a>**F5 A node could lose an entry it had acknowledged.** A sync fails, only the process restarts, then the power goes. *Found by review.* Missed by: example tests, simulation, TLA+ trace check, hidden tests. Wrong was the code. Fixed. The simulator learned the missing case and finds the bug at seed 0. [#3](https://github.com/radumarias/machined/pull/3)
+* <a id="f8"></a>**F8 The rule promised more than anyone can keep.** Two files damaged at the same time. *Found by review.* Missed by: property tests. Wrong was the contract. The rule now covers damage in one place. [#1](https://github.com/radumarias/machined/pull/1)
+
+**Better after it:** The simulator learned to restart a process without a power cut. It now finds the lost write with its first seed.
+
+**What got past it:** The same mistake in the store, one file further.
+
+**The person:** One review for each of the first three pull requests, all critical.
+
+## <a id="phase-5"></a>5. Integration and end to end
+
+04:29, 🟦 coding agent. Three real processes that talk over the network. Nodes are killed in the middle of writes.
+
+* <a id="f6"></a>**F6 Two sections disagreed on the order of the arguments.** No node ever started. *Found by end-to-end tests.* Wrong was the contract. The contract changed. [#4](https://github.com/radumarias/machined/pull/4)
+
+**What got past it:** Everything about connections that stay open, and about a node that comes back while clients hold every place.
+
+**The person:** One decision: the contract contradicted itself.
+
+## <a id="phase-6"></a>6. Attack
+
+04:34, 🟪 independent agent. An agent whose only job is to break it. What it breaks stays as a test.
+
+* <a id="f9"></a>**F9 The store trusted a note that wasn't on the disk.** The note's own sync fails, the process restarts, the power goes, one byte is damaged. *Found by attack.* Missed by: example tests, property tests, simulation, fuzzing, review, hidden tests. Wrong was the code. Fixed. The same mistake as F5, in another file. [#4](https://github.com/radumarias/machined/pull/4)
+* <a id="f10"></a>**F10 Connections that stay open stop a node or make it deaf.** About 1,100 idle connections, or 128 with a lower limit. *Found by attack, and the review at the same time.* Missed by: end-to-end tests. Wrong was the contract. The contract got limits (N5), the code follows. [#4](https://github.com/radumarias/machined/pull/4)
+* <a id="f11"></a>**F11 Writes piled up during an outage block new ones.** 600 clients, 18 seconds without a majority: 8.7 s for one small write. *Found by attack.* Missed by: end-to-end tests, review. Wrong was the contract. A leader now holds at most 1 MiB that isn't committed. [#4](https://github.com/radumarias/machined/pull/4)
+* <a id="f12"></a>**F12 Starting a node on a plain store by mistake locked that store.** put, then node on the same folder, then put. *Found by review, and the attack at the same time.* Missed by: end-to-end tests. Wrong was the code. The folder is refused before anything changes. [#4](https://github.com/radumarias/machined/pull/4)
+* <a id="f13"></a>**F13 Two more places trusted an unfinished step.** A failed directory sync inside compact, or a first open that fails halfway. *Found by the author agent, looking for the same mistake elsewhere.* Missed by: simulation, attack, review. Wrong was the code. Fixed. [#4](https://github.com/radumarias/machined/pull/4)
+* <a id="f14"></a>**F14 The fix for F9 brought a new way to lose a write.** A needless sync fails and the next open trusts the file. Simulated life 5,717. *Found by a longer simulation.* Missed by: example tests, property tests, a short simulation of 300 lives. Wrong was the code. Fixed. Every attempt now simulates 20,000 lives. [#4](https://github.com/radumarias/machined/pull/4)
+
+**Better after it:** Limits for connections and memory. Each attempt now runs 20,000 simulated lives, because a fix brought a new bug that only seed 5,717 showed.
+
+**What got past it:** A node that comes back to a full cluster.
+
+**The person:** Three decisions, among them what a node promises when it is flooded.
+
+## <a id="phase-7"></a>7. CI
+
+05:07, 🟦 coding agent. The same scripts on GitHub, for every pull request. The first run was red for real: the four breaks of the attack.
+
+* <a id="f25"></a>**F25 A CI machine wanted a package that is gone.** The list of packages on the machine was older than the server's. *Found by CI.* Missed by: running the same script in the workspace. Wrong was a tool. Fixed. [#6](https://github.com/radumarias/machined/pull/6)
+
+**What got past it:** Pull requests 1 to 3 were merged before CI existed.
+
+## <a id="phase-8"></a>8. Hidden tests opened
+
+05:40, 🟪 independent agent. The nine tests that no author had seen.
+
+* <a id="f15"></a>**F15 A hidden test had the simulator's mistake.** It asks a node to lead while that node still believes that it leads an older term. *Found by hidden tests, when they were opened.* Missed by: the promise of the hidden tests, because a wrong test keeps its hash too. Wrong was a test. The test was wrong and changed. [#4](https://github.com/radumarias/machined/pull/4)
+
+**What got past it:** They found nothing in the code, and they had missed two real bugs. One of them was wrong itself.
+
+**The person:** One decision: the test was wrong.
+
+## <a id="phase-9"></a>9. Test the tests
+
+05:45, 🟪 independent agent. 20 changes planted by an agent, 16 of them bugs. Then every technique tries to find them. Mutation testing changes the code in small ways.
+
+**What got past it:** Three of the sixteen got past every test. Only a reader saw them.
+
+## <a id="phase-10"></a>10. Compare with the version before
+
+05:56, 🟦 coding agent. Same answers, each other's files, and the cost of every operation, for each pull request.
+
+* <a id="f16"></a>**F16 The comparison with the previous version could wrongly pass, in six ways.** Ten extra syncs for each save on a follower stayed green, because only the leader's were counted. *Found by review.* Missed by: the planted bugs. Wrong was a check. Fixed. It catches 5 of 16 planted bugs instead of 4. [#6](https://github.com/radumarias/machined/pull/6)
+
+**Better after it:** A slower change, or one that the version before can't live with, is red.
+
+**What got past it:** The first version of this check could wrongly pass. The reviewer showed how.
+
+**The person:** One review.
+
+## <a id="phase-11"></a>11. A limit on complexity
+
+06:14, 🟦 coding agent. No function with more than ten ways through it. Nine were over it.
+
+**Better after it:** The most tangled function went from 25 ways to 10, the average from 4.2 to 3.8. Nothing else changed.
+
+**The person:** One review, because it touched recovery.
+
+## <a id="phase-12"></a>12. Rules, code and tests linked
+
+06:23, 🟦 coding agent. Every rule has a version. Code and tests name the rule and the version they follow, and CI finds what is missing or old.
+
+* <a id="f17"></a>**F17 A node that comes back is kept out when clients hold every place.** 64 busy clients on one node, another node restarts, the third dies: two of three are up and no write succeeds. *Found by linking rules to code.* Missed by: end-to-end tests, attack, review, simulation. Wrong was the code. Fixed, with four tests. [#15](https://github.com/radumarias/machined/pull/15)
+* <a id="f18"></a>**F18 The contract check could be cheated in eight ways.** "The last 10 writes may be lost", written behind the links of rule S4, stayed green. *Found by review.* Missed by: the agent that built the check. Wrong was a check. Closed. The cheats run as tests on every change. [#11](https://github.com/radumarias/machined/pull/11)
+* <a id="f22"></a>**F22 Silent connections blocked places that were free again.** 58 busy clients and 6 silent connections that keep coming: 0 or 1 of 200 new clients got an answer. *Found by review.* Missed by: the new tests of the same change. Wrong was the code. Fixed. [#15](https://github.com/radumarias/machined/pull/15)
+* <a id="f24"></a>**F24 A new test counted one connection twice.** It read a table that changed while it was read, once in eight runs. *Found by the author agent, by repeating its own test.* Wrong was a test. The node stands still while it is counted. [#15](https://github.com/radumarias/machined/pull/15)
+
+**Better after it:** A real bug that four other techniques had missed, found by asking which code carries a rule out.
+
+**What got past it:** The check itself could be cheated in eight ways at first.
+
+**The person:** Two reviews.
+
+## <a id="phase-13"></a>13. The method written down
+
+06:53, 🟦 coding agent. AGENTS.md, five skills, and a gate that stays red until the right people have looked.
+
+* <a id="f21"></a>**F21 The review gate could be passed without a review, in ten ways.** A critical file under a new name was no longer critical, and an empty file counted as a person's yes. *Found by review.* Missed by: the agent that built the gate. Wrong was a check. Closed, and tested by cheating. [#14](https://github.com/radumarias/machined/pull/14)
+
+**Better after it:** Eight skill texts changed after their first use.
+
+**What got past it:** The gate could be passed in ten ways at first.
+
+**The person:** One decision: a yes to a contract covers the contract, not the code.
+
+## <a id="phase-14"></a>14. The whole path, once
+
+06:55, 🟧 person. Flags: a short brief, a contract proposed by an agent, a check for clashes, corrections, hidden tests by one agent, code by another.
+
+* <a id="f19"></a>**F19 Two promises for flags would have locked somebody out.** A full node closes "any other line", and the greeting of a node that comes back is such a line. *Found by the check before coding.* Missed by: the agent that wrote the proposal. Wrong was the contract. The contract changed before any code. Six smaller clashes were decided too. [#16](https://github.com/radumarias/machined/pull/16)
+* <a id="f20"></a>**F20 Two guesses in the proposal were wrong for the person.** A flag with nothing behind it, and no record of who switched what. *Found by a person reading the guesses (AI-simulated).* Missed by: the check before coding found the first one too. Wrong was the contract. Corrected before any code. [#16](https://github.com/radumarias/machined/pull/16)
+* <a id="f23"></a>**F23 Two changes were each right and wrong together.** After the first flag line on a full node nobody got in any more: a connection was counted out of the wrong number. *Found by hidden tests.* Missed by: the compiler and the merge, which saw no conflict. Wrong was the code. Fixed before it was merged. The visible end-to-end tests see it too. [#16](https://github.com/radumarias/machined/pull/16)
+
+**Better after it:** Eight clashes and two wrong guesses gone before anybody wrote code.
+
+**The person:** A brief of six sentences, two corrections, eight small decisions and a yes.
+
+## The pull requests
+
+| | What | Failed attempts | Risk | Criticality | Who looked | CI |
+|---|---|---:|---|---|---|---|
+| [#1](https://github.com/radumarias/machined/pull/1) | Rewrite the store from its contract | 1 | medium | high | one person, because it changes a test | none yet |
+| [#2](https://github.com/radumarias/machined/pull/2) | Let many threads share one disk sync | 0 | medium | high | one person, because it changes a rule | none yet |
+| [#3](https://github.com/radumarias/machined/pull/3) | Replicate the log between nodes | 1 | high | high | one person, because it changes the simulator | none yet |
+| [#4](https://github.com/radumarias/machined/pull/4) | Run real nodes that talk to each other | 1 | high | high | one person, because it changes the contract | [✗](https://github.com/radumarias/machined/actions/runs/52453933835) [✓](https://github.com/radumarias/machined/actions/runs/52456744792) |
+| [#6](https://github.com/radumarias/machined/pull/6) | Compare every pull request with the version on main | 1 | medium | low | one person, because it is risky | [✗](https://github.com/radumarias/machined/actions/runs/52460304174) [✓](https://github.com/radumarias/machined/actions/runs/52460423493) [✓](https://github.com/radumarias/machined/actions/runs/52462110363) |
+| [#9](https://github.com/radumarias/machined/pull/9) | No function with more than ten ways through it | 0 | low | high | one person, because it is critical | [✓](https://github.com/radumarias/machined/actions/runs/52463661283) |
+| [#11](https://github.com/radumarias/machined/pull/11) | Follow every rule from the contract to its code and tests, and back | 0 | medium | high | one person, because it changes contracts | [✓](https://github.com/radumarias/machined/actions/runs/52463992279) [✓](https://github.com/radumarias/machined/actions/runs/52467886974) |
+| [#14](https://github.com/radumarias/machined/pull/14) | Write the method down so that any agent can follow it | 0 | high | medium | one person, because it is risky |  |
+| [#15](https://github.com/radumarias/machined/pull/15) | Let a node come back when clients hold every place | 2 | medium | high | one person, because it is risky and critical |  |
+| [#16](https://github.com/radumarias/machined/pull/16) | Switch new behavior on and off while a node runs | 1 |  |  | not yet |  |
+
+Pull requests 1 to 3 were merged before CI existed. A ✗ is a red run, kept on purpose. Some are red because the review was still missing.

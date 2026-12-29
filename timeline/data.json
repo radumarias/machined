@@ -258,6 +258,200 @@
    "pr": 4,
    "decision": 9,
    "fix": "224fcf8"
+  },
+  {
+   "staged": false,
+   "id": "F15",
+   "mistake_in": "test",
+   "rules": [
+    "R5"
+   ],
+   "title": "A hidden test had the simulator's mistake",
+   "case": "It asks a node to lead while that node still believes that it leads an older term",
+   "found_by": "hidden tests, when they were opened",
+   "missed_by": [
+    "the promise of the hidden tests, because a wrong test keeps its hash too"
+   ],
+   "outcome": "The test was wrong and changed",
+   "pr": 4,
+   "decision": 10,
+   "fix": "22379ba"
+  },
+  {
+   "staged": false,
+   "id": "F16",
+   "mistake_in": "check",
+   "rules": [],
+   "title": "The comparison with the previous version could wrongly pass, in six ways",
+   "case": "Ten extra syncs for each save on a follower stayed green, because only the leader's were counted",
+   "found_by": "review",
+   "missed_by": [
+    "the planted bugs"
+   ],
+   "outcome": "Fixed. It catches 5 of 16 planted bugs instead of 4",
+   "pr": 6,
+   "decision": null,
+   "fix": "5f1aaff"
+  },
+  {
+   "staged": false,
+   "id": "F17",
+   "mistake_in": "code",
+   "rules": [
+    "N5"
+   ],
+   "title": "A node that comes back is kept out when clients hold every place",
+   "case": "64 busy clients on one node, another node restarts, the third dies: two of three are up and no write succeeds",
+   "found_by": "linking rules to code",
+   "missed_by": [
+    "end-to-end tests",
+    "attack",
+    "review",
+    "simulation"
+   ],
+   "outcome": "Fixed, with four tests",
+   "pr": 15,
+   "decision": null,
+   "fix": "a4a268e"
+  },
+  {
+   "staged": false,
+   "id": "F18",
+   "mistake_in": "check",
+   "rules": [],
+   "title": "The contract check could be cheated in eight ways",
+   "case": "\"The last 10 writes may be lost\", written behind the links of rule S4, stayed green",
+   "found_by": "review",
+   "missed_by": [
+    "the agent that built the check"
+   ],
+   "outcome": "Closed. The cheats run as tests on every change",
+   "pr": 11,
+   "decision": null,
+   "fix": "1f6a334"
+  },
+  {
+   "staged": false,
+   "id": "F19",
+   "mistake_in": "contract",
+   "rules": [
+    "F4",
+    "N5"
+   ],
+   "title": "Two promises for flags would have locked somebody out",
+   "case": "A full node closes \"any other line\", and the greeting of a node that comes back is such a line",
+   "found_by": "the check before coding",
+   "missed_by": [
+    "the agent that wrote the proposal"
+   ],
+   "outcome": "The contract changed before any code. Six smaller clashes were decided too",
+   "pr": 16,
+   "decision": null,
+   "fix": "human/changes/0007-flags.md"
+  },
+  {
+   "staged": false,
+   "id": "F20",
+   "mistake_in": "contract",
+   "rules": [
+    "F8",
+    "R8"
+   ],
+   "title": "Two guesses in the proposal were wrong for the person",
+   "case": "A flag with nothing behind it, and no record of who switched what",
+   "found_by": "a person reading the guesses (AI-simulated)",
+   "missed_by": [
+    "the check before coding found the first one too"
+   ],
+   "outcome": "Corrected before any code",
+   "pr": 16,
+   "decision": null,
+   "fix": "human/changes/0007-flags.md"
+  },
+  {
+   "staged": false,
+   "id": "F21",
+   "mistake_in": "check",
+   "rules": [],
+   "title": "The review gate could be passed without a review, in ten ways",
+   "case": "A critical file under a new name was no longer critical, and an empty file counted as a person's yes",
+   "found_by": "review",
+   "missed_by": [
+    "the agent that built the gate"
+   ],
+   "outcome": "Closed, and tested by cheating",
+   "pr": 14,
+   "decision": null,
+   "fix": "2129369"
+  },
+  {
+   "staged": false,
+   "id": "F22",
+   "mistake_in": "code",
+   "rules": [
+    "N5"
+   ],
+   "title": "Silent connections blocked places that were free again",
+   "case": "58 busy clients and 6 silent connections that keep coming: 0 or 1 of 200 new clients got an answer",
+   "found_by": "review",
+   "missed_by": [
+    "the new tests of the same change"
+   ],
+   "outcome": "Fixed",
+   "pr": 15,
+   "decision": null,
+   "fix": "34d4b14"
+  },
+  {
+   "staged": false,
+   "id": "F23",
+   "mistake_in": "code",
+   "rules": [
+    "F4",
+    "N5"
+   ],
+   "title": "Two changes were each right and wrong together",
+   "case": "After the first flag line on a full node nobody got in any more: a connection was counted out of the wrong number",
+   "found_by": "hidden tests",
+   "missed_by": [
+    "the compiler and the merge, which saw no conflict"
+   ],
+   "outcome": "Fixed before it was merged. The visible end-to-end tests see it too",
+   "pr": 16,
+   "decision": null,
+   "fix": "c317562"
+  },
+  {
+   "staged": false,
+   "id": "F24",
+   "mistake_in": "test",
+   "rules": [
+    "N5"
+   ],
+   "title": "A new test counted one connection twice",
+   "case": "It read a table that changed while it was read, once in eight runs",
+   "found_by": "the author agent, by repeating its own test",
+   "missed_by": [],
+   "outcome": "The node stands still while it is counted",
+   "pr": 15,
+   "decision": null,
+   "fix": "e280fd6"
+  },
+  {
+   "staged": false,
+   "id": "F25",
+   "mistake_in": "tooling",
+   "rules": [],
+   "title": "A CI machine wanted a package that is gone",
+   "case": "The list of packages on the machine was older than the server's",
+   "found_by": "CI",
+   "missed_by": [
+    "running the same script in the workspace"
+   ],
+   "outcome": "Fixed",
+   "pr": 6,
+   "decision": null,
+   "fix": "12bae34"
   }
  ],
  "pull_requests": [
@@ -271,7 +465,8 @@
    "path": "one person",
    "because": "it changes a test",
    "ci": "before CI, run by hand",
-   "state": "merged"
+   "state": "merged",
+   "issue": null
   },
   {
    "n": 2,
@@ -283,7 +478,8 @@
    "path": "one person",
    "because": "it changes a rule",
    "ci": "before CI, run by hand",
-   "state": "merged"
+   "state": "merged",
+   "issue": null
   },
   {
    "n": 3,
@@ -295,7 +491,8 @@
    "path": "one person",
    "because": "it changes the simulator",
    "ci": "before CI, run by hand",
-   "state": "merged"
+   "state": "merged",
+   "issue": null
   },
   {
    "n": 4,
@@ -310,6 +507,94 @@
     52453933835,
     52456744792
    ],
+   "state": "merged",
+   "issue": null
+  },
+  {
+   "n": 6,
+   "issue": 5,
+   "title": "Compare every pull request with the version on main",
+   "part": "checks",
+   "failed": 1,
+   "risk": "medium",
+   "criticality": "low",
+   "path": "one person",
+   "because": "it is risky",
+   "ci": [
+    52460304174,
+    52460423493,
+    52462110363
+   ],
+   "state": "merged"
+  },
+  {
+   "n": 9,
+   "issue": 8,
+   "title": "No function with more than ten ways through it",
+   "part": "all",
+   "failed": 0,
+   "risk": "low",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it is critical",
+   "ci": [
+    52463661283
+   ],
+   "state": "merged"
+  },
+  {
+   "n": 11,
+   "issue": 10,
+   "title": "Follow every rule from the contract to its code and tests, and back",
+   "part": "checks",
+   "failed": 0,
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it changes contracts",
+   "ci": [
+    52463992279,
+    52467886974
+   ],
+   "state": "merged"
+  },
+  {
+   "n": 14,
+   "issue": 13,
+   "title": "Write the method down so that any agent can follow it",
+   "part": "method",
+   "failed": 0,
+   "risk": "high",
+   "criticality": "medium",
+   "path": "one person",
+   "because": "it is risky",
+   "ci": [],
+   "state": "open"
+  },
+  {
+   "n": 15,
+   "issue": 12,
+   "title": "Let a node come back when clients hold every place",
+   "part": "node",
+   "failed": 2,
+   "risk": "medium",
+   "criticality": "high",
+   "path": "one person",
+   "because": "it is risky and critical",
+   "ci": [],
+   "state": "open"
+  },
+  {
+   "n": 16,
+   "issue": 7,
+   "title": "Switch new behavior on and off while a node runs",
+   "part": "flags",
+   "failed": 1,
+   "risk": null,
+   "criticality": null,
+   "path": null,
+   "because": null,
+   "ci": [],
    "state": "open"
   }
  ],
@@ -369,6 +654,310 @@
    "total_tokens": 237569,
    "seconds": 650.5,
    "pr": 4
+  },
+  {
+   "role": "planter",
+   "what": "20 changes, 16 of them bugs",
+   "total_tokens": 214810,
+   "seconds": 540.1,
+   "pr": null
+  },
+  {
+   "role": "author",
+   "what": "nine simpler functions",
+   "total_tokens": 210946,
+   "seconds": 354.7,
+   "pr": 9
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 6",
+   "total_tokens": 195957,
+   "seconds": 658.1,
+   "pr": 6
+  },
+  {
+   "role": "reviewer",
+   "what": "the 20 planted changes, blind",
+   "total_tokens": 194504,
+   "seconds": 66.9,
+   "pr": null
+  },
+  {
+   "role": "contract editor",
+   "what": "contracts in the new form, and names in the code",
+   "total_tokens": 331853,
+   "seconds": 356.1,
+   "pr": 11
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 9",
+   "total_tokens": 189537,
+   "seconds": 374.7,
+   "pr": 9
+  },
+  {
+   "role": "proposer",
+   "what": "the contract for flags",
+   "total_tokens": 213186,
+   "seconds": 205.0,
+   "pr": 16
+  },
+  {
+   "role": "checker",
+   "what": "the contract for flags against everything else",
+   "total_tokens": 215535,
+   "seconds": 189.7,
+   "pr": 16
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 11",
+   "total_tokens": 246086,
+   "seconds": 112.2,
+   "pr": 11
+  },
+  {
+   "role": "author",
+   "what": "the locked-out node",
+   "total_tokens": 219834,
+   "seconds": 1500.8,
+   "pr": 15
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 14",
+   "total_tokens": 209435,
+   "seconds": 224.0,
+   "pr": 14
+  },
+  {
+   "role": "reviewer",
+   "what": "pull request 15",
+   "total_tokens": 197872,
+   "seconds": 831.6,
+   "pr": 15
+  },
+  {
+   "role": "hidden tester",
+   "what": "23 hidden tests for flags",
+   "total_tokens": 256673,
+   "seconds": 764.8,
+   "pr": 16
+  },
+  {
+   "role": "author",
+   "what": "flags",
+   "total_tokens": 347890,
+   "seconds": 1232.5,
+   "pr": 16
+  }
+ ],
+ "mutation": {
+  "note": "cargo-mutants 27.1 changes the code in small ways and runs the tests. The replication run is still missing.",
+  "parts": [
+   {
+    "part": "codec, store and group commit",
+    "mutants": 194,
+    "caught": 152,
+    "missed": 13,
+    "timeout": 1,
+    "unviable": 28,
+    "seconds": 336
+   }
+  ]
+ },
+ "phases": [
+  {
+   "id": 1,
+   "at": "03:25",
+   "title": "Contracts first",
+   "who": "person",
+   "what": "Rules with IDs, the review rules, the promise of the hidden tests and the model's invariants, before any code.",
+   "findings": [],
+   "better": "",
+   "missed": "Four of these rules turned out to be unclear, wrong or contradictory later. Nothing checked a contract at this point.",
+   "person": "Wrote everything in human/."
+  },
+  {
+   "id": 2,
+   "at": "03:43",
+   "title": "Tests before the code",
+   "who": "agent",
+   "what": "50 visible tests and 9 hidden ones. All of them failed on empty functions, as they should. Then four end-to-end tests with real processes.",
+   "findings": [
+    "F3"
+   ],
+   "better": "",
+   "missed": "Two tests from the same contract contradicted each other, and nobody saw it before the code existed.",
+   "person": ""
+  },
+  {
+   "id": 3,
+   "at": "03:46",
+   "title": "Agents write the code",
+   "who": "agent",
+   "what": "Store, group commit and replication, each by an agent of its own that saw only the contract and the visible tests.",
+   "findings": [
+    "F1",
+    "F2",
+    "F4",
+    "F7"
+   ],
+   "better": "Everything green after the second attempt.",
+   "missed": "All tests, the simulator and the model said yes to code that could lose an acknowledged write.",
+   "person": "Three decisions: twice the test was wrong, once the rule."
+  },
+  {
+   "id": 4,
+   "at": "04:14",
+   "title": "Review",
+   "who": "other",
+   "what": "An agent that didn't write the code reads it.",
+   "findings": [
+    "F5",
+    "F8"
+   ],
+   "better": "The simulator learned to restart a process without a power cut. It now finds the lost write with its first seed.",
+   "missed": "The same mistake in the store, one file further.",
+   "person": "One review for each of the first three pull requests, all critical."
+  },
+  {
+   "id": 5,
+   "at": "04:29",
+   "title": "Integration and end to end",
+   "who": "agent",
+   "what": "Three real processes that talk over the network. Nodes are killed in the middle of writes.",
+   "findings": [
+    "F6"
+   ],
+   "better": "",
+   "missed": "Everything about connections that stay open, and about a node that comes back while clients hold every place.",
+   "person": "One decision: the contract contradicted itself."
+  },
+  {
+   "id": 6,
+   "at": "04:34",
+   "title": "Attack",
+   "who": "other",
+   "what": "An agent whose only job is to break it. What it breaks stays as a test.",
+   "findings": [
+    "F9",
+    "F10",
+    "F11",
+    "F12",
+    "F13",
+    "F14"
+   ],
+   "better": "Limits for connections and memory. Each attempt now runs 20,000 simulated lives, because a fix brought a new bug that only seed 5,717 showed.",
+   "missed": "A node that comes back to a full cluster.",
+   "person": "Three decisions, among them what a node promises when it is flooded."
+  },
+  {
+   "id": 7,
+   "at": "05:07",
+   "title": "CI",
+   "who": "agent",
+   "what": "The same scripts on GitHub, for every pull request. The first run was red for real: the four breaks of the attack.",
+   "findings": [
+    "F25"
+   ],
+   "better": "",
+   "missed": "Pull requests 1 to 3 were merged before CI existed.",
+   "person": ""
+  },
+  {
+   "id": 8,
+   "at": "05:40",
+   "title": "Hidden tests opened",
+   "who": "other",
+   "what": "The nine tests that no author had seen.",
+   "findings": [
+    "F15"
+   ],
+   "better": "",
+   "missed": "They found nothing in the code, and they had missed two real bugs. One of them was wrong itself.",
+   "person": "One decision: the test was wrong."
+  },
+  {
+   "id": 9,
+   "at": "05:45",
+   "title": "Test the tests",
+   "who": "other",
+   "what": "20 changes planted by an agent, 16 of them bugs. Then every technique tries to find them. Mutation testing changes the code in small ways.",
+   "findings": [],
+   "better": "",
+   "missed": "Three of the sixteen got past every test. Only a reader saw them.",
+   "person": ""
+  },
+  {
+   "id": 10,
+   "at": "05:56",
+   "title": "Compare with the version before",
+   "who": "agent",
+   "what": "Same answers, each other's files, and the cost of every operation, for each pull request.",
+   "findings": [
+    "F16"
+   ],
+   "better": "A slower change, or one that the version before can't live with, is red.",
+   "missed": "The first version of this check could wrongly pass. The reviewer showed how.",
+   "person": "One review."
+  },
+  {
+   "id": 11,
+   "at": "06:14",
+   "title": "A limit on complexity",
+   "who": "agent",
+   "what": "No function with more than ten ways through it. Nine were over it.",
+   "findings": [],
+   "better": "The most tangled function went from 25 ways to 10, the average from 4.2 to 3.8. Nothing else changed.",
+   "missed": "",
+   "person": "One review, because it touched recovery."
+  },
+  {
+   "id": 12,
+   "at": "06:23",
+   "title": "Rules, code and tests linked",
+   "who": "agent",
+   "what": "Every rule has a version. Code and tests name the rule and the version they follow, and CI finds what is missing or old.",
+   "findings": [
+    "F17",
+    "F18",
+    "F22",
+    "F24"
+   ],
+   "better": "A real bug that four other techniques had missed, found by asking which code carries a rule out.",
+   "missed": "The check itself could be cheated in eight ways at first.",
+   "person": "Two reviews."
+  },
+  {
+   "id": 13,
+   "at": "06:53",
+   "title": "The method written down",
+   "who": "agent",
+   "what": "AGENTS.md, five skills, and a gate that stays red until the right people have looked.",
+   "findings": [
+    "F21"
+   ],
+   "better": "Eight skill texts changed after their first use.",
+   "missed": "The gate could be passed in ten ways at first.",
+   "person": "One decision: a yes to a contract covers the contract, not the code."
+  },
+  {
+   "id": 14,
+   "at": "06:55",
+   "title": "The whole path, once",
+   "who": "person",
+   "what": "Flags: a short brief, a contract proposed by an agent, a check for clashes, corrections, hidden tests by one agent, code by another.",
+   "findings": [
+    "F19",
+    "F20",
+    "F23"
+   ],
+   "better": "Eight clashes and two wrong guesses gone before anybody wrote code.",
+   "missed": "",
+   "person": "A brief of six sentences, two corrections, eight small decisions and a yes."
   }
  ]
 }
