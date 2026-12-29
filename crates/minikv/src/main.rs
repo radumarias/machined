@@ -1,17 +1,19 @@
 //! The command line. Sections 5 and 6 of `human/contracts/CONTRACTS.md`.
 
 use minikv::disk::FsDisk;
-use minikv::store::{Error, Store};
+use minikv::store::{Error, Store, MAX_TTL};
 use std::fs::{File, TryLockError};
 use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load
-       minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)";
+const USAGE: &str = "usage: minikv <dir> put K V | put K V ttl SECONDS | del K | get K | scan | compact | load
+       minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)
+SECONDS is a whole number from 1 to 1000000000.";
 
 enum Command<'a> {
     Put(&'a [u8], &'a [u8]),
+    PutTtl(&'a [u8], &'a [u8], u64),
     Del(&'a [u8]),
     Get(&'a [u8]),
     Scan,
@@ -21,24 +23,40 @@ enum Command<'a> {
 
 impl Command<'_> {
     fn writes(&self) -> bool {
-        matches!(self, Command::Put(..) | Command::Del(_) | Command::Load)
+        matches!(self, Command::Put(..) | Command::PutTtl(..) | Command::Del(_) | Command::Load)
     }
 }
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let bytes: Vec<&[u8]> = args.iter().map(|a| a.as_encoded_bytes()).collect();
-    let command = match bytes[..] {
-        [_, b"put", key, value] => Command::Put(key, value),
-        [_, b"del", key] => Command::Del(key),
-        [_, b"get", key] => Command::Get(key),
-        [_, b"scan"] => Command::Scan,
-        [_, b"compact"] => Command::Compact,
-        [_, b"load"] => Command::Load,
-        [_, b"node", id, addrs] => return node(args[0].as_ref(), id, addrs),
-        _ => return wrong_usage(USAGE),
-    };
+    if let [_, b"node", id, addrs] = bytes[..] {
+        return node(args[0].as_ref(), id, addrs);
+    }
+    let Some(command) = bytes.get(1..).and_then(parse_command) else { return wrong_usage(USAGE) };
     run(args[0].as_ref(), command).unwrap_or_else(store_error)
+}
+
+/// The words after the folder.
+fn parse_command<'a>(words: &[&'a [u8]]) -> Option<Command<'a>> {
+    match *words {
+        [b"put", key, value] => Some(Command::Put(key, value)),
+        [b"put", key, value, b"ttl", seconds] => put_ttl(key, value, seconds),
+        [b"del", key] => Some(Command::Del(key)),
+        [b"get", key] => Some(Command::Get(key)),
+        [b"scan"] => Some(Command::Scan),
+        [b"compact"] => Some(Command::Compact),
+        [b"load"] => Some(Command::Load),
+        _ => None,
+    }
+}
+
+// rule: E6 v1
+fn put_ttl<'a>(key: &'a [u8], value: &'a [u8], seconds: &[u8]) -> Option<Command<'a>> {
+    // Rust would also read `+5`.
+    let digits = str::from_utf8(seconds).ok().filter(|s| s.bytes().all(|b| b.is_ascii_digit()))?;
+    let seconds = digits.parse().ok().filter(|s| (1..=MAX_TTL).contains(s))?;
+    Some(Command::PutTtl(key, value, seconds))
 }
 
 fn store_error(e: Error) -> ExitCode {
@@ -133,7 +151,7 @@ fn load(store: &mut Store<FsDisk>, out: &mut impl Write) -> Result<ExitCode, Err
     for line in io::stdin().lock().split(b'\n') {
         let line = line?;
         let Some(change) = parse_change(&line) else {
-            return Ok(wrong_usage("load takes the lines: put K V | del K | compact"));
+            return Ok(wrong_usage("load takes the lines: put K V | put K V ttl SECONDS | del K | compact"));
         };
         acknowledge(store, change, out)?;
     }
@@ -143,10 +161,21 @@ fn load(store: &mut Store<FsDisk>, out: &mut impl Write) -> Result<ExitCode, Err
 fn parse_change(line: &[u8]) -> Option<Command<'_>> {
     let mut words = line.splitn(3, |b| *b == b' ');
     match (words.next(), words.next(), words.next()) {
-        (Some(b"put"), Some(key), Some(value)) => Some(Command::Put(key, value)),
+        (Some(b"put"), Some(key), Some(value)) => parse_put(key, value),
         (Some(b"del"), Some(key), None) => Some(Command::Del(key)),
         (Some(b"compact"), None, None) => Some(Command::Compact),
         _ => None,
+    }
+}
+
+/// `text` is all that comes after the key.
+// rule: E5 v1
+fn parse_put<'a>(key: &'a [u8], text: &'a [u8]) -> Option<Command<'a>> {
+    let mut words = text.rsplitn(3, |b| *b == b' ');
+    match (words.next(), words.next(), words.next()) {
+        // With a space at the end there is no last word, and all of it is the value.
+        (Some(seconds), Some(b"ttl"), Some(value)) if !seconds.is_empty() => put_ttl(key, value, seconds),
+        _ => Some(Command::Put(key, text)),
     }
 }
 
@@ -154,10 +183,11 @@ fn parse_change(line: &[u8]) -> Option<Command<'_>> {
 // rule: E1 v1
 fn acknowledge(store: &mut Store<FsDisk>, change: Command, out: &mut impl Write) -> Result<(), Error> {
     match change {
-        Command::Put(key, value) => store.put(key, value).map(drop)?,
-        Command::Del(key) => store.delete(key).map(drop)?,
-        _ => store.compact()?,
-    }
+        Command::Put(key, value) => store.put(key, value).map(drop),
+        Command::PutTtl(key, value, seconds) => store.put_ttl(key, value, seconds).map(drop),
+        Command::Del(key) => store.delete(key).map(drop),
+        _ => store.compact(),
+    }?;
     store.sync()?;
     writeln!(out, "ok {}", store.last_seq())?;
     // Now, because whoever feeds `load` may be waiting for it.

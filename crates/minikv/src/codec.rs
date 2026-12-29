@@ -6,6 +6,7 @@ pub const MAX_KEY: usize = 1024;
 const HEADER: usize = 8;
 const PUT: u8 = 1;
 const DELETE: u8 = 2;
+const PUT_UNTIL: u8 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodecError {
@@ -97,23 +98,29 @@ pub fn encode_record(rec: &Record) -> Result<Vec<u8>, CodecError> {
     let mut out = rec.seq.to_le_bytes().to_vec();
     out.extend((rec.ops.len() as u32).to_le_bytes());
     for op in &rec.ops {
-        let (tag, key) = match op {
-            Op::Put { key, .. } => (PUT, key),
-            Op::Delete { key } | Op::PutUntil { key, .. } => (DELETE, key),
+        let (tag, key, value) = match op {
+            Op::Put { key, value } => (PUT, key, Some(value)),
+            Op::Delete { key } => (DELETE, key, None),
+            Op::PutUntil { key, value, .. } => (PUT_UNTIL, key, Some(value)),
         };
         if !valid_key(key) {
             return Err(CodecError::TooLarge);
         }
+        // One step instead of many small ones. The 15 bytes are the tag, the lengths and the end.
+        out.reserve(15 + key.len() + value.map_or(0, |value| value.len().min(MAX_PAYLOAD)));
         out.push(tag);
         out.extend((key.len() as u16).to_le_bytes());
         out.extend(key);
-        if let Op::Put { value, .. } = op {
+        if let Some(value) = value {
             // Before the copy and the cast, so that a huge value costs nothing (C6).
             if value.len() > MAX_PAYLOAD {
                 return Err(CodecError::TooLarge);
             }
             out.extend((value.len() as u32).to_le_bytes());
             out.extend(value);
+        }
+        if let Op::PutUntil { ends, .. } = op {
+            out.extend(ends.to_le_bytes());
         }
         if out.len() > MAX_PAYLOAD {
             return Err(CodecError::TooLarge);
@@ -147,19 +154,21 @@ fn parse_record(mut rest: &[u8]) -> Option<Record> {
 fn take_op(rest: &mut &[u8]) -> Option<Op> {
     let [tag] = take_array(rest)?;
     let key_len = u16::from_le_bytes(take_array(rest)?);
-    let key = take(rest, key_len as usize)?;
-    if !valid_key(key) {
-        return None;
-    }
-    let key = key.to_vec();
+    let key = take(rest, key_len as usize).filter(|key| valid_key(key))?.to_vec();
     match tag {
-        PUT => {
-            let value_len = u32::from_le_bytes(take_array(rest)?);
-            Some(Op::Put { key, value: take(rest, value_len as usize)?.to_vec() })
-        }
+        PUT => Some(Op::Put { key, value: take_value(rest)? }),
         DELETE => Some(Op::Delete { key }),
+        PUT_UNTIL => {
+            let value = take_value(rest)?;
+            Some(Op::PutUntil { key, value, ends: u64::from_le_bytes(take_array(rest)?) })
+        }
         _ => None,
     }
+}
+
+fn take_value(rest: &mut &[u8]) -> Option<Vec<u8>> {
+    let len = u32::from_le_bytes(take_array(rest)?);
+    Some(take(rest, len as usize)?.to_vec())
 }
 
 fn valid_key(key: &[u8]) -> bool {
