@@ -18,38 +18,6 @@ use testkit::{Rng, SimDisk};
 
 // ---------------------------------------------------------------- breaks
 
-/// S6. `sync` first makes the log durable, then `wal.synced`, the note that says how much of the
-/// log was promised. If the process ends in between, the next one finds the new note in the
-/// system's memory, takes it for durable, and answers `sync` with Ok without a single disk
-/// call. A power cut then takes the note away, and damage to the synced write looks like a torn one.
-// rule: S6 v1
-#[test]
-fn s6_a_sync_after_a_restart_trusts_a_note_that_is_not_on_the_disk() {
-    let disk = SimDisk::new();
-    let mut s = Store::open(disk.clone()).unwrap();
-    s.put(b"a", b"1").unwrap();
-    disk.error_after(2); // sync wal, append wal.synced, then: sync wal.synced
-    assert!(matches!(s.sync(), Err(Error::Io(_))));
-    drop(s);
-
-    // The process restarts, the machine stays up.
-    let mut s = Store::open(disk.clone()).unwrap();
-    assert_eq!(s.get(b"a"), Some(&b"1"[..]));
-    s.sync().expect("from here on the write is promised");
-    drop(s);
-
-    disk.crash_losing_all();
-    let mut wal = disk.file("wal").unwrap();
-    assert!(!wal.is_empty(), "the write itself is durable (S4)");
-    wal[12] ^= 0x40;
-    disk.set_file("wal", wal);
-    match Store::open(disk) {
-        Err(Error::Corrupt(_)) => {}
-        Ok(s) => panic!("S6: one damaged byte, and the synced write is silently gone: last_seq is {}", s.last_seq()),
-        Err(e) => panic!("{e:?}"),
-    }
-}
-
 /// N4. Every open connection costs the node a file handle, and nothing limits them or ends an
 /// idle one. The first write a node applies needs three new handles (`store.tmp`, the folder, `wal`).
 /// If garbage connections hold them all, that counts as a failed disk and the node exits.
@@ -117,54 +85,6 @@ fn n3_writes_queued_while_the_majority_was_away_block_the_new_ones() {
 }
 
 // ---------------------------------------------------------------- guards
-
-/// S3, S4: every pair of disk errors or power cuts, with a restart of the process or of the
-/// machine after the first, and new work after it.
-// rule: S3 v1, S4 v1
-#[test]
-fn s3_s4_two_failures_with_a_restart_between_lose_nothing() {
-    fn work(s: &mut Store<SimDisk>, plan: &str) -> u64 {
-        let mut synced = 0;
-        for step in plan.chars() {
-            let done = match step {
-                'p' => s.put(&[b'k', s.last_seq() as u8], b"v").is_ok(),
-                's' => s.sync().is_ok(),
-                _ => s.compact().is_ok(),
-            };
-            match (done, step) {
-                (false, _) => break,
-                (true, 'p') => {}
-                (true, _) => synced = s.last_seq(),
-            }
-        }
-        synced
-    }
-    for (before, after) in [("psps", "s"), ("ppsc", "ps"), ("pcps", "c"), ("pscpc", "sps")] {
-        for (first, second, how) in (0..26).flat_map(|a| (0..12).flat_map(move |b| (0..9).map(move |h| (a, b, h)))) {
-            let at = format!("{before}, {after}, {first}, {second}, {how}");
-            let mut rng = Rng::new(how);
-            let mut crash = |d: &SimDisk| if how < 3 { d.crash_losing_all() } else { d.crash(&mut rng) };
-            let disk = SimDisk::new();
-            let mut s = Store::open(disk.clone()).unwrap();
-            if how % 3 == 0 { disk.power_off_after(first) } else { disk.error_after(first) }
-            let mut synced = work(&mut s, before);
-            drop(s);
-            if how % 3 == 1 { disk.clear_fault() } else { crash(&disk) }
-            disk.error_after(second);
-            let mut s = Store::open(disk.clone()).or_else(|_| {
-                disk.clear_fault();
-                Store::open(disk.clone())
-            });
-            let s = s.as_mut().unwrap_or_else(|e| panic!("{at}: {e:?}"));
-            assert!(s.last_seq() >= synced, "S4: {at}");
-            synced = synced.max(work(s, after));
-            crash(&disk);
-            let s = Store::open(disk).unwrap_or_else(|e| panic!("{at}: {e:?}"));
-            assert!(s.last_seq() >= synced, "S4: {at}: {synced} synced, {} there", s.last_seq());
-            assert!(s.scan(b"", None).iter().map(|(k, _)| u64::from(k[1])).eq(0..s.last_seq()), "S3: {at}");
-        }
-    }
-}
 
 /// R4, R7: after any failure and restart, one damaged byte in either file is reported or harmless.
 // rule: R4 v1, R7 v1

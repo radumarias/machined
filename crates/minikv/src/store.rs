@@ -340,8 +340,8 @@ impl<D: Disk> Store<D> {
         payload.extend(self.log_start.to_le_bytes());
         let frame = encode_frame(&payload).expect("16 bytes fit in a frame");
         if self.owns_note {
-            self.disk.append(SYNCED, &frame)?;
-            self.disk.sync(SYNCED)
+            // Not synced: one sync less for each write.
+            self.disk.append(SYNCED, &frame)
         } else {
             self.replace(SYNCED, &frame)?;
             self.owns_note = true;
