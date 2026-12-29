@@ -46,7 +46,7 @@ pub fn check_recovered(store: &Store<SimDisk>, model: &mut reference::Store, at_
     Ok(p)
 }
 
-// rule: S1 v1, S2 v1, S7 v1, S8 v1, S10 v1, S11 v1, S12 v1
+// rule: S1 v1, S2 v1, S7 v2, S8 v1, S10 v1, S11 v1, S12 v1
 pub fn run(seed: u64) -> Result<Stats, String> {
     let mut rng = Rng::new(seed);
     let mut stats = Stats::default();

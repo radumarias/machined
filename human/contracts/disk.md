@@ -3,7 +3,7 @@
 
 # Disk
 
-Page version 1. Part of the [contracts](CONTRACTS.md).
+Page version 2. Part of the [contracts](CONTRACTS.md).
 
 ## 1. Goal
 
@@ -67,7 +67,8 @@ These rules describe the world and not a part of `minikv`, so they have no IDs.
 
 ## 4. Constraints
 
-`FsDisk` is the `Disk` for real files.
+* `FsDisk` is the `Disk` for real files.
+* A `Disk` is one folder. Folders themselves aren't part of it: the program makes them, and for [`backup`](cli.md#e9) it also renames and removes one. So the simulated disk can't cut the power there. What `minikv` assumes: a folder gets its new name in one step, and keeps it after a power cut if the folder around it was synced after that. The usual disks inside a computer do this. FAT and exFAT, which many USB disks have, keep no journal, and don't promise the one step.
 
 ## 5. When things fail
 

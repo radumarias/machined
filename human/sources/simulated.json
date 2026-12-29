@@ -205,5 +205,32 @@
   "at": "2026-12-29T12:22:00Z",
   "quote": "",
   "about": "The answers to what an attack on repair found after the merge."
+ },
+ {
+  "id": "sim-change-47",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0047-backup.md",
+  "at": "2026-12-29T14:16:00Z",
+  "quote": "",
+  "about": "The answers to the proposal for backup and to the clashes that another agent found."
+ },
+ {
+  "id": "sim-change-47-later",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0047-backup.md",
+  "at": "2026-12-29T15:00:07Z",
+  "quote": "",
+  "about": "The two decisions made during the review of backup: what is_fine says where there is no store, and stray bytes behind the copy's empty log."
+ },
+ {
+  "id": "sim-change-47-attack",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0047-backup.md",
+  "at": "2026-12-29T15:16:55Z",
+  "quote": "",
+  "about": "The answers to what an attack on backup found after the yes and before the merge: no copy of a node that is behind its own log, and only files make a store. The yes is taken back until that is fixed."
  }
 ]

@@ -37,7 +37,7 @@ kind = "enum"
 says = "Why a call was refused."
 can = ["std::fmt::Debug", "std::fmt::Display", "std::error::Error"]
 variant = [
-  { name = "Invalid", rust = ["&'static str"], says = "The caller asked for something that can't be stored, or wants to repair a store that isn't there. Nothing changed." },
+  { name = "Invalid", rust = ["&'static str"], says = "The caller asked for something that can't be stored, wants to repair a store that isn't there, or wants a copy on a disk that has a store already. Nothing changed." },
   { name = "Corrupt", rust = ["String"], says = "What is on the disk is not what was written." },
   { name = "Io", rust = ["std::io::Error"], says = "The disk failed. A write may or may not be there." },
   { name = "Poisoned", says = "The disk failed before this call. Open the store again." },
@@ -60,6 +60,15 @@ returns = "the same as `open`, but this clock says what time it is. `open` asks 
 errors = "Corrupt, Io"
 example = "a test opens a store with a clock that it can move, and doesn't have to wait for half an hour"
 rust = "fn(D, Box<dyn Fn() -> u64 + Send>) -> Result<Store<D>, Error>"
+
+[[call]]
+on = "Store"
+name = "is_fine"
+takes = ["a disk"]
+returns = "yes or no: whether the store there is fine, so that `repair` would set no file aside. No if there is no store. It changes nothing"
+errors = "Io"
+example = "ten writes, and the seventh is damaged: no. After `repair`: yes. An empty disk: no"
+rust = "fn(&D) -> Result<bool, Error>"
 
 [[call]]
 on = "Store"
@@ -129,6 +138,15 @@ returns = "nothing. Every write so far is now durable, the log is empty, and key
 errors = "Poisoned, Io"
 example = "1,000 writes to `milk`, then `compact`: the files hold one pair"
 rust = "fn(&mut Store<D>) -> Result<(), Error>"
+
+[[call]]
+on = "Store"
+name = "backup"
+takes = ["another disk, without a store"]
+returns = "the number of the last write in the copy. The other disk now has a store of its own with the same pairs. It is durable, and it was read back and compared"
+errors = "Invalid, Corrupt, Poisoned, Io"
+example = "after ten writes, `backup` onto an empty disk gives 10, and `open` there gives a store with the same ten writes"
+rust = "fn(&Store<D>, &mut D) -> Result<u64, Error>"
 
 [[call]]
 on = "Store"
