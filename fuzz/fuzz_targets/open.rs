@@ -15,7 +15,7 @@ enum Part {
     WriteUntil { seq: u8, key: u8, value: Vec<u8>, ends: u64 },
 }
 
-// rule: S2 v1, S9 v1, S12 v1, S16 v1, S18 v2, R7 v1
+// rule: S2 v1, S9 v1, S12 v1, S16 v2, S18 v3, R7 v1
 fuzz_target!(|parts: Vec<Part>| {
     let mut log = Vec::new();
     for part in &parts {

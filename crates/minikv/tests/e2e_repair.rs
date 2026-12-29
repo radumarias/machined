@@ -1,6 +1,7 @@
 //! End to end: `minikv <dir> repair` with the real program and real files. Rules S16 to S21.
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 struct Dir(PathBuf);
 
@@ -15,6 +16,12 @@ impl Dir {
         let out = Command::new(env!("CARGO_BIN_EXE_minikv")).arg(&self.0).args(args).output().unwrap();
         let text = |bytes| String::from_utf8(bytes).unwrap();
         (out.status.code().unwrap(), text(out.stdout), text(out.stderr))
+    }
+    /// Runs `load` with these lines.
+    fn load(&self, lines: &str) -> String {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_minikv")).arg(&self.0).arg("load").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(lines.as_bytes()).unwrap();
+        String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
     }
     fn ok(&self, args: &[&str]) -> String {
         let (code, out, err) = self.run(args);
@@ -59,7 +66,7 @@ fn the_brief(name: &str) -> Dir {
     d
 }
 
-// rule: S16 v1, S17 v1, S18 v2, S20 v2
+// rule: S16 v2, S17 v3, S18 v3, S20 v3
 #[test]
 fn s16_the_example_from_the_brief() {
     let d = the_brief("brief");
@@ -81,7 +88,7 @@ fn s16_the_example_from_the_brief() {
     assert_eq!(d.ok(&["put", "k7", "new"]), "ok 7\n");
 }
 
-// rule: S20 v2
+// rule: S20 v3
 #[test]
 fn s20_the_line_fits_one_write_and_an_unreadable_note() {
     let d = Dir::new("lines");
@@ -94,7 +101,7 @@ fn s20_the_line_fits_one_write_and_an_unreadable_note() {
     assert_eq!(d.run(&["repair"]), (0, "ok 1\n".into(), line.into()));
 }
 
-// rule: S16 v1, S18 v2
+// rule: S16 v2, S18 v3
 #[test]
 fn s18_a_good_store_and_one_with_a_damaged_compaction() {
     let d = Dir::new("compacted");
@@ -116,7 +123,7 @@ fn s18_a_good_store_and_one_with_a_damaged_compaction() {
     assert_eq!(d.read("snapshot.damaged-1"), snapshot);
 }
 
-// rule: S17 v1, S20 v2
+// rule: S17 v3, S20 v3
 #[test]
 fn s17_a_file_that_cant_be_read_stops_repair_before_it_copies_anything() {
     let d = the_brief("unreadable");
@@ -127,10 +134,72 @@ fn s17_a_file_that_cant_be_read_stops_repair_before_it_copies_anything() {
     let (code, out, err) = d.run(&["repair"]);
     assert_eq!((code, out.as_str(), names()), (3, "", before), "{err}");
     assert!(!err.contains("set aside"), "{err}");
+    assert!(err.starts_with("minikv: I/O error: ") && err.contains("store.tmp"), "{err}");
+}
+
+/// Criteria 1, 2 and 6 of change 42.
+// rule: S16 v2, S17 v3, S20 v3
+#[test]
+fn s16_one_byte_behind_the_snapshot() {
+    for (damaged_log, kept, line) in [(false, 10, "minikv can't tell whether writes are missing"), (true, 7, "at least 3 writes were given up")] {
+        let d = Dir::new(&format!("behind-{kept}"));
+        d.write(1, 5);
+        d.ok(&["compact"]);
+        d.write(6, 10);
+        d.change("snapshot", |b| b.push(b'x'));
+        if damaged_log {
+            d.change("wal", |b| b[2 * FRAME + 20] ^= 1);
+        }
+        let before = d.files();
+        assert_eq!(d.run(&["get", "k1"]).0, 3);
+        let line = format!("minikv: files were set aside with the number 1, and {line}\n");
+        assert_eq!(d.run(&["repair"]), (0, format!("ok {kept}\n"), line));
+        for i in 1..=kept {
+            assert_eq!(d.ok(&["get", &format!("k{i}")]), format!("v{i}\n"));
+        }
+        assert_eq!(d.ok(&["count"]), format!("{kept}\n"));
+        for (name, bytes) in before.iter().filter(|f| f.0 != "lock") {
+            assert_eq!(&d.read(&format!("{name}.damaged-1")), bytes, "{name}");
+        }
+        if damaged_log {
+            d.change("wal", |b| b[20] ^= 1);
+            let before = d.files();
+            assert_eq!(d.run(&["repair"]).1, "ok 5\n");
+            assert_eq!(d.read("wal.damaged-2"), before.iter().find(|f| f.0 == "wal").unwrap().1);
+            assert_eq!(d.read("wal.damaged-1"), before.iter().find(|f| f.0 == "wal.damaged-1").unwrap().1);
+        } else {
+            assert_eq!(d.ok(&["put", "a", "1"]), "ok 11\n");
+        }
+    }
+}
+
+/// Criterion 4 of change 42.
+// rule: S17 v3, S18 v3, S20 v3
+#[test]
+fn s18_a_damaged_note_is_set_aside_also_if_the_store_opens() {
+    let lines: String = (1..=10).map(|i| format!("put k{i} v{i}\n")).collect();
+    let spoil: [fn(&mut Vec<u8>); 2] = [|b| b[5] ^= 1, |b| b.truncate(b.len() - 1)];
+    for (which, spoil) in spoil.into_iter().enumerate() {
+        let d = Dir::new(&format!("note-{which}"));
+        assert!(d.load(&lines).ends_with("ok 10\n"));
+        d.change("wal.synced", spoil);
+        let note = d.read("wal.synced");
+        if which == 0 {
+            assert_eq!(d.ok(&["get", "k1"]), "v1\n");
+        }
+        assert_eq!(d.read("wal.synced"), note);
+        let (code, out, err) = d.run(&["repair"]);
+        assert_eq!((code, out.as_str(), err.lines().count()), (0, "ok 10\n", 1), "{err}");
+        assert!(err.contains("files were set aside with the number 1"), "{err}");
+        assert_eq!(d.read("wal.synced.damaged-1"), note);
+        let after = d.files();
+        assert_eq!(d.ok(&["repair"]), "ok 10\n");
+        assert_eq!(d.files(), after);
+    }
 }
 
 /// The repair is done, but nobody hears `ok`. That is an error too, and it says everything in one line.
-// rule: S20 v2
+// rule: S20 v3
 #[test]
 fn s20_an_ok_that_cant_be_printed_is_an_error_with_the_same_words() {
     let d = the_brief("full");
@@ -144,7 +213,7 @@ fn s20_an_ok_that_cant_be_printed_is_an_error_with_the_same_words() {
     assert_eq!(d.ok(&["repair"]), "ok 6\n");
 }
 
-// rule: S12 v1, S16 v1
+// rule: S12 v1, S16 v2
 #[test]
 fn s12_a_login_ends_on_time_also_after_a_repair() {
     let d = Dir::new("times");
@@ -197,7 +266,7 @@ fn s21_a_folder_that_cant_be_looked_into_is_an_error_of_its_own() {
     assert!(err.starts_with("minikv: I/O error: ") && err_of_scan.starts_with("minikv: I/O error: "), "{err}{err_of_scan}");
 }
 
-// rule: S16 v1
+// rule: S16 v2
 #[test]
 fn s16_a_store_in_use_is_not_repaired() {
     let d = the_brief("in-use");

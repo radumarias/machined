@@ -800,7 +800,7 @@ fn catches_up(c: &mut Cluster) {
 }
 
 /// A node doesn't sync its store, so nothing notices the damage. `repair` still keeps a copy.
-// rule: S16 v1, S17 v1, S18 v2, N2 v1
+// rule: S16 v2, S17 v3, S18 v3, N2 v1
 #[test]
 fn s18_a_nodes_store_is_set_aside_before_its_end_is_cut_off() {
     let mut c = Cluster::start("repair-log");
@@ -814,7 +814,7 @@ fn s18_a_nodes_store_is_set_aside_before_its_end_is_cut_off() {
     catches_up(&mut c);
 }
 
-// rule: S16 v1, N2 v1
+// rule: S16 v2, N2 v1
 #[test]
 fn s16_a_node_gets_back_what_repair_gave_up() {
     let mut c = Cluster::start("repair-snapshot");
