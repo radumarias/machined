@@ -113,6 +113,7 @@ pub fn run(dir: &Path, id: NodeId, addrs: &[String]) -> Result<Infallible, Error
         // Every other node has a place of its own. More than 61 nodes don't fit in the limit.
         places: MAX_CONNECTIONS.saturating_sub(peer_ids.len()).max(QUICK_PLACES),
         taken: AtomicUsize::new(0),
+        beyond: AtomicUsize::new(0),
         nodes: Mutex::new(peer_ids.iter().map(|p| (*p, None)).collect()),
         warned: Mutex::new(None),
     });
@@ -310,8 +311,10 @@ struct Door {
     addrs: String,
     /// For all but the other nodes.
     places: usize,
-    /// Of these and of the ones beyond the limit.
     taken: AtomicUsize,
+    /// How many connections there are beyond the limit. Counted apart, or silent ones would block
+    /// places that are free again.
+    beyond: AtomicUsize,
     /// The connection of each other node.
     nodes: Mutex<HashMap<NodeId, Option<TcpStream>>>,
     warned: Mutex<Option<Instant>>,
@@ -330,12 +333,17 @@ impl Place {
     // rule: N3 v1, N5 v1
     fn take(door: &Arc<Door>, conn: &TcpStream, unknown: &mut VecDeque<Weak<TcpStream>>) -> Option<Place> {
         let taken = door.taken.load(Ordering::SeqCst);
-        // Twice as many, because one that had to go needs a moment to be gone.
-        if taken >= door.places + 2 * HELLO_PLACES {
+        let only_for_nodes = if taken < door.places {
+            door.taken.fetch_add(1, Ordering::SeqCst);
+            None
+        } else if door.beyond.load(Ordering::SeqCst) < 2 * HELLO_PLACES {
+            // Twice as many, because one that had to go needs a moment to be gone.
+            let conn = make_room(conn, unknown)?;
+            door.beyond.fetch_add(1, Ordering::SeqCst);
+            Some(conn)
+        } else {
             return None;
-        }
-        let only_for_nodes = if taken < door.places { None } else { Some(make_room(conn, unknown)?) };
-        door.taken.fetch_add(1, Ordering::SeqCst);
+        };
         let line_wait = if taken + QUICK_PLACES < door.places { LINE_WAIT } else { QUICK_LINE_WAIT };
         Some(Place { door: door.clone(), line_wait, only_for_nodes })
     }
@@ -358,8 +366,8 @@ fn make_room(conn: &TcpStream, unknown: &mut VecDeque<Weak<TcpStream>>) -> Optio
 impl Drop for Place {
     fn drop(&mut self) {
         // First the connection, then the place, or for a moment there is one too many.
-        self.only_for_nodes = None;
-        self.door.taken.fetch_sub(1, Ordering::SeqCst);
+        let count = if self.only_for_nodes.take().is_some() { &self.door.beyond } else { &self.door.taken };
+        count.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
