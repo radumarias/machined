@@ -30,6 +30,15 @@ fn a_record_has_the_documented_bytes() {
 }
 
 #[test]
+fn a_put_that_ends_has_the_documented_bytes() {
+    let rec = Record { seq: 7, ops: vec![Op::PutUntil { key: b"k".to_vec(), value: b"vv".to_vec(), until: 0x0102 }] };
+    let bytes = encode_record(&rec).unwrap();
+    assert_eq!(bytes, [7, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 3, 1, 0, b'k', 2, 0, 0, 0, b'v', b'v', 2, 1, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(decode_record(&bytes), Ok(rec));
+    assert_eq!(decode_record(&bytes[..bytes.len() - 1]), Err(CodecError::Corrupt));
+}
+
+#[test]
 fn frames_can_follow_each_other() {
     let mut buf = encode_frame(b"first").unwrap();
     buf.extend(encode_frame(b"").unwrap());

@@ -1,7 +1,7 @@
 //! One seeded life of a store: writes, batches, syncs, compactions, reopens, disk errors
-//! and power cuts at any moment, checked against the reference after each step.
+//! and power cuts at any moment, while time passes and keys expire, checked against the reference after each step.
 
-use crate::{to_ref, Rng, SimDisk};
+use crate::{clock, to_ref, Rng, SimDisk};
 use minikv::codec::Op;
 use minikv::store::{Error, Store};
 
@@ -17,11 +17,17 @@ macro_rules! ensure {
     ($cond:expr, $($why:tt)*) => { if !$cond { return Err(format!($($why)*)); } };
 }
 
+/// A put that ends does so within 100 ms of the clock in `clock`, or has ended already.
 pub fn random_op(rng: &mut Rng) -> Op {
     let key = vec![b'a' + rng.below(6) as u8; 1 + rng.below(3)];
     if rng.percent(75) {
         let len = if rng.percent(5) { 3000 } else { rng.below(20) };
-        Op::Put { key, value: rng.bytes(len) }
+        let value = rng.bytes(len);
+        if rng.percent(40) {
+            Op::PutUntil { key, value, until: clock::now() + rng.below(100) as u64 }
+        } else {
+            Op::Put { key, value }
+        }
     } else {
         Op::Delete { key }
     }
@@ -43,11 +49,17 @@ pub fn run(seed: u64) -> Result<Stats, String> {
     let disk = SimDisk::new();
     let mut model = reference::Store::new();
     let mut synced = 0u64;
-    let mut store = Store::open(disk.clone()).map_err(|e| format!("a new store does not open: {e:?}"))?;
+    clock::set(0);
+    let open = |disk: &SimDisk| Store::open_with_clock(disk.clone(), clock::now);
+    let mut store = open(&disk).map_err(|e| format!("a new store does not open: {e:?}"))?;
     let mut failed = false;
 
     for step in 0..80 {
         let at = |why: String| format!("seed {seed}, step {step}: {why}");
+        if rng.percent(30) {
+            clock::advance(rng.below(40) as u64);
+            model.now = clock::now();
+        }
         match rng.below(100) {
             0..=54 => {
                 let count = if rng.percent(25) { 1 + rng.below(4) } else { 1 };
@@ -95,7 +107,7 @@ pub fn run(seed: u64) -> Result<Stats, String> {
                 // The process restarts, the machine does not: nothing may be lost.
                 disk.clear_fault();
                 drop(store);
-                store = Store::open(disk.clone()).map_err(|e| at(format!("clean reopen: {e:?}")))?;
+                store = open(&disk).map_err(|e| at(format!("clean reopen: {e:?}")))?;
                 let all = model.last_seq();
                 check_recovered(&store, &mut model, all).map_err(at)?;
             }
@@ -117,7 +129,7 @@ pub fn run(seed: u64) -> Result<Stats, String> {
                     if rng.percent(25) {
                         disk.power_off_after(rng.below(3) as u64);
                     }
-                    match Store::open(disk.clone()) {
+                    match open(&disk) {
                         Ok(store) => break store,
                         Err(Error::Io(_)) => disk.crash(&mut rng),
                         Err(e) => return Err(at(format!("reopen after a crash: {e:?}"))),

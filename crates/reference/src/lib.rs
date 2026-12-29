@@ -12,12 +12,16 @@ pub const MAX_KEY: usize = 1024;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Op {
     Put(Vec<u8>, Vec<u8>),
+    /// Gone from this moment on, in milliseconds since 1970.
+    PutUntil(Vec<u8>, Vec<u8>, u64),
     Delete(Vec<u8>),
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Store {
     history: Vec<Vec<Op>>,
+    /// The moment that every question is asked at. Time passes only when a test says so.
+    pub now: u64,
 }
 
 impl Store {
@@ -30,7 +34,7 @@ impl Store {
         let valid = !ops.is_empty()
             && ops.iter().all(|op| {
                 let key = match op {
-                    Op::Put(k, _) | Op::Delete(k) => k,
+                    Op::Put(k, _) | Op::PutUntil(k, _, _) | Op::Delete(k) => k,
                 };
                 !key.is_empty() && key.len() <= MAX_KEY
             })
@@ -60,20 +64,26 @@ impl Store {
             .collect()
     }
 
-    /// The sorted contents after the first `p` writes.
+    /// The sorted contents after the first `p` writes, as they are now.
     pub fn state_at(&self, p: u64) -> Vec<(Vec<u8>, Vec<u8>)> {
-        let mut pairs: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
+        let mut pairs: Vec<(Vec<u8>, Vec<u8>, Option<u64>)> = Vec::new();
         for op in self.history[..p as usize].iter().flatten() {
             match op {
                 Op::Put(k, v) => {
-                    pairs.retain(|(pk, _)| pk != k);
-                    pairs.push((k.clone(), v.clone()));
+                    pairs.retain(|(pk, _, _)| pk != k);
+                    pairs.push((k.clone(), v.clone(), None));
                 }
-                Op::Delete(k) => pairs.retain(|(pk, _)| pk != k),
+                Op::PutUntil(k, v, until) => {
+                    pairs.retain(|(pk, _, _)| pk != k);
+                    pairs.push((k.clone(), v.clone(), Some(*until)));
+                }
+                Op::Delete(k) => pairs.retain(|(pk, _, _)| pk != k),
             }
         }
+        // Only at the end: a put that has ended still replaced what was there before it.
+        pairs.retain(|(_, _, until)| until.is_none_or(|until| self.now < until));
         pairs.sort();
-        pairs
+        pairs.into_iter().map(|(k, v, _)| (k, v)).collect()
     }
 
     /// Forgets every write after the first `p`, which is what a crash does.
@@ -116,6 +126,14 @@ pub fn encode_record(seq: u64, ops: &[Op]) -> Vec<u8> {
                 out.extend((v.len() as u32).to_le_bytes());
                 out.extend(v);
             }
+            Op::PutUntil(k, v, until) => {
+                out.push(3);
+                out.extend((k.len() as u16).to_le_bytes());
+                out.extend(k);
+                out.extend((v.len() as u32).to_le_bytes());
+                out.extend(v);
+                out.extend(until.to_le_bytes());
+            }
             Op::Delete(k) => {
                 out.push(2);
                 out.extend((k.len() as u16).to_le_bytes());
@@ -146,5 +164,10 @@ mod tests {
         assert_eq!(s.write(vec![]), None);
         s.crash_to(2);
         assert_eq!(s.get(b"a"), Some(b"2".to_vec()));
+        s.write(vec![Op::PutUntil(b"a".to_vec(), b"3".to_vec(), 10)]);
+        s.now = 9;
+        assert_eq!(s.get(b"a"), Some(b"3".to_vec()));
+        s.now = 10;
+        assert_eq!(s.get(b"a"), None);
     }
 }

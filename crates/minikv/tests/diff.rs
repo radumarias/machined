@@ -2,7 +2,7 @@
 //! The store, and the bytes on disk. No crashes and no faults here.
 use minikv::codec::{self, Op, Record};
 use minikv::store::{Error, Store};
-use testkit::{store_sim::random_op, to_ref, Rng, SimDisk};
+use testkit::{clock, store_sim::random_op, to_ref, Rng, SimDisk};
 
 #[test]
 fn the_same_bytes() {
@@ -26,7 +26,9 @@ fn the_same_answers() {
     for seed in 0..400 {
         let mut rng = Rng::new(seed);
         let disk = SimDisk::new();
-        let (mut mine, mut theirs) = (Store::open(disk.clone()).unwrap(), reference::Store::new());
+        let open = |disk: &SimDisk| Store::open_with_clock(disk.clone(), clock::now).unwrap();
+        let (mut mine, mut theirs) = (open(&disk), reference::Store::new());
+        clock::set(0);
         for step in 0..60 {
             let at = format!("seed {seed}, step {step}");
             match rng.below(20) {
@@ -34,7 +36,7 @@ fn the_same_answers() {
                 1 => mine.sync().unwrap(),
                 2 => {
                     drop(mine);
-                    mine = Store::open(disk.clone()).unwrap();
+                    mine = open(&disk);
                 }
                 _ => {
                     let mut ops: Vec<Op> = (0..1 + rng.below(3)).map(|_| random_op(&mut rng)).collect();
@@ -53,6 +55,8 @@ fn the_same_answers() {
                     }
                 }
             }
+            clock::advance(rng.below(10) as u64);
+            theirs.now = clock::now();
             assert_eq!(mine.last_seq(), theirs.last_seq(), "{at}");
             let key = vec![b'a' + rng.below(6) as u8; 1 + rng.below(3)];
             let to = vec![b'a' + rng.below(7) as u8; rng.below(3)];

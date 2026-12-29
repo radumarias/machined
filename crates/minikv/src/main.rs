@@ -6,12 +6,15 @@ use std::fs::{File, TryLockError};
 use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::Duration;
 
-const USAGE: &str = "usage: minikv <dir> put K V | del K | get K | scan | compact | load
-       minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)";
+const USAGE: &str = "usage: minikv <dir> put K V [ttl SECONDS] | del K | get K | scan | compact | load
+       minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)
+SECONDS: how long the key lives, a whole number above 0";
 
 enum Command<'a> {
-    Put(&'a [u8], &'a [u8]),
+    /// The key, the value, and how long it lives if that has an end.
+    Put(&'a [u8], &'a [u8], Option<Duration>),
     Del(&'a [u8]),
     Get(&'a [u8]),
     Scan,
@@ -29,7 +32,11 @@ fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let bytes: Vec<&[u8]> = args.iter().map(|a| a.as_encoded_bytes()).collect();
     let command = match bytes[..] {
-        [_, b"put", key, value] => Command::Put(key, value),
+        [_, b"put", key, value] => Command::Put(key, value, None),
+        [_, b"put", key, value, b"ttl", seconds] => match parse_ttl(seconds) {
+            Some(ttl) => Command::Put(key, value, Some(ttl)),
+            None => return wrong_usage(USAGE),
+        },
         [_, b"del", key] => Command::Del(key),
         [_, b"get", key] => Command::Get(key),
         [_, b"scan"] => Command::Scan,
@@ -130,7 +137,7 @@ fn load(store: &mut Store<FsDisk>, out: &mut impl Write) -> Result<ExitCode, Err
     for line in io::stdin().lock().split(b'\n') {
         let line = line?;
         let Some(change) = parse_change(&line) else {
-            return Ok(wrong_usage("load takes the lines: put K V | del K | compact"));
+            return Ok(wrong_usage("load takes the lines: put K V [ttl SECONDS] | del K | compact    (SECONDS: a whole number above 0)"));
         };
         acknowledge(store, change, out)?;
     }
@@ -140,17 +147,35 @@ fn load(store: &mut Store<FsDisk>, out: &mut impl Write) -> Result<ExitCode, Err
 fn parse_change(line: &[u8]) -> Option<Command<'_>> {
     let mut words = line.splitn(3, |b| *b == b' ');
     match (words.next(), words.next(), words.next()) {
-        (Some(b"put"), Some(key), Some(value)) => Some(Command::Put(key, value)),
+        (Some(b"put"), Some(key), Some(rest)) => parse_value(rest).map(|(value, ttl)| Command::Put(key, value, ttl)),
         (Some(b"del"), Some(key), None) => Some(Command::Del(key)),
         (Some(b"compact"), None, None) => Some(Command::Compact),
         _ => None,
     }
 }
 
+/// `V` or `V ttl SECONDS`, where the value may hold spaces. With `ttl` as the last word but one,
+/// the last one has to be a time: taking `ttl 30m` for a part of the value would keep a key
+/// forever that should go away.
+fn parse_value(rest: &[u8]) -> Option<(&[u8], Option<Duration>)> {
+    let mut words = rest.rsplitn(3, |b| *b == b' ');
+    match (words.next(), words.next(), words.next()) {
+        (Some(seconds), Some(b"ttl"), Some(value)) => Some((value, Some(parse_ttl(seconds)?))),
+        _ => Some((rest, None)),
+    }
+}
+
+fn parse_ttl(seconds: &[u8]) -> Option<Duration> {
+    // `parse` alone would take a plus sign too.
+    let digits = str::from_utf8(seconds).ok().filter(|s| s.bytes().all(|b| b.is_ascii_digit()))?;
+    digits.parse().ok().filter(|n| *n > 0).map(Duration::from_secs)
+}
+
 /// Makes one change, and prints `ok` only once it is durable.
 fn acknowledge(store: &mut Store<FsDisk>, change: Command, out: &mut impl Write) -> Result<(), Error> {
     match change {
-        Command::Put(key, value) => store.put(key, value).map(drop)?,
+        Command::Put(key, value, None) => store.put(key, value).map(drop)?,
+        Command::Put(key, value, Some(ttl)) => store.put_for(key, value, ttl).map(drop)?,
         Command::Del(key) => store.delete(key).map(drop)?,
         _ => store.compact()?,
     }

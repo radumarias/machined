@@ -11,6 +11,10 @@
 //! `wal.synced` is what makes it possible to notice damage. A write torn by a crash and a synced write
 //! that was damaged later can be the same bytes. Only a note, made durable after the
 //! log was, tells whether that write was ever promised.
+//!
+//! A key can have an end. It is stored as a moment and not as a time to go, so no restart moves
+//! it. Nothing is written when it comes: reads leave the key out from then on, and the next
+//! compaction drops it.
 
 use crate::codec::{decode_frame, decode_record, encode_frame, encode_record, CodecError, Op, Record};
 use crate::disk::Disk;
@@ -19,6 +23,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
 use std::ops::Bound;
+use std::time::{Duration, SystemTime};
 
 const WAL: &str = "wal";
 const SNAPSHOT: &str = "snapshot";
@@ -27,7 +32,33 @@ const TMP: &str = "store.tmp";
 /// A frame with two `u64`s.
 const NOTE_LEN: usize = 24;
 
-type Map = BTreeMap<Vec<u8>, Vec<u8>>;
+type Map = BTreeMap<Vec<u8>, Value>;
+
+/// Says what time it is, in milliseconds since 1970.
+pub type Clock = fn() -> u64;
+
+#[derive(Debug)]
+struct Value {
+    bytes: Vec<u8>,
+    /// The first moment without it.
+    until: Option<u64>,
+}
+
+impl Value {
+    fn is_there(&self, now: u64) -> bool {
+        self.until.is_none_or(|until| now < until)
+    }
+}
+
+/// The clock of the machine, because an end has to mean the same after a restart.
+fn system_clock() -> u64 {
+    let since_1970 = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+    since_1970.map_or(0, millis)
+}
+
+fn millis(time: Duration) -> u64 {
+    u64::try_from(time.as_millis()).unwrap_or(u64::MAX)
+}
 
 #[derive(Debug)]
 pub enum Error {
@@ -62,6 +93,8 @@ impl From<io::Error> for Error {
 #[derive(Debug)]
 pub struct Store<D> {
     disk: D,
+    clock: Clock,
+    /// Keys that have ended stay in here until a compaction.
     map: Map,
     last_seq: u64,
     /// The last write known to be durable.
@@ -94,7 +127,11 @@ struct Log {
 
 impl<D: Disk> Store<D> {
     pub fn open(disk: D) -> Result<Self, Error> {
-        let (mut store, repair) = Self::read_files(disk)?;
+        Self::open_with_clock(disk, system_clock)
+    }
+
+    pub fn open_with_clock(disk: D, clock: Clock) -> Result<Self, Error> {
+        let (mut store, repair) = Self::read_files(disk, clock)?;
         match repair {
             Repair::Nothing => {}
             // The snapshot as well: it can be in place without being durable, and emptying
@@ -112,7 +149,7 @@ impl<D: Disk> Store<D> {
 
     /// Reads and checks everything, and changes nothing. The store is not safe to use before
     /// the repair is done.
-    fn read_files(disk: D) -> Result<(Self, Repair), Error> {
+    fn read_files(disk: D, clock: Clock) -> Result<(Self, Repair), Error> {
         let (snapshot_seq, mut map) = read_snapshot(&disk)?;
         let note = read_note(&disk)?;
         let log = read_log(&disk, note)?;
@@ -135,15 +172,22 @@ impl<D: Disk> Store<D> {
                 Repair::Nothing
             }
         };
-        Ok((Store { disk, map, last_seq, synced, log_start, owns_note: false, poisoned: false }, repair))
+        Ok((Store { disk, clock, map, last_seq, synced, log_start, owns_note: false, poisoned: false }, repair))
     }
 
     pub fn get(&self, key: &[u8]) -> Option<&[u8]> {
-        self.map.get(key).map(Vec::as_slice)
+        let value = self.map.get(key)?;
+        value.is_there((self.clock)()).then_some(&value.bytes)
     }
 
     pub fn put(&mut self, key: &[u8], value: &[u8]) -> Result<u64, Error> {
         self.write(vec![Op::Put { key: key.to_vec(), value: value.to_vec() }])
+    }
+
+    /// Like `put`, but the key is there only for `time` from now on.
+    pub fn put_for(&mut self, key: &[u8], value: &[u8], time: Duration) -> Result<u64, Error> {
+        let until = (self.clock)().saturating_add(millis(time));
+        self.write(vec![Op::PutUntil { key: key.to_vec(), value: value.to_vec(), until }])
     }
 
     pub fn delete(&mut self, key: &[u8]) -> Result<u64, Error> {
@@ -196,9 +240,15 @@ impl<D: Disk> Store<D> {
     }
 
     fn move_log_to_snapshot(&mut self) -> Result<(), Error> {
+        let now = (self.clock)();
+        self.map.retain(|_, value| value.is_there(now));
         let mut snapshot = Vec::new();
-        for (key, value) in &self.map {
-            let op = Op::Put { key: key.clone(), value: value.clone() };
+        for (key, Value { bytes, until }) in &self.map {
+            let (key, value) = (key.clone(), bytes.clone());
+            let op = match *until {
+                Some(until) => Op::PutUntil { key, value, until },
+                None => Op::Put { key, value },
+            };
             snapshot.extend(snapshot_frame(self.last_seq, vec![op])?);
         }
         snapshot.extend(snapshot_frame(self.last_seq, vec![])?);
@@ -210,10 +260,12 @@ impl<D: Disk> Store<D> {
 
     /// The pairs with `from <= key < to`, in order.
     pub fn scan(&self, from: &[u8], to: Option<&[u8]>) -> Vec<(Vec<u8>, Vec<u8>)> {
+        let now = (self.clock)();
         self.map
             .range::<[u8], _>((Bound::Included(from), Bound::Unbounded))
             .take_while(|(key, _)| to.is_none_or(|to| key.as_slice() < to))
-            .map(|(key, value)| (key.clone(), value.clone()))
+            .filter(|(_, value)| value.is_there(now))
+            .map(|(key, value)| (key.clone(), value.bytes.clone()))
             .collect()
     }
 
@@ -279,7 +331,9 @@ fn corrupt(what: &str) -> Error {
 fn apply(map: &mut Map, ops: Vec<Op>) {
     for op in ops {
         match op {
-            Op::Put { key, value } => map.insert(key, value),
+            Op::Put { key, value } => map.insert(key, Value { bytes: value, until: None }),
+            // Also if it has ended already: it still replaces what was there before.
+            Op::PutUntil { key, value, until } => map.insert(key, Value { bytes: value, until: Some(until) }),
             Op::Delete { key } => map.remove(&key),
         };
     }
