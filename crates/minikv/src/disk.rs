@@ -1,4 +1,5 @@
-//! The only way the code reaches storage. Given to the author agent, not written by it.
+//! The only way the code reaches storage. The `Disk` trait was given to the author agent;
+//! `FsDisk` is its work.
 //!
 //! The rules a crash follows are in section 0 of `human/contracts/CONTRACTS.md`.
 
