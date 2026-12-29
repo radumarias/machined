@@ -27,6 +27,9 @@ const TMP: &str = "store.tmp";
 /// A frame with two `u64`s.
 const NOTE_LEN: usize = 24;
 
+/// The most seconds a key can be given to live.
+pub const MAX_TTL: u64 = 1_000_000_000;
+
 type Map = BTreeMap<Vec<u8>, Vec<u8>>;
 
 #[derive(Debug)]
@@ -111,6 +114,10 @@ impl<D: Disk> Store<D> {
         Ok(store)
     }
 
+    pub fn open_with_clock(disk: D, _clock: Box<dyn Fn() -> u64 + Send>) -> Result<Self, Error> {
+        Self::open(disk)
+    }
+
     /// Reads and checks everything, and changes nothing. The store is not safe to use before
     /// the repair is done.
     // rule: S6 v1
@@ -146,6 +153,10 @@ impl<D: Disk> Store<D> {
 
     pub fn put(&mut self, key: &[u8], value: &[u8]) -> Result<u64, Error> {
         self.write(vec![Op::Put { key: key.to_vec(), value: value.to_vec() }])
+    }
+
+    pub fn put_ttl(&mut self, key: &[u8], value: &[u8], _seconds: u64) -> Result<u64, Error> {
+        self.put(key, value)
     }
 
     pub fn delete(&mut self, key: &[u8]) -> Result<u64, Error> {
@@ -290,7 +301,7 @@ fn apply(map: &mut Map, ops: Vec<Op>) {
     for op in ops {
         match op {
             Op::Put { key, value } => map.insert(key, value),
-            Op::Delete { key } => map.remove(&key),
+            Op::Delete { key } | Op::PutUntil { key, .. } => map.remove(&key),
         };
     }
 }

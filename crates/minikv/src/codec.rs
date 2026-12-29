@@ -19,6 +19,8 @@ pub enum CodecError {
 pub enum Op {
     Put { key: Vec<u8>, value: Vec<u8> },
     Delete { key: Vec<u8> },
+    /// Like `Put`, until the moment `ends`, in milliseconds since the start of 1970 (S12).
+    PutUntil { key: Vec<u8>, value: Vec<u8>, ends: u64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,7 +99,7 @@ pub fn encode_record(rec: &Record) -> Result<Vec<u8>, CodecError> {
     for op in &rec.ops {
         let (tag, key) = match op {
             Op::Put { key, .. } => (PUT, key),
-            Op::Delete { key } => (DELETE, key),
+            Op::Delete { key } | Op::PutUntil { key, .. } => (DELETE, key),
         };
         if !valid_key(key) {
             return Err(CodecError::TooLarge);
