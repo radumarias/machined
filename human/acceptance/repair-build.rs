@@ -504,8 +504,10 @@ fn s16_c9_a_nodes_store_that_is_refused() {
     assert_eq!((out.status.code(), text(&out.stdout).as_str()), (Some(0), "ok 0\n"), "{}", text(&out.stderr));
     assert_eq!(rafts(&files_in(&folder)), rafts(&before), "repair touched the node's own files");
     c.up(2);
-    assert!(c.answers(2, "get k10", "value v10", Duration::from_secs(5)));
-    assert_eq!(c.ask(2, "get k1").as_deref(), Some("value v1"));
+    let start = Instant::now();
+    for (line, want) in [("get k1", "value v1"), ("get k10", "value v10")] {
+        assert!(c.answers(2, line, want, Duration::from_secs(5).saturating_sub(start.elapsed())), "{line}");
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1287,6 +1289,35 @@ fn s19_a_second_stop_in_the_next_repair() {
                 }
                 let (s, _) = Store::repair(disk).unwrap_or_else(|e| panic!("S19: {what}: the third says {e}"));
                 assert!(is_exactly(&s, p), "S19: {what}: the third gives {}", s.last_seq());
+            }
+        }
+    }
+}
+
+// rule: S19 v1, S4 v1
+#[test]
+fn s4_a_write_after_a_stopped_repair_survives_a_power_cut() {
+    for case in damaged_cases() {
+        let p = case.readable();
+        let start = Sim::with(&case.files);
+        for at in 0..calls_of_repair(&start) {
+            let disk = start.fork();
+            disk.fail_after(at, Fault::Once);
+            drop(Store::repair(disk.clone()));
+            let disk = disk.restart();
+            for again in [false, true] {
+                let disk = disk.fork();
+                let what = format!("{}: call {at} failed, repaired again: {again}", case.what);
+                let store = if again { Store::repair(disk.clone()).map(|(s, _)| s) } else { Store::open(disk.clone()) };
+                // Still refused is fine here. The other tests say when that is allowed.
+                let Ok(mut s) = store else { continue };
+                write_nth(&mut s, p + 1);
+                s.sync().unwrap();
+                drop(s);
+                for cut in [None, Some(Chance(5))] {
+                    let s = Store::open(disk.fork().power_cut(cut)).unwrap_or_else(|e| panic!("S4: {what}: {e}"));
+                    assert!(is_exactly(&s, p + 1), "S4: {what}: {} writes are left", s.last_seq());
+                }
             }
         }
     }
