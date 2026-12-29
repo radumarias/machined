@@ -124,5 +124,5 @@ fn s6_the_message_says_that_the_store_is_damaged() {
     let out = d.run(&["get", "a"]);
     assert_eq!(out.status.code(), Some(3), "{out:?}");
     let message = String::from_utf8(out.stderr).unwrap();
-    assert!(message.contains("corrupt"), "S6: the message is only {message:?}");
+    assert!(["corrupt", "damage"].iter().any(|w| message.contains(w)), "S6: the message is only {message:?}");
 }

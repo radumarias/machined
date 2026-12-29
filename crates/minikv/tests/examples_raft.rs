@@ -383,7 +383,7 @@ fn r3_a_no_leaves_the_vote_free() {
     assert_eq!(reply(n.step(ask(0, 3, 2, 2)).unwrap()), Msg::Vote { term: 3, granted: true });
 }
 
-/// Each number of bytes from what surely fits to one more than a frame holds. Where in between the limit
+/// Each number of bytes from what fits with today's layout to one more than a frame holds. Where in between the limit
 /// is depends on the layout, which is the author's choice.
 fn around_the_limit() -> impl Iterator<Item = Vec<u8>> {
     (MAX_PAYLOAD - 40..=MAX_PAYLOAD + 1).map(|size| vec![7; size])
@@ -425,8 +425,9 @@ fn r7_an_entry_that_does_not_fit_in_a_frame_does_not_stop_a_node() {
         let (size, mut n) = (data.len(), node(1, &SimDisk::new()));
         let entries = vec![Entry { term: 1, data }];
         match n.step(msg(0, 1, Msg::Append { term: 1, prev_index: 0, prev_term: 0, entries, commit: 0 })) {
-            Ok(_) => taken += 1,
-            Err(Error::Invalid(_)) => {
+            Ok(_) if n.last_index() == 1 => taken += 1,
+            // An error or silence: both are fine, as long as the node goes on.
+            Ok(_) | Err(Error::Invalid(_)) => {
                 refused += 1;
                 assert_eq!(n.last_index(), 0, "R7: {size} bytes were refused and are there");
                 assert_eq!(reply(n.step(append(1, (0, 0), &[1], 0)).unwrap()), Msg::AppendReply { term: 1, ok: true, match_index: 1 });
@@ -478,9 +479,10 @@ fn r7_an_entry_that_is_missing_between_others_is_reported() {
 }
 
 /// Changed bytes seldom have a right checksum, so tests that change bytes hardly ever get this far (S9).
+/// Tried are every cut, every value of every single byte, and the largest number at every place.
 // rule: R7 v1
 #[test]
-fn r7_no_record_with_a_right_checksum_makes_open_panic() {
+fn r7_a_changed_record_with_a_right_checksum_does_not_make_open_panic() {
     let disk = three_entries();
     for name in ["raft", "raft.synced"] {
         let whole = records(&disk.file(name).unwrap());
@@ -493,6 +495,9 @@ fn r7_no_record_with_a_right_checksum_makes_open_panic() {
         for (i, record) in whole.iter().enumerate() {
             for at in 0..record.len() {
                 open_with(i, record[..at].to_vec());
+                let mut largest = record.clone();
+                largest.iter_mut().skip(at).take(8).for_each(|b| *b = 0xff);
+                open_with(i, largest);
                 for byte in 0..=255 {
                     let mut record = record.clone();
                     record[at] = byte;
