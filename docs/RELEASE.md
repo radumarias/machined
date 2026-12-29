@@ -44,7 +44,7 @@ Each case ran five times. The numbers are the lowest and the highest.
 
 What the numbers say, and what they don't:
 
-* **With the flag** only one node had trouble, nothing was restarted and nobody waited for a write.
+* **With the flag** only one node had trouble, no node had to restart to undo it, and nobody waited for a write.
 * **Without it** the old program had to go back to every node, one after the other. Each restart costs a new leader or a node that has to catch up, and some writes waited for that.
 * On one machine with the old program ready both are fast. In real life the difference is what comes on top without a flag: finding the last good version, building it, and rolling it out to machines far away.
 * The health check only sees what it looks for. If a bug gives wrong answers at full speed, this check says that all is well.
