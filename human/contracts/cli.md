@@ -42,7 +42,7 @@ The `minikv` program. `minikv <dir> <command>` works on the store in the folder 
 * <a id="e7"></a>**E7 v1 Ok means a whole copy.** `backup FOLDER` prints `ok <n>` only when the whole copy is at FOLDER, was read back and is the same as the store, and is durable, with the name of the folder. From then on a `kill -9` or a power cut takes nothing away from it. `scan` prints there what it would have printed for `<dir>` at that moment, `n` is the number of the last write in both, and every command that works on a folder works on the copy as on any other store.
   *Depends on:* [E1 v1](#e1), [S22 v1](store.md#s22), [S23 v1](store.md#s23), [S26 v1](store.md#s26)
 * <a id="e8"></a>**E8 v1 The original stays.** Whether `backup` ends well or not, every command on `<dir>` answers afterwards as it would have without it, `repair` included, and the next write gets the number it would have got. On a store that is fine, opening it may tidy up its files after a crash, as every command does. On any other, no file changes ([E11](#e11)).
-  *Depends on:* [S22 v1](store.md#s22), [S25 v1](store.md#s25), [N2 v1](node.md#n2)
+  *Depends on:* [S22 v1](store.md#s22), [S25 v2](store.md#s25), [N2 v1](node.md#n2)
 * <a id="e12"></a>**E12 v1 A copy is private.** From its first moment, only the user who ran `backup` may open the folder of the copy, and an administrator, who can open everything. The permissions of `<dir>` don't matter. So nobody who couldn't open the store can open the copy. On a disk that can't keep permissions, such as FAT, the copy is made all the same, and this doesn't hold there.
 
 ## 4. Constraints
@@ -99,7 +99,7 @@ Wrong usage exits with 2, a store error with 3 and a message on stderr.
   - The folder that FOLDER would be in doesn't exist, or holds a store, whichever one it is.
   - FOLDER would be anywhere inside `<dir>`.
   In a `<dir>` that holds a store, an empty file `lock` may stay behind.
-  *Depends on:* [S6 v1](store.md#s6), [S25 v1](store.md#s25)
+  *Depends on:* [S6 v1](store.md#s6), [S25 v2](store.md#s25)
 
 A damaged store is a store error for every command except `repair`. What `repair` keeps, sets aside and says is in the rules [S16 to S21](store.md#s16) of the store. It may give up writes that were once printed as `ok`: E1 is about a stopped program and a power cut, not about damage.
 If the disk fails, `repair` exits with 3 like the others, and can be run again.

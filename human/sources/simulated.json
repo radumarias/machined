@@ -214,5 +214,14 @@
   "at": "2026-12-29T14:16:00Z",
   "quote": "",
   "about": "The answers to the proposal for backup and to the clashes that another agent found."
+ },
+ {
+  "id": "sim-change-47-later",
+  "who": "simulated",
+  "tool": "this repository",
+  "where": "human/changes/0047-backup.md",
+  "at": "2026-12-29T15:00:07Z",
+  "quote": "",
+  "about": "The two decisions made during the review of backup: what is_fine says where there is no store, and stray bytes behind the copy's empty log."
  }
 ]

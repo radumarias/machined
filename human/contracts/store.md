@@ -3,7 +3,7 @@
 
 # Store
 
-Page version 8. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
+Page version 9. Part of the [contracts](CONTRACTS.md). Builds on [Codec](codec.md) and [Disk](disk.md).
 
 ## 1. Goal
 
@@ -85,7 +85,7 @@ classDiagram
 |---|---|---|---|---|
 | `Store.open` | a disk | the store as its files have it | Corrupt, Io | on an empty disk: a store with no pairs, last write 0 |
 | `Store.open_with_clock` | a disk, a clock | the same as `open`, but this clock says what time it is. `open` asks the computer's clock | Corrupt, Io | a test opens a store with a clock that it can move, and doesn't have to wait for half an hour |
-| `Store.is_fine` | a disk | yes or no: whether the store there is fine, so that `repair` would set no file aside. It changes nothing | Io | ten writes, and the seventh is damaged: no. After `repair`: yes |
+| `Store.is_fine` | a disk | yes or no: whether the store there is fine, so that `repair` would set no file aside. No if there is no store. It changes nothing | Io | ten writes, and the seventh is damaged: no. After `repair`: yes. An empty disk: no |
 | `Store.repair` | a disk | the store with every write up to the first one that can't be read, also when `open` answers Corrupt. And what was set aside, or nothing if the store was fine | Invalid, Io | ten writes, and the seventh is damaged: a store with writes 1 to 6, files set aside with the number 1, at least 4 writes given up |
 | `Store.get` | a key | its value, or nothing if the key isn't there or has ended | none | after `put milk 2`, `get milk` gives `2` |
 | `Store.put` | a key, a value | the number of this write | Invalid, Poisoned, Io | the first `put milk 2` gives 1 |
@@ -127,8 +127,8 @@ Keys and values are bytes. The examples show them as words. A clock answers with
 * <a id="s15"></a>**S15 v1 Old files.** A store from before there were times opens as it is, and none of its keys ends. As long as nobody gives a key a time, the files are byte for byte what they were before this change.
 * <a id="s22"></a>**S22 v1 A backup is the same store.** `backup` makes a store of its own on another disk. What `open` finds there has the same pairs, the same moments at which keys end, and the same `last_seq` as the first store at the moment of the call, and its next write gets the number after that. Every write that the first store has accepted is in it, synced or not. The files of the copy hold nothing of a key that was deleted or had ended, and no value that was replaced. The first store doesn't change, neither its files nor its answers, and a later write to one of the two never shows up in the other.
   *Depends on:* [S2 v1](#s2), [S10 v1](#s10), [S11 v1](#s11), [S12 v1](#s12)
-* <a id="s25"></a>**S25 v1 Fine or not.** `is_fine` says yes if the store is fine as [S18](#s18) means it, so that `repair` would set no file aside, and no in every other case. It changes no file. Like S6, this holds for damage in one place.
-  *Depends on:* [S6 v1](#s6), [S18 v3](#s18)
+* <a id="s25"></a>**S25 v2 Fine or not.** `is_fine` says yes if the store is fine as [S18](#s18) means it, so that `repair` would set no file aside, and no in every other case. Where there is no store ([S21](#s21)), nothing is fine, so it says no there too. It changes no file. Like S6, this holds for damage in one place.
+  *Depends on:* [S6 v1](#s6), [S18 v3](#s18), [S21 v2](#s21)
 
 ## 4. Constraints
 

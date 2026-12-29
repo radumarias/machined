@@ -65,9 +65,9 @@ rust = "fn(D, Box<dyn Fn() -> u64 + Send>) -> Result<Store<D>, Error>"
 on = "Store"
 name = "is_fine"
 takes = ["a disk"]
-returns = "yes or no: whether the store there is fine, so that `repair` would set no file aside. It changes nothing"
+returns = "yes or no: whether the store there is fine, so that `repair` would set no file aside. No if there is no store. It changes nothing"
 errors = "Io"
-example = "ten writes, and the seventh is damaged: no. After `repair`: yes"
+example = "ten writes, and the seventh is damaged: no. After `repair`: yes. An empty disk: no"
 rust = "fn(&D) -> Result<bool, Error>"
 
 [[call]]

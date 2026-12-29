@@ -83,3 +83,16 @@ All use the command line, unless the criterion says otherwise. "Ten writes" are 
 ## Accepted
 
 "Accepted. The examples say what I want, and my corrections are in them. It does promise less than my brief in two places: a disk that says 'written' and then loses it, and a store whose end another command had already cut off. You can't prevent that, so I accept it, as long as the command's own page says both plainly. A private copy is fine, that's stricter than I asked." By the simulated person, on 2026-12-29, before any code.
+
+## Decided during the review
+
+The contract had left two points open. The simulated person decided them on 2026-12-29, after the code was written ([sim-change-47-later](../sources/README.md#sim-change-47-later)):
+
+| | What was open | Decision |
+|---:|---|---|
+| 1 | What `is_fine` says where there is no store | "No: where there is no store, nothing is fine, and `backup` must then say that there is no store, not 'run `repair`'." |
+| 2 | Stray bytes behind the copy's empty log, when the copy is read back | "Yes, that is damage: `repair` would set such a copy aside and a later `backup` of it would be refused, so I want an error and no `ok`." |
+
+The first one is a new sentence in [S25](../contracts/store.md#s25), which is version 2 now. What `backup` says without a store was already in [E11](../contracts/cli.md#e11).
+The second one needs no new text: [S26](../contracts/store.md#s26) already says that anything missing, damaged or different in the copy is `Corrupt`.
+Hidden tests were added for both, one each. They were written after the code, by the agent that had reviewed it, so they weren't written blind.
