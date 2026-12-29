@@ -57,5 +57,5 @@ jobs:
             ~/.cargo/registry
             compare/target
           key: compare-${{ hashFiles('compare/Cargo.lock') }}
-      - run: sudo apt-get install -y -q valgrind
+      - run: sudo apt-get update -q && sudo apt-get install -y -q valgrind
       - run: scripts/compare.sh origin/${{ github.base_ref }}
