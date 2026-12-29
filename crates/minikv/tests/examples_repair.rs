@@ -352,6 +352,83 @@ fn s19_a_repair_can_be_stopped_at_any_call_and_run_again() {
     }
 }
 
+/// The next command after a repair that failed may be `put` and not `repair`. If the store takes it, its
+/// `ok` holds like any other, also when only the last call of the repair had failed.
+// rule: S4 v1, S19 v1
+#[test]
+fn s19_a_write_after_a_repair_that_failed_is_durable() {
+    let mut taken = 0;
+    for (which, (damaged, kept)) in damaged_stores().into_iter().enumerate() {
+        for calls in 0.. {
+            let disk = damaged.fork();
+            disk.error_after(calls);
+            if Store::repair(disk.clone()).is_ok() {
+                break;
+            }
+            disk.clear_fault();
+            let Ok(mut s) = Store::open(disk.clone()) else { continue };
+            taken += 1;
+            let what = format!("store {which}, call {calls} failed");
+            assert_eq!(s.put(b"new", b"1").unwrap(), kept + 1, "S16: {what}");
+            s.sync().unwrap();
+            drop(s);
+            let mut expected = first(kept);
+            expected.push((b"new".to_vec(), b"1".to_vec()));
+            let after = |disk: SimDisk| {
+                let s = Store::open(disk).unwrap_or_else(|e| panic!("S4: {what}: {e:?}"));
+                assert_eq!((s.last_seq(), s.scan(b"", None)), (kept + 1, expected.clone()), "S4: {what}");
+            };
+            let harshest = disk.fork();
+            harshest.crash_losing_all();
+            after(harshest);
+            for seed in 0..20 {
+                let disk = disk.fork();
+                disk.crash(&mut Rng::new(seed));
+                after(disk);
+            }
+        }
+    }
+    assert!(taken >= 8, "only {taken} stores took the write, so this shows little");
+}
+
+/// Whoever sees only the error has to learn that there are new files, and what to do.
+// rule: S20 v1
+#[test]
+fn s20_an_error_after_files_were_set_aside_says_so() {
+    let (mut before, mut after) = (0, 0);
+    for (disk, words) in [(the_brief(), "at least 4 writes were given up"), (damaged_stores().remove(2).0, "can't tell whether writes are missing")] {
+        for calls in 0.. {
+            let disk = disk.fork();
+            disk.error_after(calls);
+            let message = match Store::repair(disk.clone()) {
+                Ok(_) => break,
+                Err(Error::Io(e)) => e.to_string(),
+                Err(e) => panic!("{e:?}"),
+            };
+            assert!(message.contains("simulated"), "the cause is gone: {message}");
+            let says = |words: &str| message.contains(words);
+            if disk.file("wal.damaged-1").is_some() {
+                assert!(says("set aside with the number 1") && says(words) && says("run repair again"), "S20: {message}");
+                after += 1;
+            } else {
+                assert!(!says("set aside"), "S20: {message}");
+                before += 1;
+            }
+        }
+    }
+    assert!(before > 0 && after > 0);
+}
+
+// rule: S18 v1
+#[test]
+fn s18_a_good_store_whose_names_cant_be_made_durable_is_an_error() {
+    let disk = store_with(10, &[]);
+    let before = files(&disk);
+    disk.error_after(0);
+    assert!(matches!(Store::repair(disk.clone()), Err(Error::Io(_))));
+    assert_eq!(files(&disk), before);
+}
+
 /// A disk that is full at every call leaves no half copy with the name of a whole one, and doesn't fill up with tries.
 // rule: S19 v1
 #[test]

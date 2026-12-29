@@ -71,6 +71,12 @@ pub struct SetAside {
     pub given_up: Option<u64>,
 }
 
+impl fmt::Display for SetAside {
+    fn fmt(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Ok(())
+    }
+}
+
 #[derive(Debug)]
 pub struct Store<D> {
     disk: D,
