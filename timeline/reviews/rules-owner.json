@@ -1,10 +1,11 @@
 {
- "commit": "d438ea91adba75f06063f69e1f34bca65880c061",
+ "commit": "de6af138a05a79851e78ae32dc9e4f5467c0fa18",
  "risk": "low",
  "why_risk": "One read-only comparison was added and nothing existing was loosened. Its worst mistake is a false red on a branch that is behind main.",
  "criticality": "medium",
  "why_criticality": "No product code and no data on disk changes. But it changes a check, AGENTS.md and two skills, which decide who may say what is correct. human/always-risky.json asks for at least medium.",
  "findings": [
+  "SECOND LOOK, after main (66a254b) was merged in: NOTHING NEW. The one conflict, in scripts/check.sh, keeps both sides: 'contracts.py recorded' from here and 'timeline.py check' from main. The diff against main holds only this pull request, and its lines in AGENTS.md, the two skills, contracts.py and contracts-test.sh are the same as at d438ea9. Compared with main as the person asked: human/contracts and human/rules.json are equal to main's, so no rule was swapped back or changed. Run here, all green: contracts.py check, contracts.py recorded human/rules.json, contracts-test.sh, timeline.py check. The full check.sh and CI were not run for this look. The open points below (they were found at d438ea9) are issue 35.",
   "NO MUST-FIX. The check does what the issue asks for main. CI (run on pull request 34) checks out with fetch-depth 0, has origin/main, and printed 'everything that main has recorded is still there'.",
   "Tried, turns red: a recorded version with another source; an extra field in it; an ID moved to another ID; human/rules.json missing (red by a crash with a traceback, not by a clear message); an empty rules.json; origin/main missing (clear message). Moving the local origin/main to a changed commit gets past 'recorded', but only on one's own machine. CI fetches the real one, and 'check' was still red there.",
   "Legitimate changes stay green in 'recorded': a new version beside the old one (tried), a dropped rule that keeps its versions and gets 'dropped' (tried). A new rule passes by reading: only what main has is compared. 'check' then asks for the code, tests and links to follow, as it should.",
@@ -16,5 +17,5 @@
   "SMALL: on main itself the check compares main with main, so a direct push is never noticed. Only branch protection helps. A new project whose main has no human/rules.json yet is told that origin/main can't be read, which matters for the template."
  ],
  "person_needed": true,
- "why_person": "A check and the instructions of every agent change, and that is always a person's. To decide: from now on an accepted rule on main can't be quietly rewritten or removed, and the agent that writes the code may no longer write down your yes. It can still go wrong before a rule is on main, or when an old version is put back, because no check sees that yet; I would say yes and open an issue for those two."
+ "why_person": "A check and the instructions of every agent change, and that is always a person's. The person said yes at d438ea9, and that yes counts for that commit only. Since then only main was merged in, and what this change does is the same. To decide: does the yes also hold for de6af13? I would say yes. The two gaps that were left (a rule that isn't on main yet, an old version put back) are in issue 35."
 }
