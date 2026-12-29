@@ -160,6 +160,11 @@ impl SimDisk {
         self.lock().fault = Some((n, Fault::OneError));
     }
 
+    /// Whether the power is out. If not, only the process failed, and the files are still there.
+    pub fn is_off(&self) -> bool {
+        self.lock().off
+    }
+
     pub fn clear_fault(&self) {
         self.lock().fault = None;
     }
