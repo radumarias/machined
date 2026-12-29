@@ -1,5 +1,6 @@
 //! The command line.
 
+use minikv::backup::backup;
 use minikv::disk::FsDisk;
 use minikv::flags::Flags;
 use minikv::store::{Error, Store, MAX_TTL};
@@ -8,9 +9,9 @@ use std::io::{self, BufRead, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: minikv <dir> put K V | put K V ttl SECONDS | del K | get K | scan | count [PREFIX] | compact | load | repair
+const USAGE: &str = "usage: minikv <dir> put K V | put K V ttl SECONDS | del K | get K | scan | count [PREFIX] | compact | load | repair | backup FOLDER
        minikv <dir> node <id> <addr>,<addr>,...    (id: this node's place in the list, from 0)
-SECONDS is a whole number from 1 to 1000000000.";
+SECONDS is a whole number from 1 to 1000000000. FOLDER is a new folder for a copy of the store.";
 
 enum Command<'a> {
     Put(&'a [u8], &'a [u8]),
@@ -37,6 +38,9 @@ fn main() -> ExitCode {
     }
     if let [_, b"repair"] = bytes[..] {
         return repair(args[0].as_ref()).unwrap_or_else(store_error);
+    }
+    if let [_, b"backup", _] = bytes[..] {
+        return copy(args[0].as_ref(), args[2].as_ref()).unwrap_or_else(store_error);
     }
     let Some(command) = bytes.get(1..).and_then(parse_command) else { return wrong_usage(USAGE) };
     run(args[0].as_ref(), command).unwrap_or_else(store_error)
@@ -161,6 +165,17 @@ fn repair(dir: &Path) -> Result<ExitCode, Error> {
     said.map_err(|e| io::Error::new(e.kind(), format!("{e}; {set_aside}; run repair again")))?;
     // The store is repaired either way, so a closed stderr is no reason to stop.
     let _ = writeln!(io::stderr(), "minikv: {set_aside}");
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Like `repair` it creates no store, so that a mistyped name gives no empty copy.
+fn copy(dir: &Path, to: &Path) -> Result<ExitCode, Error> {
+    if !has_store(dir)? {
+        return Err(Error::Invalid("there is no store in this folder to copy"));
+    }
+    let _lock = lock(dir)?;
+    let last_seq = backup(&Store::open(FsDisk::open(dir)?)?, dir, to)?;
+    writeln!(io::stdout(), "ok {last_seq}").map_err(|e| io::Error::new(e.kind(), format!("{e}; the copy is whole")))?;
     Ok(ExitCode::SUCCESS)
 }
 
