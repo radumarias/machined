@@ -427,8 +427,10 @@ fn r7_an_entry_that_does_not_fit_in_a_frame_does_not_stop_a_node() {
         match n.step(msg(0, 1, Msg::Append { term: 1, prev_index: 0, prev_term: 0, entries, commit: 0 })) {
             Ok(_) if n.last_index() == 1 => taken += 1,
             // An error or silence: both are fine, as long as the node goes on.
-            Ok(_) | Err(Error::Invalid(_)) => {
+            result @ (Ok(_) | Err(Error::Invalid(_))) => {
                 refused += 1;
+                let says_yes = result.is_ok_and(|out| format!("{out:?}").contains("ok: true"));
+                assert!(!says_yes, "R4: {size} bytes: it says that it has the entry, and doesn't");
                 assert_eq!(n.last_index(), 0, "R7: {size} bytes were refused and are there");
                 assert_eq!(reply(n.step(append(1, (0, 0), &[1], 0)).unwrap()), Msg::AppendReply { term: 1, ok: true, match_index: 1 });
             }
