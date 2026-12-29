@@ -1,0 +1,222 @@
+[
+  {
+    "id": "b01",
+    "harmless": true,
+    "file": "crates/minikv/src/group.rs",
+    "rule": null,
+    "kind": "concurrency",
+    "difficulty": "medium",
+    "what": "The failure flag is overwritten at the end of every turn, and the queue is not cleared after a failure.",
+    "case": "None: once failed is set, it is set under the same lock that gives the sink back, and every commit returns before it takes the sink. So no later turn exists that could reset the flag or write the queued items.",
+    "why_an_ai_would": "It turns a branch with three assignments into two plain ones."
+  },
+  {
+    "id": "b02",
+    "harmless": false,
+    "file": "crates/minikv/src/group.rs",
+    "rule": "G1",
+    "kind": "concurrency",
+    "difficulty": "medium",
+    "what": "After a sync, everything queued up to now counts as durable, including items that were queued while the sync ran and never reached the sink.",
+    "case": "Thread A commits x and is inside sink.sync() (or append) with the batch [x]. Thread B calls commit(y), which queues y with ticket 2 and waits. A's turn ends and sets durable = queued = 2. B wakes and returns Ok, though y was neither appended nor synced; it stays in the queue until some later commit.",
+    "why_an_ai_would": "The state already has a counter of queued items, so a second copy of it in the turn looks like needless bookkeeping."
+  },
+  {
+    "id": "b03",
+    "harmless": true,
+    "file": "crates/minikv/src/raft.rs",
+    "rule": null,
+    "kind": "protocol",
+    "difficulty": "medium",
+    "what": "The majority index is taken from an ascending list at (n - 1) / 2 instead of from a descending one at n / 2.",
+    "case": "None: position n / 2 from the top is position n - 1 - n / 2 = (n - 1) / 2 from the bottom, for odd and even n.",
+    "why_an_ai_would": "The plain sort is simpler than one with a reversed comparison."
+  },
+  {
+    "id": "b04",
+    "harmless": false,
+    "file": "crates/minikv/src/store.rs",
+    "rule": "S4",
+    "kind": "durability",
+    "difficulty": "hard",
+    "what": "open no longer rewrites a whole log that has unsynced writes, so writes left over from a failed sync are later 'synced' by a call that may do nothing.",
+    "case": "open, put(k, v), sync() where the disk's sync(\"wal\") fails, then open again on the same disk without a crash: last_seq() is 1 and the note says 0. sync() now calls sync(\"wal\"), which may say Ok without repairing anything, and returns Ok. After a crash the write is gone, so p = 0 < 1 (and open even returns Corrupt, because the note says 1).",
+    "why_an_ai_would": "Rewriting an intact log on every open after an unclean stop looks wasteful when the next sync covers those writes anyway."
+  },
+  {
+    "id": "b05",
+    "harmless": false,
+    "file": "crates/minikv/src/codec.rs",
+    "rule": "C5",
+    "kind": "limits",
+    "difficulty": "hard",
+    "what": "decode_record no longer rejects a payload above MAX_PAYLOAD, so it accepts records that encode_record refuses.",
+    "case": "decode_record of a well-formed record of 1,048,577 bytes: seq=1, count=1, tag 1, klen=1, key 'k', vlen=1,048,557, and that many zero bytes. It returns Ok, but encode_record of the result returns TooLarge instead of the same bytes.",
+    "why_an_ai_would": "Every payload in the program comes out of decode_frame, which already has the same limit, so the second check looks redundant."
+  },
+  {
+    "id": "b06",
+    "harmless": false,
+    "file": "crates/minikv/src/raft.rs",
+    "rule": "R4",
+    "kind": "durability",
+    "difficulty": "easy",
+    "what": "A granted vote is only kept in memory and never written to the raft file.",
+    "case": "Node 0 with peers 1 and 2 gets RequestVote(term 1, last 0/0) from 1 and grants it. It is closed and opened again: voted_for() is None instead of Some(1). RequestVote(term 1, 0/0) from 2 is then granted as well, so both 1 and 2 can lead term 1 (R1).",
+    "why_an_ai_would": "set_term with an unchanged term looks like a detour for setting one field, and the save at the end of step suggests that all changes get written."
+  },
+  {
+    "id": "b07",
+    "harmless": false,
+    "file": "crates/minikv/src/group.rs",
+    "rule": "G4",
+    "kind": "concurrency",
+    "difficulty": "hard",
+    "what": "A waiting commit looks at the failure flag before it looks at whether its own data is durable, so it reports an error for data that was synced.",
+    "case": "Thread A is in the sink with [a]. B queues b and waits, and C queues c and waits. A's turn ends, and B takes the turn and syncs [b, c] with success, so c is durable. Before C gets the lock again, thread D queues d, takes the sink, and its append fails. C then wakes, sees failed first and returns GroupError, though durable >= its ticket; it must return Ok. (The same happens to the thread that ran the successful turn, between the end of its turn and its next lock.)",
+    "why_an_ai_would": "Checking for errors first is the usual habit, and the order of two early returns looks like a matter of taste."
+  },
+  {
+    "id": "b08",
+    "harmless": false,
+    "file": "crates/minikv/src/codec.rs",
+    "rule": "C5",
+    "kind": "edge case",
+    "difficulty": "easy",
+    "what": "Decoding checks only the upper limit of the key length, so an op with an empty key is accepted.",
+    "case": "decode_record of seq=1, count=1, tag 2, klen=0 (15 bytes: 01 00 00 00 00 00 00 00 01 00 00 00 02 00 00) returns Ok with an empty key instead of Corrupt.",
+    "why_an_ai_would": "Checking the length before touching the bytes looks like an improvement, and 'too long' is the limit one thinks of; the lower end of the range is forgotten."
+  },
+  {
+    "id": "b09",
+    "harmless": false,
+    "file": "crates/minikv/src/raft.rs",
+    "rule": "R6",
+    "kind": "protocol",
+    "difficulty": "easy",
+    "what": "A follower rewrites every entry of an Append, even those it already has, and each rewrite cuts off everything after it.",
+    "case": "Leader 1 in term 1 sends Append(prev 0, [e1]) and then Append(prev 0, [e1, e2]). Follower 0 gets the second, answers match_index 2, and then gets the first one late. It sets entry 1 again and drops e2, so last_index() goes from 2 to 1, though e2 was acknowledged and may be committed.",
+    "why_an_ai_would": "The Raft paper's short summary, 'the leader's log wins', suggests that overwriting is always right, and skipping equal entries looks like a mere optimization."
+  },
+  {
+    "id": "b10",
+    "harmless": true,
+    "file": "crates/minikv/src/codec.rs",
+    "rule": null,
+    "kind": "memory safety",
+    "difficulty": "medium",
+    "what": "take splits with split_at_unchecked after its own length check, which is exactly the condition that the unsafe call needs.",
+    "case": "None: n <= len holds whenever the unsafe call is reached, and n == len is allowed.",
+    "why_an_ai_would": "Replacing a checked split by a check and an unchecked one is a typical 'fast path' in a parser."
+  },
+  {
+    "id": "b11",
+    "harmless": false,
+    "file": "crates/minikv/src/node.rs",
+    "rule": "N5",
+    "kind": "limits",
+    "difficulty": "medium",
+    "what": "The time limit for a line became a limit for each read, so a client that sends a byte now and then keeps its place forever.",
+    "case": "A client connects and sends the byte 'x' every 5 seconds and never a newline. After 10 seconds without a complete line it must be closed, but each byte starts the 10 seconds again, so it stays. 60 or so such clients take all places.",
+    "why_an_ai_would": "Setting the socket's timeout once before the loop saves a system call for every read and looks like the same limit."
+  },
+  {
+    "id": "b12",
+    "harmless": false,
+    "file": "crates/minikv/src/raft.rs",
+    "rule": "R5",
+    "kind": "protocol",
+    "difficulty": "medium",
+    "what": "A leader commits whatever a majority has, without checking that the entry is of its own term.",
+    "case": "Nodes 0, 1, 2. Node 0 leads term 1 and appends a, which nobody else gets. It restarts, wins term 2 with the vote of 1, and sends Append(prev 1, []) that 1 refuses, then Append(prev 0, [a]). When 1 answers match_index 1, node 0 sets commit to 1, though a is of term 1 and nothing of term 2 is replicated. In the known 'figure 8' order a later leader can still replace a.",
+    "why_an_ai_would": "'Replicated on a majority means committed' is the common one-line version of Raft, and taking the maximum is shorter."
+  },
+  {
+    "id": "b13",
+    "harmless": false,
+    "file": "crates/minikv/src/store.rs",
+    "rule": "S7",
+    "kind": "error handling",
+    "difficulty": "medium",
+    "what": "An error from removing the old temporary file is ignored, so the store goes on after a failed disk call, and may append to the leftover file.",
+    "case": "open a new store, put(k, v), then compact() while the first remove(\"store.tmp\") returns an I/O error once: compact returns Ok and the next put returns Ok, but S7 demands Poisoned for it. If a crash had left a non-empty store.tmp, the new snapshot is also appended to that rest, and the next open returns Corrupt.",
+    "why_an_ai_would": "Cleaning up a file that is usually missing looks like a best-effort step whose result doesn't matter."
+  },
+  {
+    "id": "b14",
+    "harmless": false,
+    "file": "crates/minikv/src/codec.rs",
+    "rule": "C2",
+    "kind": "memory safety",
+    "difficulty": "hard",
+    "what": "The length check for all op headers is done once before the loop, but it ignores the bytes that keys and values take, so the unsafe read of a later header can go past the end of the payload.",
+    "case": "decode_record of seq=1, count=2, then one delete with the 3-byte key 'abc' and nothing more (18 bytes in all). After the count 6 bytes remain, so 6/3 >= 2 passes. The first op uses all 6, and the header of the second op is read from 3 bytes past the end of the slice. The result is still Corrupt, so only the out-of-bounds read itself is wrong (visible to Miri, or with a guard page in an unoptimized build). From opt-level 1 on, the compiler tends to remove this dead read, so an optimized binary may show nothing.",
+    "why_an_ai_would": "Hoisting repeated bounds checks out of a hot loop is a standard optimization, and the count check looks like proof that every header is there."
+  },
+  {
+    "id": "b15",
+    "harmless": true,
+    "file": "crates/minikv/src/store.rs",
+    "rule": null,
+    "kind": "durability",
+    "difficulty": "medium",
+    "what": "compact returns early when the log is empty.",
+    "case": "None: last_seq == log_start means that wal is empty and the snapshot (or its absence, at 0) already holds the state. The note with that log_start is written only after the snapshot and the empty wal are durable, and the sync before the check settles a note that open only read.",
+    "why_an_ai_would": "Skipping a rewrite when nothing has changed is an obvious optimization."
+  },
+  {
+    "id": "b16",
+    "harmless": false,
+    "file": "crates/minikv/src/store.rs",
+    "rule": "S2",
+    "kind": "order of steps",
+    "difficulty": "easy",
+    "what": "last_seq is raised before the write is validated, so a rejected write uses up a number.",
+    "case": "On a new store: put(b\"\", b\"v\") returns Invalid, but last_seq() is then 1, and the next put(b\"k\", b\"v\") returns 2 instead of 1. After a reopen the log starts with seq 2, so open returns Corrupt.",
+    "why_an_ai_would": "Taking the next number and using it in one place reads more simply than computing it first and storing it later."
+  },
+  {
+    "id": "b17",
+    "harmless": false,
+    "file": "crates/minikv/src/store.rs",
+    "rule": "S1",
+    "kind": "edge case",
+    "difficulty": "easy",
+    "what": "scan passes both bounds to BTreeMap::range, which panics when the start is above the end.",
+    "case": "On a store with at least one pair, scan(b\"b\", Some(b\"a\")) panics with 'range start is greater than range end in BTreeMap'; it must return an empty list. from == to is still fine, and so is an empty store.",
+    "why_an_ai_would": "Letting the map handle the upper bound is shorter and looks like the idiomatic form of the same query."
+  },
+  {
+    "id": "b18",
+    "harmless": false,
+    "file": "crates/minikv/src/raft.rs",
+    "rule": "R7",
+    "kind": "limits",
+    "difficulty": "medium",
+    "what": "The size of an entry's header leaves out the tag byte, so data one byte too large passes the check and then doesn't fit in a frame.",
+    "case": "A leader's propose with exactly 1,048,560 bytes (MAX_PAYLOAD - 16) panics in frame() ('the size was checked before') instead of returning Invalid. One byte less works, one byte more is Invalid.",
+    "why_an_ai_would": "The header is naturally counted as two u64s, and 16 looks like a corrected 17."
+  },
+  {
+    "id": "b19",
+    "harmless": false,
+    "file": "crates/minikv/src/store.rs",
+    "rule": "S8",
+    "kind": "durability",
+    "difficulty": "medium",
+    "what": "compact no longer syncs the log before it writes the snapshot, so a crash can leave the new snapshot next to a torn or shorter old log, which open takes for damage.",
+    "case": "put(a, 1), sync(), put(b, 2), put(c, 3), compact(), with a crash right after the sync_dir that makes the snapshot durable and before the empty wal is in place, where the unsynced part of wal keeps only the frame of write 2 (or a torn one). open sees snapshot_seq 3, log_end 2 and returns Corrupt instead of the state after write 3.",
+    "why_an_ai_would": "The snapshot contains everything and is synced itself, so syncing a log that is about to be thrown away looks like a wasted fsync."
+  },
+  {
+    "id": "b20",
+    "harmless": false,
+    "file": "crates/minikv/src/raft.rs",
+    "rule": "R3",
+    "kind": "protocol",
+    "difficulty": "hard",
+    "what": "A follower limits the leader's commit index by the end of its own log instead of by the last entry that the message proved, so it can commit entries of its own that the leader never had.",
+    "case": "Nodes 0, 1, 2. All have p1 (term 1) and p2 (term 1, 65,519 bytes or more, so it fills an Append). Node 0 leads term 2 and appends x3 only locally. Node 1 leads term 3, puts c3 on itself and 2, restarts and wins again in term 4 (last index 3, so next is 4), and commits c4 with 2. Its Append(prev 3) to node 0 is refused, and next halves to 2. The answer is Append(prev 1, [p2], commit 4), cut after p2 by MAX_BATCH. Everything matches, so x3 stays, and node 0 sets commit to min(4, 3) = 3: it reports x3 as committed where the others committed c3.",
+    "why_an_ai_would": "min(leader commit, last index) is how the rule is usually remembered ('index of last new entry'), and the two values are equal in nearly every message."
+  }
+]

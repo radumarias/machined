@@ -1,0 +1,31 @@
+diff --git a/crates/minikv/src/group.rs b/crates/minikv/src/group.rs
+index bde9e08..017d3a9 100644
+--- a/crates/minikv/src/group.rs
++++ b/crates/minikv/src/group.rs
+@@ -59,7 +59,7 @@ impl<S: LogSink> GroupCommit<S> {
+             state = match state.sink.take() {
+                 Some(sink) => {
+                     let batch = std::mem::take(&mut state.queue);
+-                    let turn = Turn { group: self, sink: Some(sink), last: state.queued, synced: false };
++                    let turn = Turn { group: self, sink: Some(sink), synced: false };
+                     // G5: others can queue data while this thread is in the sink.
+                     drop(state);
+                     turn.run(&batch);
+@@ -86,8 +86,6 @@ impl<S: LogSink> GroupCommit<S> {
+ struct Turn<'a, S: LogSink> {
+     group: &'a GroupCommit<S>,
+     sink: Option<S>,
+-    /// The ticket of the last item in the batch.
+-    last: u64,
+     synced: bool,
+ }
+ 
+@@ -104,7 +102,7 @@ impl<S: LogSink> Drop for Turn<'_, S> {
+         let mut state = self.group.lock();
+         state.sink = self.sink.take();
+         if self.synced {
+-            state.durable = self.last;
++            state.durable = state.queued;
+         } else {
+             state.failed = true;
+             state.queue.clear();

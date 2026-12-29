@@ -1,0 +1,15 @@
+diff --git a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+index cf90c7c..6075a16 100644
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -177,6 +177,10 @@ impl<D: Disk> Store<D> {
+     pub fn compact(&mut self) -> Result<(), Error> {
+         // First, so that after a crash the old log is either whole or damaged, never torn.
+         self.sync()?;
++        // Nothing was written since the last time, so the snapshot in place is still right.
++        if self.last_seq == self.log_start {
++            return Ok(());
++        }
+         self.move_log_to_snapshot()
+     }
+ 

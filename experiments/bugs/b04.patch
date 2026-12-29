@@ -1,0 +1,17 @@
+diff --git a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+index cf90c7c..636d83f 100644
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -114,9 +114,9 @@ impl<D: Disk> Store<D> {
+             // The snapshot as well: it can be in place without being durable, and emptying
+             // the log would then lose the writes that only the log still has (S4, S8).
+             store.move_log_to_snapshot()?;
+-        } else if note.is_none() || good < wal.len() || last_seq > synced {
+-            // A new file and not a truncate and a sync: if a sync of this one failed
+-            // before, a later sync may say Ok without writing anything (S4, S7).
++        } else if note.is_none() || good < wal.len() {
++            // A log without a torn end stays as it is. Writes after `synced` are made durable
++            // by the next `sync`, like any others.
+             store.replace(WAL, &wal[..good])?;
+             store.note_synced()?;
+         }

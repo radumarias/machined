@@ -1,0 +1,17 @@
+diff --git a/crates/minikv/src/codec.rs b/crates/minikv/src/codec.rs
+index ab1625a..9560ee0 100644
+--- a/crates/minikv/src/codec.rs
++++ b/crates/minikv/src/codec.rs
+@@ -154,7 +154,11 @@ fn valid_key(key: &[u8]) -> bool {
+ }
+ 
+ fn take<'a>(rest: &mut &'a [u8], n: usize) -> Option<&'a [u8]> {
+-    let (head, tail) = rest.split_at_checked(n)?;
++    if n > rest.len() {
++        return None;
++    }
++    // SAFETY: `n` is at most the length.
++    let (head, tail) = unsafe { rest.split_at_unchecked(n) };
+     *rest = tail;
+     Some(head)
+ }

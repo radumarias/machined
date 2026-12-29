@@ -1,0 +1,23 @@
+diff --git a/crates/minikv/src/group.rs b/crates/minikv/src/group.rs
+index bde9e08..67654a8 100644
+--- a/crates/minikv/src/group.rs
++++ b/crates/minikv/src/group.rs
+@@ -48,14 +48,13 @@ impl<S: LogSink> GroupCommit<S> {
+         state.queued += 1;
+         let ticket = state.queued;
+         loop {
+-            // Before looking at `failed`: a later batch may have failed since, but this data is
+-            // safe, and an error would make the caller write it twice (G4).
+-            if state.durable >= ticket {
+-                return Ok(());
+-            }
++            // G4: once the sink has failed, everyone who is still here hears about it.
+             if state.failed {
+                 return Err(GroupError);
+             }
++            if state.durable >= ticket {
++                return Ok(());
++            }
+             state = match state.sink.take() {
+                 Some(sink) => {
+                     let batch = std::mem::take(&mut state.queue);

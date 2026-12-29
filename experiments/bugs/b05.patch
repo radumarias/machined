@@ -1,0 +1,15 @@
+diff --git a/crates/minikv/src/codec.rs b/crates/minikv/src/codec.rs
+index ab1625a..235f1d7 100644
+--- a/crates/minikv/src/codec.rs
++++ b/crates/minikv/src/codec.rs
+@@ -117,10 +117,6 @@ pub fn encode_record(rec: &Record) -> Result<Vec<u8>, CodecError> {
+ }
+ 
+ pub fn decode_record(payload: &[u8]) -> Result<Record, CodecError> {
+-    // `encode_record` never makes a longer one, so it isn't a valid form (C5).
+-    if payload.len() > MAX_PAYLOAD {
+-        return Err(CodecError::Corrupt);
+-    }
+     parse_record(payload).ok_or(CodecError::Corrupt)
+ }
+ 

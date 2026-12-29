@@ -1,0 +1,15 @@
+diff --git a/crates/minikv/src/raft.rs b/crates/minikv/src/raft.rs
+index 61abb25..4081ede 100644
+--- a/crates/minikv/src/raft.rs
++++ b/crates/minikv/src/raft.rs
+@@ -325,8 +325,8 @@ impl<D: Disk> Node<D> {
+ 
+     fn advance_commit(&mut self) {
+         let mut have: Vec<u64> = self.peers.iter().map(|p| p.matched).chain([self.last_index()]).collect();
+-        have.sort_unstable_by(|a, b| b.cmp(a));
+-        let majority_has = have[have.len() / 2];
++        have.sort_unstable();
++        let majority_has = have[(have.len() - 1) / 2];
+         // R5: an entry of an older term could still be replaced, even with a majority.
+         if majority_has > self.commit && self.term_at(majority_has) == Some(self.term) {
+             self.commit = majority_has;

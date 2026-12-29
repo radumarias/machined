@@ -1,0 +1,16 @@
+diff --git a/crates/minikv/src/group.rs b/crates/minikv/src/group.rs
+index bde9e08..6f0a2ae 100644
+--- a/crates/minikv/src/group.rs
++++ b/crates/minikv/src/group.rs
+@@ -105,10 +105,8 @@ impl<S: LogSink> Drop for Turn<'_, S> {
+         state.sink = self.sink.take();
+         if self.synced {
+             state.durable = self.last;
+-        } else {
+-            state.failed = true;
+-            state.queue.clear();
+         }
++        state.failed = !self.synced;
+         drop(state);
+         self.group.turn_over.notify_all();
+     }

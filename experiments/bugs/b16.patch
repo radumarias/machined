@@ -1,0 +1,22 @@
+diff --git a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+index cf90c7c..db72349 100644
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -141,7 +141,8 @@ impl<D: Disk> Store<D> {
+         if ops.is_empty() {
+             return Err(Error::Invalid("an empty batch"));
+         }
+-        let rec = Record { seq: self.last_seq + 1, ops };
++        self.last_seq += 1;
++        let rec = Record { seq: self.last_seq, ops };
+         let frame = record_frame(&rec)
+             .map_err(|_| Error::Invalid("a key is empty or too long, or the batch is too large"))?;
+         self.on_disk(|s| {
+@@ -152,7 +153,6 @@ impl<D: Disk> Store<D> {
+             }
+             s.disk.append(WAL, &frame)
+         })?;
+-        self.last_seq = rec.seq;
+         apply(&mut self.map, rec.ops);
+         Ok(rec.seq)
+     }

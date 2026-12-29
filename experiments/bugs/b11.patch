@@ -1,0 +1,20 @@
+diff --git a/crates/minikv/src/node.rs b/crates/minikv/src/node.rs
+index 07c2300..c07e13f 100644
+--- a/crates/minikv/src/node.rs
++++ b/crates/minikv/src/node.rs
+@@ -403,13 +403,11 @@ fn receive(conn: TcpStream, place: Place, events: &SyncSender<Event>) -> Option<
+ 
+ /// The next line, `None` at the end. A last line without its newline may have been cut
+ /// short, so it doesn't count. A line that is too long comes back as an empty, wrong one.
+-/// `wait` is for the whole line, or one byte now and then would keep a connection open (N5).
++/// When nothing comes for `wait`, this is an error, and that ends the connection (N5).
+ fn read_line(conn: &mut BufReader<TcpStream>, wait: Duration) -> io::Result<Option<Vec<u8>>> {
+-    let until = Instant::now() + wait;
++    conn.get_ref().set_read_timeout(Some(wait))?;
+     let mut line = Vec::new();
+     loop {
+-        // With no time left this is an error, and that ends the connection too.
+-        conn.get_ref().set_read_timeout(Some(until.saturating_duration_since(Instant::now())))?;
+         let more = match conn.fill_buf() {
+             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+             more => more?,

@@ -1,0 +1,17 @@
+diff --git a/crates/minikv/src/raft.rs b/crates/minikv/src/raft.rs
+index 61abb25..6e0ad1b 100644
+--- a/crates/minikv/src/raft.rs
++++ b/crates/minikv/src/raft.rs
+@@ -277,10 +277,9 @@ impl<D: Disk> Node<D> {
+     /// Takes the entries of a leader whose log matches ours at `prev`. Returns how far the
+     /// logs are now known to be the same.
+     fn accept(&mut self, prev: u64, entries: Vec<Entry>, commit: u64) -> Result<u64, Error> {
+-        // R6: what comes after `prev` is only replaced from the first entry that differs.
+-        let known = self.log[prev as usize..].iter().zip(&entries).take_while(|(ours, new)| ours.term == new.term).count();
++        // The leader's log is the right one, so its entries replace what comes after `prev`.
+         let proved = prev + entries.len() as u64;
+-        for (index, entry) in (prev + 1..).zip(entries).skip(known) {
++        for (index, entry) in (prev + 1..).zip(entries) {
+             self.set_entry(index, entry);
+         }
+         // R4: a commit index is a promise too, so the entries are saved first.

@@ -1,0 +1,14 @@
+diff --git a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+index cf90c7c..c531232 100644
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -224,7 +224,8 @@ impl<D: Disk> Store<D> {
+ 
+     /// Puts a durable file in place in one step.
+     fn replace(&mut self, name: &str, data: &[u8]) -> io::Result<()> {
+-        self.disk.remove(TMP)?;
++        // Only a crash leaves one behind, so most of the time there is nothing to remove.
++        let _ = self.disk.remove(TMP);
+         self.disk.append(TMP, data)?;
+         self.disk.sync(TMP)?;
+         self.disk.rename(TMP, name)?;

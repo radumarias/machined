@@ -1,0 +1,15 @@
+diff --git a/crates/minikv/src/raft.rs b/crates/minikv/src/raft.rs
+index 61abb25..c23f551 100644
+--- a/crates/minikv/src/raft.rs
++++ b/crates/minikv/src/raft.rs
+@@ -285,8 +285,8 @@ impl<D: Disk> Node<D> {
+         }
+         // R4: a commit index is a promise too, so the entries are saved first.
+         self.save()?;
+-        // R6: entries of ours after `proved` may still be wrong.
+-        self.commit = self.commit.max(commit.min(proved));
++        // The leader can be ahead of us, so the commit index stops at the end of our log.
++        self.commit = self.commit.max(commit.min(self.last_index()));
+         Ok(proved)
+     }
+ 

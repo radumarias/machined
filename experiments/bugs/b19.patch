@@ -1,0 +1,24 @@
+diff --git a/crates/minikv/src/store.rs b/crates/minikv/src/store.rs
+index cf90c7c..030688c 100644
+--- a/crates/minikv/src/store.rs
++++ b/crates/minikv/src/store.rs
+@@ -88,7 +88,7 @@ impl<D: Disk> Store<D> {
+         // A crash inside `compact`, after the snapshot was in place (S8).
+         let compacting = snapshot_seq > log_start;
+         if compacting {
+-            // `compact` syncs the log first, so the old one is whole or already replaced.
++            // The old log is either whole or already replaced.
+             if !wal.is_empty() && (log_end != snapshot_seq || good < wal.len()) {
+                 return Err(corrupt("the log is damaged before the end of its snapshot"));
+             }
+@@ -175,8 +175,8 @@ impl<D: Disk> Store<D> {
+ 
+     /// Moves everything from the log into a new snapshot (S8).
+     pub fn compact(&mut self) -> Result<(), Error> {
+-        // First, so that after a crash the old log is either whole or damaged, never torn.
+-        self.sync()?;
++        // No sync of the log: the snapshot is synced before it takes over, and it has every write.
++        self.check()?;
+         self.move_log_to_snapshot()
+     }
+ 

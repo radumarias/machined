@@ -1,0 +1,13 @@
+diff --git a/crates/minikv/src/raft.rs b/crates/minikv/src/raft.rs
+index 61abb25..f6f45e0 100644
+--- a/crates/minikv/src/raft.rs
++++ b/crates/minikv/src/raft.rs
+@@ -21,7 +21,7 @@ const MARK_FRAME: usize = 16;
+ 
+ const TERM: u8 = 1; // TERM term:u64 [vote:u8]
+ const ENTRY: u8 = 2; // ENTRY index:u64 term:u64 data
+-const ENTRY_HEADER: usize = 17;
++const ENTRY_HEADER: usize = 16; // the index and the term
+ 
+ /// About how many bytes of entries one `Append` carries, so that a peer that is far
+ /// behind is not sent the whole log at once.

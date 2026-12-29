@@ -1,0 +1,16 @@
+diff --git a/crates/minikv/src/raft.rs b/crates/minikv/src/raft.rs
+index 61abb25..aa53653 100644
+--- a/crates/minikv/src/raft.rs
++++ b/crates/minikv/src/raft.rs
+@@ -197,8 +197,9 @@ impl<D: Disk> Node<D> {
+                 // R3: a voter's log may not be ahead, or a committed entry could get lost.
+                 let up_to_date = (last_term, last_index) >= (self.last_term(), self.last_index());
+                 let granted = current && up_to_date && self.vote.is_none_or(|v| v == from);
+-                if granted && self.vote.is_none() {
+-                    self.set_term(self.term, Some(from));
++                if granted {
++                    // The term itself was already recorded above, if it is new.
++                    self.vote = Some(from);
+                 }
+                 vec![self.envelope(from, Msg::Vote { term: self.term, granted })]
+             }
