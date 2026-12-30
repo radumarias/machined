@@ -1,0 +1,19 @@
+# Four ways of building, compared
+
+A separate small program, a store for names and values, was built from nothing four times, each time in another way of working, and then changed in the same way ten more times. The numbers are in [results.json](results.json), and the page shows them. The four programs aren't in this repository.
+
+| All five steps together | Plain | Light | Light with lasting tests | Full method |
+|---|---:|---:|---:|---:|
+| AI, at list price | $31.45 | $62.85 | $103.31 | $183.38 |
+| From the requests to the finished versions | 1 h 46 min | 3 h 26 min | 8 h 53 min | 17 h 13 min |
+| Weak spots left, in points | 44 | 31.5 | **19.5** | 35.5 |
+| Clean code, 1 to 5 | **4.05** | 3.62 | 3.75 | 3.53 |
+
+* **Plain:** one AI builds and tests as it thinks best.
+* **Light:** it asks first, tests its own work, and another AI reviews the change with the person's words beside it.
+* **Light with lasting tests:** the same, and random tests, fuzzing and simulated power cuts stay in the project and run on each change.
+* **Full:** the method of this repository.
+
+**Points:** 10 for data lost without a word, 6 for a wrong answer, 3 for being stuck, 1 for an annoyance, half or less when it needs a rare moment. Final checks, a blind attack and the records of the sessions found the mistakes, and each one was repeated by hand.
+
+**Limits:** each way was built once, by the same kind of AI, which also played the person, the attacker and the judges. The one that sorted the mistakes knew which way was which. A few points or tenths say nothing.

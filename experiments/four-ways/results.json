@@ -1,0 +1,411 @@
+{
+  "about": "One small program built from nothing four times, each time in another way of working, then changed in the same way ten more times. Lists are in the order of `ways`. Measured on Dec 29 and 30, 2026. How it was done and judged: README.md.",
+  "ways": [
+    {
+      "id": "plain",
+      "title": "Plain",
+      "how": "One AI gets the request, builds it and tests it as it thinks best."
+    },
+    {
+      "id": "light",
+      "title": "Light",
+      "how": "The AI asks its questions first, builds with its own tests, and then another AI reviews the change with the person's words beside it."
+    },
+    {
+      "id": "lasting",
+      "title": "Light with lasting tests",
+      "how": "Like light. The project also keeps random tests, fuzzing and simulated power cuts, and each change has to pass them and add to them."
+    },
+    {
+      "id": "full",
+      "title": "Full method",
+      "how": "The contract is written first, another AI looks for clashes in it, the person accepts it, and hidden tests are made from it. Then comes the code, with a limit on complexity, a formal model, planted mistakes, reviews by risk and the person's yes."
+    }
+  ],
+  "steps": [
+    {
+      "title": "The store",
+      "what": "put, get, delete, scan, load and compact on one computer",
+      "dollars": [
+        3.34,
+        7.1,
+        11.3,
+        17.25
+      ],
+      "ai_minutes": [
+        6.5,
+        12.9,
+        20.0,
+        37.8
+      ],
+      "check_minutes": [
+        0.9,
+        4.6,
+        24.0,
+        52.7
+      ],
+      "whole_minutes": [
+        7.4,
+        16.8,
+        43.5,
+        58.3
+      ],
+      "causes": [
+        5,
+        6,
+        3,
+        6
+      ],
+      "weighted": [
+        10,
+        10.5,
+        7,
+        11
+      ],
+      "clean": [
+        3.88,
+        3.83,
+        4.12,
+        3.38
+      ],
+      "product": [
+        719,
+        1034,
+        1165,
+        931
+      ],
+      "tests": [
+        625,
+        386,
+        1771,
+        1603
+      ],
+      "complexity": [
+        24,
+        28,
+        25,
+        10
+      ]
+    },
+    {
+      "title": "Three changes",
+      "what": "keys that end by themselves, many writes at once or none, and files that stay small",
+      "dollars": [
+        5.55,
+        11.83,
+        14.05,
+        31.41
+      ],
+      "ai_minutes": [
+        9.8,
+        20.4,
+        22.5,
+        52.5
+      ],
+      "check_minutes": [
+        5.7,
+        19.7,
+        45.6,
+        85.0
+      ],
+      "whole_minutes": [
+        14.9,
+        40.2,
+        67.7,
+        110.0
+      ],
+      "causes": [
+        6,
+        3,
+        5,
+        5
+      ],
+      "weighted": [
+        5,
+        5,
+        4.5,
+        5
+      ],
+      "clean": [
+        3.96,
+        3.33,
+        4.0,
+        3.38
+      ],
+      "product": [
+        974,
+        1542,
+        1441,
+        1172
+      ],
+      "tests": [
+        1121,
+        699,
+        2625,
+        4693
+      ],
+      "complexity": [
+        30,
+        29,
+        28,
+        10
+      ]
+    },
+    {
+      "title": "Several computers",
+      "what": "three or more nodes with the same data, which go on when one breaks",
+      "dollars": [
+        8.53,
+        14.48,
+        43.68,
+        47.0
+      ],
+      "ai_minutes": [
+        20.3,
+        31.0,
+        73.8,
+        87.3
+      ],
+      "check_minutes": [
+        14.8,
+        28.5,
+        194.5,
+        198.2
+      ],
+      "whole_minutes": [
+        35,
+        58,
+        258,
+        233
+      ],
+      "causes": [
+        6,
+        5,
+        3,
+        7
+      ],
+      "weighted": [
+        8.5,
+        5.5,
+        4.5,
+        10
+      ],
+      "clean": [
+        4.08,
+        3.88,
+        3.54,
+        3.71
+      ],
+      "product": [
+        3013,
+        4568,
+        4842,
+        2999
+      ],
+      "tests": [
+        2588,
+        1250,
+        5765,
+        11060
+      ],
+      "complexity": [
+        41,
+        56,
+        73,
+        10
+      ]
+    },
+    {
+      "title": "Two changes",
+      "what": "change a value only if nobody was faster, and keys that end on all nodes",
+      "dollars": [
+        7.96,
+        13.99,
+        17.81,
+        41.18
+      ],
+      "ai_minutes": [
+        14.4,
+        21.3,
+        25.5,
+        58.2
+      ],
+      "check_minutes": [
+        17.0,
+        23.5,
+        63.9,
+        267
+      ],
+      "whole_minutes": [
+        31,
+        44,
+        91,
+        268
+      ],
+      "causes": [
+        3,
+        1,
+        1,
+        2
+      ],
+      "weighted": [
+        5,
+        3,
+        1.5,
+        2
+      ],
+      "clean": [
+        4.21,
+        3.42,
+        3.46,
+        3.75
+      ],
+      "product": [
+        3463,
+        5180,
+        5218,
+        3222
+      ],
+      "tests": [
+        3267,
+        1554,
+        6785,
+        14467
+      ],
+      "complexity": [
+        47,
+        65,
+        73,
+        10
+      ]
+    },
+    {
+      "title": "Four changes",
+      "what": "repair a damaged store, make a copy, count, and read a long list in parts",
+      "dollars": [
+        6.07,
+        15.45,
+        16.47,
+        46.54
+      ],
+      "ai_minutes": [
+        10.6,
+        25.8,
+        24.3,
+        74.5
+      ],
+      "check_minutes": [
+        7.0,
+        20.9,
+        47.7,
+        333.7
+      ],
+      "whole_minutes": [
+        17.8,
+        46.6,
+        72.6,
+        363.4
+      ],
+      "causes": [
+        8,
+        5,
+        2,
+        5
+      ],
+      "weighted": [
+        15.5,
+        7.5,
+        2,
+        7.5
+      ],
+      "clean": [
+        4.125,
+        3.625,
+        3.625,
+        3.417
+      ],
+      "product": [
+        3875,
+        6207,
+        5861,
+        3849
+      ],
+      "tests": [
+        4049,
+        1925,
+        8310,
+        20698
+      ],
+      "complexity": [
+        59,
+        65,
+        73,
+        10
+      ]
+    }
+  ],
+  "result": "Asking first, one review and lasting tests left the fewest mistakes: 19.5 points of weak spots, against 31.5 for light, 35.5 for the full method and 44 for plain. The full method cost the most, 183.38 dollars, and plain the least, 31.45.",
+  "weak": {
+    "plain": [
+      "`repair` said `ok 500` when all 1,202 writes were still whole in the file. The damaged file is kept.",
+      "After a kill and then a power cut, a value that `get` had already shown could be gone.",
+      "Two of three nodes lost their folders at once: the third went on answering with old data, without a word."
+    ],
+    "light": [
+      "A lost data file looked like an empty store, without a word.",
+      "A power cut in one certain moment could take back a batch that `get` had already shown.",
+      "After one clock was an hour ahead for a second, keys with a time ended much too late. Plain has this too."
+    ],
+    "lasting": [
+      "After two failed calls to the disk in a row it said that a change was not made, though it was.",
+      "About 260 connections that ask and never read could stop all three nodes.",
+      "One damaged byte in a file from an older version, and `repair` goes back to before the whole `load`."
+    ],
+    "full": [
+      "A value of nearly 1 MB, the longest that is allowed, then one node is restarted: it never starts again, and after the next restart the group stands still. Every time.",
+      "Somebody swaps or deletes the folder while one command waits for it and another one writes: a confirmed write can be gone without a word, in 2 of 80 tries.",
+      "A private store became readable for everybody on the computer after about 2 MB of changes, and after each `repair`."
+    ]
+  },
+  "found": [
+    [
+      "A review by a second AI.",
+      "It has the person's words beside the code and tries the real program. It found the most mistakes that would have hurt, in all three ways that have one."
+    ],
+    [
+      "Long simulated runs with crashes.",
+      "They found the rarest losses of data, also in the plain way, which wrote such a test by itself."
+    ],
+    [
+      "Looking for clashes before the code.",
+      "Only the full method does it. It found four ways to lose data before there was any program."
+    ],
+    [
+      "Hidden tests.",
+      "About 290 of them found four mistakes in the program."
+    ],
+    [
+      "The formal model, fuzzing and the comparison with the version before.",
+      "They found nothing in these programs. The model checks the plan, and the plan was right."
+    ]
+  ],
+  "when": [
+    [
+      "Plain:",
+      "for what you can throw away or put right in a minute."
+    ],
+    [
+      "Light:",
+      "for everyday changes. The questions and one review double the cost and remove more than a quarter of the weak spots."
+    ],
+    [
+      "Light with lasting tests:",
+      "for the parts that keep data or money. It leaves less than half of plain's weak spots, and the tests guard every later change."
+    ],
+    [
+      "The full method:",
+      "when somebody has to be able to check what was promised, by whom and why. For fewer mistakes alone it wasn't worth its price here."
+    ]
+  ],
+  "limits": "Each way was built once, by the same kind of AI, and the same kind of AI also played the person, the attacker and the judges. The one that sorted the mistakes knew which way was which. Nobody told the builders about the mistakes that the attacks found, so most of them are still in the finished versions."
+}

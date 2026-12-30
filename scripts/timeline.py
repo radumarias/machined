@@ -5,7 +5,7 @@
     scripts/timeline.py ci          asks GitHub for the times of all runs, into timeline/ci.json
 
 The data: timeline/data.json (phases, findings, pull requests, agents), timeline/ci.json,
-experiments/results.json with experiments/bugs/key.json, timeline/release.json, timeline/format.json, experiments/both-ways/results.json and experiments/three-ways/results.json. The tables come from these alone. Sentences
+experiments/results.json with experiments/bugs/key.json, timeline/release.json, timeline/format.json, experiments/both-ways/results.json, experiments/three-ways/results.json and experiments/four-ways/results.json. The tables come from these alone. Sentences
 are written by hand, so a reviewer has to read them, here, in docs/index.html, docs/page.js and docs/RELEASE.md.
 """
 import json, subprocess, sys
@@ -243,7 +243,7 @@ def main():
         page = (ROOT / f"experiments/{name}/README.md").read_text()
         start, end = f"<!-- {name}:start -->\n", f"<!-- {name}:end -->"
         files[f"experiments/{name}/README.md"] = page.split(start)[0] + start + table + end + page.split(end)[1]
-    everything.update(both_ways=both, three_ways=three)
+    everything.update(four_ways=load("experiments/four-ways/results.json"))
     files["docs/data.js"] = "// Made by scripts/timeline.py write.\nwindow.MACHINED = " + json.dumps(everything, ensure_ascii=False, separators=(",", ":")) + ";\n"
     old = []
     for name, text in files.items():

@@ -61,14 +61,14 @@ flowchart TB
 
 ## Is it worth it?
 
-We built [three features twice](experiments/both-ways/README.md), once by an AI with its own tests and once with the whole method. **Here it wasn't.** The method cost 5.5 times as much AI, 75.17 dollars against 13.61, and it didn't let fewer bugs
-through: four against two, or six against two if the two failed final checks count. The most instructive one came from a contract that promised less than the person had asked for, and everything built from it agreed.
+**For fewer mistakes alone, no.** We built [another small program four times](experiments/four-ways/README.md), from nothing and with ten changes, each time in another way of working. The full method cost 183.38 dollars of AI and left 35.5 points of weak spots. A light way cost 62.85 and left 31.5. Light means: ask first,
+build with own tests, then one review by another agent with the person's words beside it.
 
-What it did bring: questions asked before the code and not after it, three bugs in `repair` that never got in, and simpler functions. The program already had very good tests, which the method had made, and that helped the plain side too.
-So the full method is for the parts where a mistake is expensive.
+**The best result came from light with lasting tests:** random tests, fuzzing and simulated power cuts that stay in the project. It cost 103.31 dollars and left 19.5 points. Building without any method cost 31.45, had the cleanest code and left 44.
 
-**For a small change there is a lighter way,** and we measured it too. [One more feature was built three ways](experiments/three-ways/README.md). *Light* means: ask first, then build with the agent's own tests, then one review by another agent with the person's words beside it. It cost 10.02 dollars, against 3.78 for plain
-and 22.25 for the full method. Its one review stopped a bug that loses data, and that bug got into the other two. It is one feature and no proof.
+So take the light way for everyday changes, add lasting tests where data or money is kept, and use the full method where somebody has to be able to check what was promised, by whom and why. Each way was built once, so small differences say nothing.
+
+Two earlier and smaller comparisons, [each feature twice](experiments/both-ways/README.md) and [one feature three ways](experiments/three-ways/README.md), weren't clean: the agents could see notes about the method.
 
 ## Where to look
 
