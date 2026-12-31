@@ -70,6 +70,10 @@ So take the light way for everyday changes, add lasting tests where data or mone
 
 Two earlier and smaller comparisons, [each feature twice](experiments/both-ways/README.md) and [one feature three ways](experiments/three-ways/README.md), weren't clean: the agents could see notes about the method.
 
+## Which model and effort
+
+Every session, 55 in all, had one and the same model at high effort: the one that led this project and the 54 of the three comparisons. For the helpers that the leading session started inside itself, neither is recorded. [The timeline](TIMELINE.md#which-model-and-effort) has it by role and for each phase. The name of the model isn't given here.
+
 ## Where to look
 
 | | |

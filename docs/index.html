@@ -46,6 +46,7 @@
   <h2>On this page</h2>
   <ol>
     <li><a href="#method">The method</a></li>
+    <li><a href="#who">Which model and effort</a></li>
     <li><a href="#timeline">The timeline</a></li>
     <li><a href="#failing">A check that turns red</a></li>
     <li><a href="#planted">Which technique catches what</a></li>
@@ -66,6 +67,13 @@
   <p>The center of the method is the <em>contract</em>. It is a page in plain words that says what a part takes in, what it gives back and what must never happen. Every rule in it has a number, and code and tests name the rule they belong to.</p>
   <p>The project didn't start with the whole path. It grew step by step, as the timeline shows. The change called flags, in phase 14, is the first one that began with a brief. An attacking agent isn't a part of every change. It went over the whole program once, in phase 6.</p>
   <figure class="diagram" data-diagram="method" aria-label="The method, step by step"></figure>
+</section>
+
+<section id="who" aria-labelledby="h-who">
+  <h2 id="h-who">Which model and effort</h2>
+  <div class="scroll" role="region" tabindex="0" aria-label="Model and effort of each role, scrolls sideways" id="setup"></div>
+  <p id="setup-basis"></p>
+  <p id="setup-helpers"></p>
 </section>
 
 <section id="timeline" aria-labelledby="h-timeline">
@@ -169,7 +177,7 @@
   <ul>
     <li><strong>It is a small project.</strong> A large, old code base may behave differently.</li>
     <li><strong>It is one run.</strong> A second run could find other bugs, in another order, at another cost.</li>
-    <li><strong>The same kind of AI had every role.</strong> It wrote the code, attacked it, reviewed it and played the person. Agents of the same kind can miss the same things.</li>
+    <li><strong>One and the same model did the work of all sessions.</strong> At high effort it wrote code, reviewed it and played the person. It can miss the same things everywhere. For the helpers, the attackers among them, neither the model nor the effort is recorded.</li>
     <li><strong>The planted bugs are small.</strong> Each one is a few lines. One agent planted them, and an agent of the same kind reviewed them.</li>
     <li><strong>The hidden tests are hidden by a promise.</strong> They are on another branch, and the coding agent is told not to open it. It could.</li>
     <li><strong>The four ways were built once each.</strong> A small difference between two of them says nothing. A second run could put them in another order.</li>

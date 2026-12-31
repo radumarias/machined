@@ -26,7 +26,7 @@ One agent made 20 small changes to the finished code, at commit `8954b17`. 16 br
 
 **All tools together: 13 of 16.** No tool alone found more than 7. What got past all of them: b05 (decode_record no longer rejects a payload above MAX_PAYLOAD, so it accepts records that encode_record refuses); b11 (The time limit for a line became a limit for each read, so a client that sends a byte now and then keeps its place forever); b18 (The size of an entry's header leaves out the tag byte, so data one byte too large passes the check and then doesn't fit in a frame).
 
-**The blind review found 16 of 16, and cleared the harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In real work, reviews were the first to find F5, F8, F12, F16, F18, F21, F22, F26, F27, F28, F30, F39, F40, F43, F45, F47, F48 and F49, and missed F7, F9, F11, F13, F17, F26, F31, F32, F37, F41, F46, F48, F50, F51 and F52.
+**The blind review found 16 of 16, and cleared the harmless ones, in 67 seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, and an agent from the same leading session planted them. In real work, reviews were the first to find F5, F8, F12, F16, F18, F21, F22, F26, F27, F28, F30, F39, F40, F43, F45, F47, F48 and F49, and missed F7, F9, F11, F13, F17, F26, F31, F32, F37, F41, F46, F48, F50, F51 and F52.
 
 **Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.
 
@@ -84,6 +84,8 @@ cargo-mutants 27.1 changes the code in small ways and runs the tests. The number
 ### Agents
 
 Recorded as the phases ran. `total_tokens` is the one number the tool reports for a helper agent; it has no split into input, output and cache.
+
+These are the helpers of the leading session. Their own records name neither a model nor an effort, so it says "not recorded". The sessions of the comparisons are in [the timeline](../TIMELINE.md#which-model-and-effort).
 
 | Role | What | Tokens | Time |
 |---|---|---:|---:|

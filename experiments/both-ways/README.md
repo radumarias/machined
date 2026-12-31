@@ -12,6 +12,7 @@ The same three briefs were built once by an AI with its own tests, and once with
 
 | | Count the keys, plain | Count the keys, method | Keys that end by themselves, plain | Keys that end by themselves, method | Repair a damaged store, plain | Repair a damaged store, method | All, plain | All, method |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Model and effort | the same, high | the same, high | the same, high | the same, high | the same, high | the same, high | the same, high | **the same, high** |
 | AI, at list price | $3.18 | $15.16 | $5.51 | $27.50 | $4.92 | $32.52 | $13.61 | **$75.17** |
 | AI time | 1.8 min | 15.0 min | 5.5 min | 30.2 min | 6.4 min | 42.3 min | 13.8 min | **87.5 min** |
 | CI | 2 min, $0.01 | 36 min, $0.22 | 4 min, $0.02 | 34 min, $0.20 | 2 min, $0.01 | 94 min, $0.56 | 8 min, $0.05 | **164 min, $0.98** |
@@ -76,7 +77,7 @@ SmartBear's advice is to stay [under 500 lines an hour](https://smartbear.com/le
 * **The start was unusually good.** The plain builds began with a program and tests that came out of the method: simulated crashes, a reference store, every byte damaged once. Such tests catch a careless change by themselves. Without them the plain side would have had less help, and we haven't measured how much less.
 * **The features are small,** 20 to 350 lines of product code.
 * **The plain side wasn't blind.** All sessions could see notes of the project that describe the method, and the owner's own wishes, such as tests first.
-* **The same kind of AI** built, checked, attacked and played the person.
+* **One and the same model** built and checked, at high effort. For the attackers and part of the played person neither the model nor the effort is recorded.
 * **Three features are examples** and no statistics. A second run could come out the other way.
 * **Things went wrong on the way:** an extra paragraph about permissions in every brief, old tests that failed on slow machines (found by two of the builds, since fixed), and hidden tests for `count` and `repair` that were finished a few minutes after the code was pushed. Their author hadn't read it.
 

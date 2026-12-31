@@ -16,6 +16,7 @@ The feature is `backup`, a copy of a store for another disk. The brief is in [BR
 
 | | Plain | Light | Full |
 |---|---:|---:|---:|
+| Model and effort | the same, high | the same, high | the same, high |
 | AI, at list price | $3.78 | $10.02 | $22.25 |
 | AI time | 3.7 min | 11.5 min | 32.5 min |
 | CI | 2 min, $0.01 | 4 min, $0.02 | 79 min, $0.47 |
@@ -81,7 +82,7 @@ The attack ran before pull request 54 was merged. So the simulated person took t
 
 * **One feature, one run each.** Whether a reviewer thinks of a node on that day is partly luck. A second run could come out the other way.
 * **The start was unusually good,** as in the first comparison: the program came with tests that the full method had made.
-* **The same kind of AI** built, reviewed, attacked, wrote the final checks and played the person.
+* **One and the same model** built and reviewed, at high effort. For the attacker and part of the played person neither the model nor the effort is recorded.
 * **Nobody was blind.** The names of the sessions said that this is a comparison. The plain and the light one were shown notes about the project. Both say that they didn't use them.
 * **The full one had more to do.** Because its person had been asked, it also reads the copy back.
 * **Who counts matters.** The AI that led the comparison decided what is one bug and what is serious.

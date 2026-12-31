@@ -95,6 +95,7 @@ function timeline() {
           h('span', { class: 'marks' }, caught ? `caught ${caught}` : 'no findings', p.missed && ' · missed something', p.person && ' · person involved')),
         h('div', { class: 'body' },
           h('p', {}, sentence(p.what)),
+          h('p', {}, h('strong', {}, 'Model and effort: '), sentence(D.setup.phases[p.id] ?? D.setup.phase)),
           caught > 0 && h('ul', { class: 'findings' }, p.findings.map(id => findingItem(byId.get(id)))),
           h('dl', { class: 'after' },
             p.missed && fact('What got past it', p.missed),
@@ -219,7 +220,7 @@ function planted() {
     const found = D.findings.filter(f => f.found_by.split(',')[0] === 'review').map(f => f.id);
     const missed = D.findings.filter(f => f.missed_by.some(m => m.split(',')[0] === 'review')).map(f => f.id);
     $('blind').append(`The agent that only read the changes caught ${reader} of ${real.length} and gave ${plural(alarms.get('blind review'), 'false alarm')}, in ${duration(D.planted.clean['blind review'].seconds)}. `
-      + 'This says less than it seems. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In the real work, a review was the first to find ',
+      + 'This says less than it seems. Each change was a few lines in a file of its own, the agent knew that some were bugs, and an agent from the same leading session planted them. In the real work, a review was the first to find ',
       ...joined(found.map(findingLink)), ', and missed ', ...joined(missed.map(findingLink)), '.');
   }
   const m = D.mutation;
@@ -276,6 +277,7 @@ function fourWays() {
   // A bar under the number, as long as its share of the largest one in the row.
   const bars = (values, text) => values.map(v => [text(v), h('span', { class: 'bar role-coder', style: `width:${(100 * v / Math.max(...values)).toFixed(1)}%`, 'aria-hidden': 'true' })]);
   $('four-table').append(table(head, [
+    ['Model and effort', ...ways.map(() => D.setup.build)],
     ['AI, at list price', ...bars(total('dollars'), dollars)],
     ['From the request to the finished version', ...bars(total('whole_minutes'), hours)],
     ['Weak spots, in points', ...bars(total('weighted'), count)],
@@ -299,6 +301,12 @@ function fourWays() {
 }
 
 // ---------------------------------------------------------------- costs
+
+function setup() {
+  $('setup').append(table(D.setup.head, D.setup.rows));
+  $('setup-basis').textContent = D.setup.basis;
+  $('setup-helpers').textContent = D.setup.helpers;
+}
 
 function costs() {
   const took = new Map();
@@ -672,6 +680,7 @@ theme.onchange = () => {
 
 release();
 timeline();
+setup();
 planted();
 pulls();
 fourWays();
