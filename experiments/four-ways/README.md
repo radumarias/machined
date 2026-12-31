@@ -1,6 +1,6 @@
 # Four ways of building, compared
 
-A separate small program, a store for names and values, was built from nothing four times, each time in another way of working, and then changed in the same way ten more times. The numbers are in [results.json](results.json), and the page shows them. The four programs aren't in this repository.
+A separate small program, a store for names and values, was built from nothing four times, each time in another way of working, and then changed in the same way ten more times. The numbers are in [results.json](results.json), and the page shows them. The four programs have their own repositories, each with its timeline: [minikv-plain](https://github.com/radumarias/minikv-plain), [minikv-light](https://github.com/radumarias/minikv-light), [minikv-light-lasting-tests](https://github.com/radumarias/minikv-light-lasting-tests), [minikv-full](https://github.com/radumarias/minikv-full).
 
 | All five steps together | Plain | Light | Light with lasting tests | Full method |
 |---|---:|---:|---:|---:|
