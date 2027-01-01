@@ -71,12 +71,12 @@ function findingItem(f) {
   const fix = !f.fix ? null : /^[0-9a-f]{7,40}$/.test(f.fix)
     ? h('a', { href: `${REPO}/commit/${f.fix}` }, 'the change') : h('a', { href: `${REPO}/blob/main/${encodeURI(f.fix)}` }, 'the page with the decision');
   return h('li', { class: 'finding', id: f.id, 'data-kind': f.mistake_in, tabindex: '-1' },
-    h('h4', {}, h('span', { class: 'fid' }, f.id), ' ', f.title),
-    h('p', {}, h('span', { class: 'tag' }, `Wrong was ${WRONG[f.mistake_in] ?? f.mistake_in}`), ' ', sentence(f.case)),
+    h('h4', {}, h('span', { class: 'fid' }, f.id), ' ', rich(f.title)),
+    h('p', {}, h('span', { class: 'tag' }, `Wrong was ${WRONG[f.mistake_in] ?? f.mistake_in}`), ' ', rich(sentence(f.case))),
     h('dl', { class: 'facts' },
-      fact('Found by', sentence(upper(who(f.found_by)))),
-      f.missed_by.length > 0 && fact('Missed by', sentence(upper(f.missed_by.join(', ')))),
-      fact('Result', sentence(f.outcome)),
+      fact('Found by', rich(sentence(upper(who(f.found_by))))),
+      f.missed_by.length > 0 && fact('Missed by', rich(sentence(upper(f.missed_by.join(', '))))),
+      fact('Result', rich(sentence(f.outcome))),
       f.rules.length > 0 && fact(f.rules.length > 1 ? 'Rules' : 'Rule', f.rules.join(', ')),
       (f.pr || fix) && fact('See', f.pr ? ['Pull request ', pull(f.pr)] : [], f.pr && fix ? ', ' : '', fix ?? '')));
 }

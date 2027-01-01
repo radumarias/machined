@@ -68,7 +68,7 @@ build with own tests, then one review by another agent with the person's words b
 
 So take the light way for everyday changes, add lasting tests where data or money is kept, and use the full method where somebody has to be able to check what was promised, by whom and why. Each way was built once, so small differences say nothing.
 
-Two earlier and smaller comparisons, [each feature twice](experiments/both-ways/README.md) and [one feature three ways](experiments/three-ways/README.md), weren't clean: the builders that should have worked without the method were shown parts of it. In the new one they saw only that notes and other versions exist, and no session opened them.
+Two earlier and smaller comparisons, [each feature twice](experiments/both-ways/README.md) and [one feature three ways](experiments/three-ways/README.md), weren't clean: the builders that should have worked without the method were shown parts of it. In the new one no session opened the notes or another version. But each saw that they exist, and read in one line what the owner's usual way of working is.
 
 ## Which model and effort
 
