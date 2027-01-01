@@ -1,0 +1,31 @@
+{
+ "commit": "058540e2ca0b30e575bc443a110a2fc0ab3dc5e7",
+ "risk": "low",
+ "why_risk": "Texts, tables made from data and a part of the page. The program isn't changed and no check got weaker. What can be wrong here are sentences.",
+ "criticality": "medium",
+ "why_criticality": "scripts/ is on the always-risky list, and people will choose how to work by what these texts say.",
+ "findings": [
+  "Corrected in this commit: the limits said of every session that the file names tell the steps of the other versions. Now they say from the second step on, which is what the records show: in step 1 each version had one start file, and no steps.",
+  "Corrected in this commit: the limits say less about the owner's usual way of working, only \"such as tests first\". That is true: all 40 texts, in all five steps and for plain too, say that the repo's own instructions take its place.",
+  "This commit changes only these two half sentences, the same in experiments/four-ways/README.md:24, results.json:410 and docs/data.js. `scripts/timeline.py check` and `scripts/contracts.py check` are green. No link and no check was changed.",
+  "Corrected (review 1): the page said that no version knew of the others. docs/index.html:138 says that each was shown that others and notes exist, and that none was opened.",
+  "Corrected (reviews 1 and 2): README.md:71 says that each builder saw that notes and other versions exist, and read in one line what the owner's usual way of working is.",
+  "Corrected (review 2): \"the names of the locked folders\" is now the names of the locked files.",
+  "Corrected (reviews 1 and 2): the texts of findings and phases go through `rich`, so code and links in them show properly. Tried with all 52 findings.",
+  "Corrected (review 1): \"before there was any program\" is \"before the code for them was written\".",
+  "Corrected (review 1): \"less than half of plain's weak spots\" is \"less than half of plain's points\".",
+  "Corrected (review 1): \"the cleanest code\" is \"slightly cleaner code\".",
+  "Corrected (review 1): the label of the time says \"without waiting for answers\" in all three places.",
+  "Corrected (review 1): the page and the limits say that five rules of the locked checks were wrong and were corrected for all.",
+  "Corrected (review 1): the older comparison no longer speaks of the page's guesses, and the unused `estimates` are gone.",
+  "Corrected (review 1): `row` and the cut between two marks are written once each. The separator in setup_table is still by hand, which does no harm.",
+  "Settled without a change (review 1): the document linked at docs/index.html:151 was open to anyone when review 2 looked. Not looked up again.",
+  "SMALL, can stay: two reviewing sessions said that they were shown a little more about the owner than the one line that the limits name. The point for the reader, that the plain side wasn't blind, is made.",
+  "SMALL, can stay: \"no session\" in README.md:71 and docs/index.html:138 means the building sessions. The one that played the person worked with all four versions, as planned.",
+  "Nothing private was found in the added lines: no chat quotes, addresses, session ids or keys.",
+  "Not checked: how the page looks in a browser, the builds and CI, and that all sessions had one model and high effort.",
+  "Files in human/ that differ from main: none. No accepted text changed."
+ ],
+ "person_needed": true,
+ "why_person": "Nothing changes for users of the program. The README and the page now say, from four programs built from nothing, that the light way is for everyday changes, lasting tests are for parts that keep data, and the full method is for when somebody has to be able to check what was promised, by whom and why. What could go wrong: people read more into one run of each way than it shows. The texts say so themselves. They also say that every builder, even the one without a method, had heard of your usual way of working, such as tests first. These new sentences say nothing more about you, but they will be public. I would say yes."
+}
