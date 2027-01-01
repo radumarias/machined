@@ -246,17 +246,5 @@
     "words_to_read": 2357
    }
   }
- ],
- "estimates": {
-  "note": "Not measured. No person did this work. The page lets you change each of them.",
-  "person_per_hour": 60,
-  "review_lines_per_hour": 400,
-  "reading_words_per_minute": 238,
-  "minutes_per_answer": 1,
-  "hours_per_escaped_bug": 4,
-  "sources": {
-   "review_lines_per_hour": "https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/",
-   "reading_words_per_minute": "https://www.bps.org.uk/research-digest/most-comprehensive-review-date-finds-average-persons-reading-speed-slower"
-  }
- }
+ ]
 }

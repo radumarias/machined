@@ -102,9 +102,9 @@ function timeline() {
           h('p', {}, h('strong', {}, 'Model and effort: '), sentence(D.setup.phases[p.id] ?? D.setup.phase)),
           caught > 0 && h('ul', { class: 'findings' }, p.findings.map(id => findingItem(byId.get(id)))),
           h('dl', { class: 'after' },
-            p.missed && fact('What got past it', p.missed),
-            p.better && fact('Better after it', p.better),
-            p.person && fact('What the AI that played the person did', p.person)))));
+            p.missed && fact('What got past it', rich(p.missed)),
+            p.better && fact('Better after it', rich(p.better)),
+            p.person && fact('What the AI that played the person did', rich(p.person))))));
   }));
 
   const phases = [...$('phases').children];
@@ -283,7 +283,7 @@ function fourWays() {
   $('four-table').append(table(head, [
     ['Model and effort', ...ways.map(() => D.setup.build)],
     ['AI, at list price', ...bars(total('dollars'), dollars)],
-    ['From the request to the finished version', ...bars(total('whole_minutes'), hours)],
+    ['From the request to the finished version, without waiting for answers', ...bars(total('whole_minutes'), hours)],
     ['Weak spots, in points', ...bars(total('weighted'), count)],
     ['Weak spots, counted', ...total('causes').map(count)],
     ['Clean code, 1 to 5', ...total('clean').map(x => (x / steps.length).toFixed(2))],

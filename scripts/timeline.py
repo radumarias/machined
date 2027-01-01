@@ -76,17 +76,26 @@ def three_ways(three, runs):
     return three
 
 
+def row(*cells):
+    return "| " + " | ".join(cells) + " |"
+
+
+def between(page, name, text):
+    """The page with `text` between the two markers of that name."""
+    start, end = f"<!-- {name}:start -->\n", f"<!-- {name}:end -->"
+    return page.split(start)[0] + start + text + end + page.split(end)[1]
+
+
 def four_ways_table(four):
     steps, ways = four["steps"], range(len(four["ways"]))
     total = lambda key: [sum(s[key][i] for s in steps) for i in ways]
     hours = lambda m: f"{round(m) // 60} h {round(m) % 60} min"
-    row = lambda name, cells: f"| {name} | " + " | ".join(cells) + " |"
-    return "\n".join(["", row("All five steps together", [w["title"] for w in four["ways"]]), "|---|" + "---:|" * len(ways),
-                      row("Model and effort", [SETUP["build"] for _ in ways]),
-                      row("AI, at list price", [f"${x:.2f}" for x in total("dollars")]),
-                      row("From the requests to the finished versions", [hours(x) for x in total("whole_minutes")]),
-                      row("Weak spots found after each step, in points", [f"{x:g}" for x in total("weighted")]),
-                      row("Clean code, 1 to 5", [f"{x / len(steps):.2f}" for x in total("clean")]), ""]) + "\n"
+    return "\n".join(["", row("All five steps together", *[w["title"] for w in four["ways"]]), "|---|" + "---:|" * len(ways),
+                      row("Model and effort", *[SETUP["build"] for _ in ways]),
+                      row("AI, at list price", *[f"${x:.2f}" for x in total("dollars")]),
+                      row("From the requests to the finished versions, without waiting for answers", *[hours(x) for x in total("whole_minutes")]),
+                      row("Weak spots found after each step, in points", *[f"{x:g}" for x in total("weighted")]),
+                      row("Clean code, 1 to 5", *[f"{x / len(steps):.2f}" for x in total("clean")]), ""]) + "\n"
 
 
 def measured(build, price, runs):
@@ -129,8 +138,7 @@ def three_ways_table(three):
 
 
 def setup_table():
-    row = lambda cells: "| " + " | ".join(cells) + " |"
-    return [row(SETUP["head"]), "|---|---|---|---|---|"] + [row(r) for r in SETUP["rows"]] + ["", SETUP["basis"], "", f"{SETUP['helpers']} {SETUP['not_recorded']}"]
+    return [row(*SETUP["head"]), "|---|---|---|---|---|"] + [row(*r) for r in SETUP["rows"]] + ["", SETUP["basis"], "", f"{SETUP['helpers']} {SETUP['not_recorded']}"]
 
 
 def timeline(d, runs):
@@ -252,20 +260,17 @@ def main():
     files = {"TIMELINE.md": timeline(d, runs), "docs/RESULTS.md": results(d, runs, planted, key)}
     everything = dict(d, setup=SETUP, ci=runs, planted=planted, key=key, release=release(load("timeline/release.json"), load("timeline/format.json")), price_per_minute=PRICE_PER_MINUTE)
     page = (ROOT / "docs/RELEASE.md").read_text()
-    start, end = "<!-- release:start -->\n", "<!-- release:end -->"
     rows = "".join(f"| {a} | {b} |\n" for a, b in everything["release"]["numbers"][:6])
-    page = page.split(start)[0] + start + "\n| What | Measured |\n|---|---:|\n" + rows + "\n" + end + page.split(end)[1]
-    start, end = "<!-- format:start -->\n", "<!-- format:end -->"
+    page = between(page, "release", "\n| What | Measured |\n|---|---:|\n" + rows + "\n")
     says = lambda works, v: "yes" if works else f"**no, in {v['failed_lives']:,} of {v['lives']:,} simulated lives**"
     rows = "".join(f"| {v['what'][0].upper() + v['what'][1:]} | {says(v['forward'], v)} | {says(v['back'] and not v['failed_lives'], v)} |\n" for v in load("timeline/format.json").values())
-    files["docs/RELEASE.md"] = page.split(start)[0] + start + "\n| Release | Can the new program open old stores? | Can the old program open new stores? |\n|---|---|---|\n" + rows + "\n" + end + page.split(end)[1]
+    files["docs/RELEASE.md"] = between(page, "format", "\n| Release | Can the new program open old stores? | Can the old program open new stores? |\n|---|---|---|\n" + rows + "\n")
     both = both_ways(load("experiments/both-ways/results.json"), runs)
     three = three_ways(load("experiments/three-ways/results.json"), runs)
     four = load("experiments/four-ways/results.json")
     for name, table in (("both-ways", both_ways_table(both)), ("three-ways", three_ways_table(three)), ("four-ways", four_ways_table(four))):
         page = (ROOT / f"experiments/{name}/README.md").read_text()
-        start, end = f"<!-- {name}:start -->\n", f"<!-- {name}:end -->"
-        files[f"experiments/{name}/README.md"] = page.split(start)[0] + start + table + end + page.split(end)[1]
+        files[f"experiments/{name}/README.md"] = between(page, name, table)
     everything.update(four_ways=four)
     files["docs/data.js"] = "// Made by scripts/timeline.py write.\nwindow.MACHINED = " + json.dumps(everything, ensure_ascii=False, separators=(",", ":")) + ";\n"
     old = []

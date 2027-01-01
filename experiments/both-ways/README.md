@@ -70,7 +70,7 @@ SmartBear's advice is to stay [under 500 lines an hour](https://smartbear.com/le
 
 * **If nobody would read the plain code,** the method is only more expensive here: 62 dollars more for the AI and about 1.3 hours of a person.
 * **If a person would read all of it,** the method saves about 1.9 hours of reading. That alone pays for the 62 dollars from about 33 dollars an hour on.
-* **If the bugs that got through count too,** the method loses again. At 4 hours for each bug and 60 dollars an hour, which are the page's starting guesses, it is about 430 dollars more expensive, because four got through and not two.
+* **If the bugs that got through count too,** the method loses again. At 4 hours for each bug and 60 dollars an hour, which are guesses, it is about 430 dollars more expensive, because four got through and not two.
 
 ## Why this may not hold elsewhere
 

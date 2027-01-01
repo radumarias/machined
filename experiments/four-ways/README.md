@@ -8,7 +8,7 @@ A separate small program, a store for names and values, was built from nothing f
 |---|---:|---:|---:|---:|
 | Model and effort | the same, high | the same, high | the same, high | the same, high |
 | AI, at list price | $31.45 | $62.85 | $103.31 | $183.38 |
-| From the requests to the finished versions | 1 h 46 min | 3 h 26 min | 8 h 53 min | 17 h 13 min |
+| From the requests to the finished versions, without waiting for answers | 1 h 46 min | 3 h 26 min | 8 h 53 min | 17 h 13 min |
 | Weak spots found after each step, in points | 44 | 31.5 | 19.5 | 35.5 |
 | Clean code, 1 to 5 | 4.05 | 3.62 | 3.75 | 3.53 |
 
@@ -21,4 +21,4 @@ A separate small program, a store for names and values, was built from nothing f
 
 **Points:** 10 for data lost without a word, 6 for a wrong answer, 3 for being stuck, 1 for an annoyance, half or less when it needs a rare moment. Final checks, a blind attack and the records of the sessions found the mistakes, and each one was repeated by hand.
 
-**Limits:** each way was built once. One and the same model, at high effort, built, reviewed and played the person in all 40 sessions. For the attacker and the judges neither the model nor the effort is recorded. The one that sorted the mistakes knew which way was which. A few points or tenths say nothing.
+**Limits:** each way was built once. One and the same model, at high effort, built, reviewed and played the person in all 40 sessions. For the attacker and the judges neither the model nor the effort is recorded. The one that sorted the mistakes knew which way was which. Each building session was shown the names of the locked folders of the other versions and one line of a list of notes that names this project. None opened them. Five rules of the locked checks were wrong and were corrected later, for all four. A few points or tenths say nothing.
