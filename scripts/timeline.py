@@ -4,8 +4,8 @@
     scripts/timeline.py write|check
     scripts/timeline.py ci          asks GitHub for the times of all runs, into timeline/ci.json
 
-The data: timeline/data.json (phases, findings, pull requests, agents), timeline/ci.json,
-experiments/results.json with experiments/bugs/key.json, timeline/release.json, timeline/format.json, experiments/both-ways/results.json and experiments/three-ways/results.json. The tables come from these alone. Sentences
+The data: timeline/data.json (phases, findings, pull requests, agents), timeline/setup.json (model and effort), timeline/ci.json,
+experiments/results.json with experiments/bugs/key.json, timeline/release.json, timeline/format.json, experiments/both-ways/results.json, experiments/three-ways/results.json and experiments/four-ways/results.json. The tables come from these alone. Sentences
 are written by hand, so a reviewer has to read them, here, in docs/index.html, docs/page.js and docs/RELEASE.md.
 """
 import json, subprocess, sys
@@ -19,6 +19,7 @@ load = lambda p: json.loads((ROOT / p).read_text())
 PRICE_PER_MINUTE = 0.006  # dollars, GitHub's list price for a standard Linux machine, for each started minute of a job
 WHO = {"person": "🟧 person", "agent": "🟦 coding agent", "other": "🟪 independent agent"}
 SIGN = {"success": "✓", "cancelled": "–"}
+SETUP = load("timeline/setup.json")
 KIND = {"code": "the code", "test": "a test", "harness": "a test tool", "contract": "the contract", "check": "a check", "tooling": "a tool"}
 
 
@@ -75,6 +76,28 @@ def three_ways(three, runs):
     return three
 
 
+def row(*cells):
+    return "| " + " | ".join(cells) + " |"
+
+
+def between(page, name, text):
+    """The page with `text` between the two markers of that name."""
+    start, end = f"<!-- {name}:start -->\n", f"<!-- {name}:end -->"
+    return page.split(start)[0] + start + text + end + page.split(end)[1]
+
+
+def four_ways_table(four):
+    steps, ways = four["steps"], range(len(four["ways"]))
+    total = lambda key: [sum(s[key][i] for s in steps) for i in ways]
+    hours = lambda m: f"{round(m) // 60} h {round(m) % 60} min"
+    return "\n".join(["", row("All five steps together", *[w["title"] for w in four["ways"]]), "|---|" + "---:|" * len(ways),
+                      row("Model and effort", *[SETUP["build"] for _ in ways]),
+                      row("AI, at list price", *[f"${x:.2f}" for x in total("dollars")]),
+                      row("From the requests to the finished versions, without waiting for answers", *[hours(x) for x in total("whole_minutes")]),
+                      row("Weak spots found after each step, in points", *[f"{x:g}" for x in total("weighted")]),
+                      row("Clean code, 1 to 5", *[f"{x / len(steps):.2f}" for x in total("clean")]), ""]) + "\n"
+
+
 def measured(build, price, runs):
     build["dollars"] = sum(s[what] * price[what] for s in build["sessions"] for what in ("input", "output", "cache_read", "cache_write")) / 1e6
     build["ai_seconds"] = sum(s["ai_seconds"] for s in build["sessions"])
@@ -85,7 +108,8 @@ def measured(build, price, runs):
 
 def rows_of_builds():
     """What the tables of both comparisons show: the name, the value of one build, and the value of several together."""
-    return [("AI, at list price", lambda s: f"${s['dollars']:.2f}", lambda all: f"${sum(s['dollars'] for s in all):.2f}"),
+    return [("Model and effort", lambda s: SETUP["build"], lambda all: SETUP["build"]),
+            ("AI, at list price", lambda s: f"${s['dollars']:.2f}", lambda all: f"${sum(s['dollars'] for s in all):.2f}"),
             ("AI time", lambda s: f"{s['ai_seconds'] / 60:.1f} min", lambda all: f"{sum(s['ai_seconds'] for s in all) / 60:.1f} min"),
             ("CI", lambda s: f"{s['ci_minutes']} min, ${s['ci_minutes'] * PRICE_PER_MINUTE:.2f}", lambda all: f"{sum(s['ci_minutes'] for s in all)} min, ${sum(s['ci_minutes'] for s in all) * PRICE_PER_MINUTE:.2f}"),
             ("Changed lines, product and tests", lambda s: f"{s['changed_lines']['product']} and {s['changed_lines']['tests']}", lambda all: f"{sum(s['changed_lines']['product'] for s in all)} and {sum(s['changed_lines']['tests'] for s in all)}"),
@@ -113,6 +137,10 @@ def three_ways_table(three):
     return "\n".join(out) + "\n"
 
 
+def setup_table():
+    return [row(*SETUP["head"]), "|---|---|---|---|---|"] + [row(*r) for r in SETUP["rows"]] + ["", SETUP["basis"], "", f"{SETUP['helpers']} {SETUP['not_recorded']}"]
+
+
 def timeline(d, runs):
     fs = {f["id"]: f for f in d["findings"]}
     out = ["# Timeline", "", "Made by `scripts/timeline.py write` from the recorded data. Times are UTC on December 29, 2026.", "",
@@ -126,8 +154,10 @@ def timeline(d, runs):
     code = [f for f in d["findings"] if f["mistake_in"] == "code"]
     out += ["", f"**{len(d['findings'])} real findings:** " + ", ".join(f"{n} in {KIND[k]}" for k, n in Counter(f["mistake_in"] for f in d["findings"]).most_common()) + ".",
             "", f"Of the {len(code)} bugs in the code, who found them first: " + ", ".join(f"{k} {n}" for k, n in Counter(f["found_by"].split(",")[0] for f in code).most_common()) + "."]
+    out += ["", "## Which model and effort", ""] + setup_table()
     for p in d["phases"]:
         out += ["", f'## <a id="phase-{p["id"]}"></a>{p["id"]}. {p["title"]}', "", f"{p['at']}, {WHO[p['who']]}. {p['what']}", ""]
+        out += [f"**Model and effort:** {SETUP['phases'].get(str(p['id']), SETUP['phase'])}.", ""]
         out += [finding(fs[i]) for i in p["findings"]]
         if p["findings"]:
             out.append("")
@@ -172,7 +202,7 @@ def results(d, runs, planted, key):
     out += ["", f"**All tools together: {len(by_tools)} of {len(real)}.** No tool alone found more than {max(len(caught[t]) for t in names if t != 'blind review')}. What got past all of them: "
             + "; ".join(f"{k['id']} ({k['what'].rstrip('.')})" for k in real if k["id"] not in by_tools) + ".", "",
             f"**The blind review found {len(caught['blind review'])} of {len(real)}, and cleared the harmless ones, in {planted['clean']['blind review']['seconds']:.0f} seconds.** Don't read too much into it. Each change was a few lines in a file of its own, the agent knew that some were bugs, "
-            f"and it is the same kind of AI that planted them. In real work, reviews were the first to find {enumerate_(first)}, and missed {enumerate_(missed)}.", "",
+            f"and an agent from the same leading session planted them. In real work, reviews were the first to find {enumerate_(first)}, and missed {enumerate_(missed)}.", "",
             "**Miri** looks for undefined behavior. Its two are in the table only because it runs the example tests, and those failed. It found nothing of its own, not even b14, which reads past the end of a buffer: no example gets there.", "",
             "**Kani** proves a small function for every input up to a size. Of its three proofs one went through, and only that one is in the table. One ran out of memory, and one gave no answer in the time it was given.", "",
             "### Each bug", "", "| | Rule | What was wrong | How hard to see, says the planter | Caught by |", "|---|---|---|---|---|"]
@@ -190,7 +220,7 @@ def results(d, runs, planted, key):
     out += ["", "## What it costs", "", "### CI", "", "| Check | Good runs | Middle time |", "|---|---:|---:|"]
     out += [f"| {n} | {len(s)} | {sorted(s)[len(s) // 2]} s |" for n, s in took.items()]
     out += ["", f"{len(runs)} runs so far, {minutes} minutes as GitHub counts them, about ${minutes * PRICE_PER_MINUTE:.2f} at list price.", "", "### Agents", "",
-            d["note"], "", "| Role | What | Tokens | Time |", "|---|---|---:|---:|"]
+            d["note"], "", "These are the helpers of the leading session. " + SETUP["not_recorded"] + " The sessions of the comparisons are in [the timeline](../TIMELINE.md#which-model-and-effort).", "", "| Role | What | Tokens | Time |", "|---|---|---:|---:|"]
     out += [f"| {a['role']} | {a['what']} | {a['total_tokens']:,} | {a['seconds'] / 60:.1f} min |" for a in d["agent_runs"]]
     out += [f"| **all** | | **{sum(a['total_tokens'] for a in d['agent_runs']):,}** | |", "",
             "A large part of each run is the same every time: the instructions of the tool that runs the agents. The agent that led the project isn't in this table.", ""]
@@ -228,22 +258,20 @@ def main():
         return ci()
     d, runs, planted, key = load("timeline/data.json"), load("timeline/ci.json"), load("experiments/results.json"), load("experiments/bugs/key.json")
     files = {"TIMELINE.md": timeline(d, runs), "docs/RESULTS.md": results(d, runs, planted, key)}
-    everything = dict(d, ci=runs, planted=planted, key=key, release=release(load("timeline/release.json"), load("timeline/format.json")), price_per_minute=PRICE_PER_MINUTE)
+    everything = dict(d, setup=SETUP, ci=runs, planted=planted, key=key, release=release(load("timeline/release.json"), load("timeline/format.json")), price_per_minute=PRICE_PER_MINUTE)
     page = (ROOT / "docs/RELEASE.md").read_text()
-    start, end = "<!-- release:start -->\n", "<!-- release:end -->"
     rows = "".join(f"| {a} | {b} |\n" for a, b in everything["release"]["numbers"][:6])
-    page = page.split(start)[0] + start + "\n| What | Measured |\n|---|---:|\n" + rows + "\n" + end + page.split(end)[1]
-    start, end = "<!-- format:start -->\n", "<!-- format:end -->"
+    page = between(page, "release", "\n| What | Measured |\n|---|---:|\n" + rows + "\n")
     says = lambda works, v: "yes" if works else f"**no, in {v['failed_lives']:,} of {v['lives']:,} simulated lives**"
     rows = "".join(f"| {v['what'][0].upper() + v['what'][1:]} | {says(v['forward'], v)} | {says(v['back'] and not v['failed_lives'], v)} |\n" for v in load("timeline/format.json").values())
-    files["docs/RELEASE.md"] = page.split(start)[0] + start + "\n| Release | Can the new program open old stores? | Can the old program open new stores? |\n|---|---|---|\n" + rows + "\n" + end + page.split(end)[1]
+    files["docs/RELEASE.md"] = between(page, "format", "\n| Release | Can the new program open old stores? | Can the old program open new stores? |\n|---|---|---|\n" + rows + "\n")
     both = both_ways(load("experiments/both-ways/results.json"), runs)
     three = three_ways(load("experiments/three-ways/results.json"), runs)
-    for name, table in (("both-ways", both_ways_table(both)), ("three-ways", three_ways_table(three))):
+    four = load("experiments/four-ways/results.json")
+    for name, table in (("both-ways", both_ways_table(both)), ("three-ways", three_ways_table(three)), ("four-ways", four_ways_table(four))):
         page = (ROOT / f"experiments/{name}/README.md").read_text()
-        start, end = f"<!-- {name}:start -->\n", f"<!-- {name}:end -->"
-        files[f"experiments/{name}/README.md"] = page.split(start)[0] + start + table + end + page.split(end)[1]
-    everything.update(both_ways=both, three_ways=three)
+        files[f"experiments/{name}/README.md"] = between(page, name, table)
+    everything.update(four_ways=four)
     files["docs/data.js"] = "// Made by scripts/timeline.py write.\nwindow.MACHINED = " + json.dumps(everything, ensure_ascii=False, separators=(",", ":")) + ";\n"
     old = []
     for name, text in files.items():

@@ -46,13 +46,13 @@
   <h2>On this page</h2>
   <ol>
     <li><a href="#method">The method</a></li>
+    <li><a href="#who">Which model and effort</a></li>
     <li><a href="#timeline">The timeline</a></li>
     <li><a href="#failing">A check that turns red</a></li>
     <li><a href="#planted">Which technique catches what</a></li>
     <li><a href="#pulls">The pull requests</a></li>
     <li><a href="#rollback">Switching a bad change off</a></li>
-    <li><a href="#twice">The same features without the method</a></li>
-    <li><a href="#three">A lighter way</a></li>
+    <li><a href="#four">Four ways of building, compared</a></li>
     <li><a href="#cost">What it cost</a></li>
     <li><a href="#limits">What this doesn't show</a></li>
     <li><a href="#try">How to try the method</a></li>
@@ -67,6 +67,13 @@
   <p>The center of the method is the <em>contract</em>. It is a page in plain words that says what a part takes in, what it gives back and what must never happen. Every rule in it has a number, and code and tests name the rule they belong to.</p>
   <p>The project didn't start with the whole path. It grew step by step, as the timeline shows. The change called flags, in phase 14, is the first one that began with a brief. An attacking agent isn't a part of every change. It went over the whole program once, in phase 6.</p>
   <figure class="diagram" data-diagram="method" aria-label="The method, step by step"></figure>
+</section>
+
+<section id="who" aria-labelledby="h-who">
+  <h2 id="h-who">Which model and effort</h2>
+  <div class="scroll" role="region" tabindex="0" aria-label="Model and effort of each role, scrolls sideways" id="setup"></div>
+  <p id="setup-basis"></p>
+  <p id="setup-helpers"></p>
 </section>
 
 <section id="timeline" aria-labelledby="h-timeline">
@@ -124,44 +131,30 @@
   <p><strong>What a flag can't undo:</strong> data that was already written to the disk. So the old code has to be able to read a new format before the flag goes on anywhere.</p>
 </section>
 
-<section id="twice" aria-labelledby="h-twice">
-  <h2 id="h-twice">The same features without the method</h2>
-  <p>Three features were built twice from the same words of a person: once by an AI with its own tests, once with the whole method. The final checks were finished before the first build, and neither side saw them. Then an agent attacked both versions without knowing which was which.</p>
-  <p><strong id="twice-result"></strong></p>
-  <div class="scroll" role="region" tabindex="0" aria-label="Each feature built twice, scrolls sideways" id="twice-table"></div>
-  <p>The method failed two final checks because its contract says something else than the checks expect. They are counted as another reading and not as bugs.</p>
+<section id="four" aria-labelledby="h-four">
+  <h2 id="h-four">Four ways of building, compared</h2>
+  <p>Is the method worth it? To find out, a separate small program was built from nothing four times, each time in another way of working. After that each version got the same ten changes, in the same words. It is a program like the one on this page: it stores names and values, on one computer and on several.</p>
+  <dl class="terms" id="four-ways"></dl>
+  <p>No session opened another version or the notes about this project, though each was shown that they exist. Checks that were finished and locked away before each step tried all four, and the few rules in them that turned out wrong were corrected for all. Then an agent attacked them without knowing which was which, and two others judged how clean the code is.</p>
+  <p><strong id="four-result"></strong></p>
+  <div class="scroll" role="region" tabindex="0" aria-label="The four ways side by side, scrolls sideways" id="four-table"></div>
+  <p>A weak spot is a mistake that was still there at the end of a step. The points say how bad it is: 10 for data that is lost without a word, 6 for a wrong answer, 3 for being stuck, 1 for an annoyance, and half or less when it needs a rare moment.</p>
+  <h3>Step by step</h3>
+  <div class="scroll" role="region" tabindex="0" aria-label="Cost and weak spots of each step, scrolls sideways" id="four-steps"></div>
   <h3>What got through</h3>
-  <div id="twice-bugs"></div>
-  <p>The first bug in repair with the method is the one to learn from. The contract promised less than the person had asked for. After that the code, the tests, the hidden tests and two reviews all agreed with the contract, and all were wrong in the same place. The plain agent had only the person's words, and did better.</p>
-  <h3>What the method brought</h3>
+  <div id="four-weak"></div>
+  <h3>What found the most</h3>
+  <ul id="four-found"></ul>
+  <h3>Which way when</h3>
+  <ul id="four-when"></ul>
+  <p id="four-limits"></p>
+  <p>The whole comparison, step by step and with its limits, is in <a href="https://claude.ai/artifact/UhTD2yvjgFX9G8NkAQW9pH">a document of its own</a>. Each program has a repo with its whole history, and a timeline that also leads to a page like this one:</p>
   <ul>
-    <li><strong>The questions came before the code.</strong> A login that a running node keeps for ever, with <code>ok</code> as the answer: the method asked about it first and refuses it now. The plain agent built it that way and said so afterwards.</li>
-    <li><strong>Three bugs in repair never got in.</strong> A hidden test found one, the review two.</li>
-    <li><strong>Simpler functions,</strong> because a limit stops the others.</li>
+    <li><strong>Plain:</strong> <a href="https://github.com/radumarias/minikv-plain/blob/main/TIMELINE.md">the timeline</a>, <a href="https://github.com/radumarias/minikv-plain">minikv-plain</a></li>
+    <li><strong>Light:</strong> <a href="https://github.com/radumarias/minikv-light/blob/main/TIMELINE.md">the timeline</a>, <a href="https://github.com/radumarias/minikv-light">minikv-light</a></li>
+    <li><strong>Light with lasting tests:</strong> <a href="https://github.com/radumarias/minikv-light-lasting-tests/blob/main/TIMELINE.md">the timeline</a>, <a href="https://github.com/radumarias/minikv-light-lasting-tests">minikv-light-lasting-tests</a></li>
+    <li><strong>Full method:</strong> <a href="https://github.com/radumarias/minikv-full/blob/main/TIMELINE.md">the timeline</a>, <a href="https://github.com/radumarias/minikv-full">minikv-full</a></li>
   </ul>
-  <h3>What would a person's time change?</h3>
-  <p>Nobody measured that, because no person did this work. These are guesses. Change them, and the result below changes too.</p>
-  <form id="guesses" class="guesses" onsubmit="return false"></form>
-  <p id="guess-result" role="status"></p>
-  <p>Two of the guesses have a source: <a href="https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/">advice to review fewer than 500 lines an hour</a>, and <a href="https://www.bps.org.uk/research-digest/most-comprehensive-review-date-finds-average-persons-reading-speed-slower">238 words a minute as the average reading speed</a>. The whole comparison, with its limits, is in <a href="https://github.com/radumarias/machined/blob/main/experiments/both-ways/README.md">the repository</a>.</p>
-</section>
-
-<section id="three" aria-labelledby="h-three">
-  <h2 id="h-three">A lighter way</h2>
-  <p>The method was too much for small changes. So one more feature, a copy of a store for another disk, was built three times from the same words: plain, with the whole method, and in a light way between them. <strong>Light</strong> means that the agent asks what is open before it writes code, tests its own work, and gets one review by another agent that has the person's words beside it.</p>
-  <p><strong id="three-result"></strong></p>
-  <div class="scroll" role="region" tabindex="0" aria-label="One feature built three ways, scrolls sideways" id="three-table"></div>
-  <p>The full build fails two final checks because its person wanted a refusal where the checks expected a copy. That isn't counted as a bug.</p>
-  <h3>The serious bug</h3>
-  <p>A node says <code>ok</code> when a write is safe in its log. Its store gets the write a moment later. A copy of a stopped node looked only at the store, so it could lack confirmed writes and still say <code>ok</code>.</p>
-  <ul>
-    <li><strong>Plain:</strong> nobody noticed.</li>
-    <li><strong>Light:</strong> its reviewer killed three nodes, made copies and counted. It was fixed before the end.</li>
-    <li><strong>Full:</strong> an agent had seen half of it before any code, and the person chose to warn on the command's page. After that the hidden tests, the review and the approval all followed the contract. The attack at the end found it, and it is corrected in <a href="https://github.com/radumarias/machined/pull/54">the pull request</a>.</li>
-  </ul>
-  <h3>What else got through</h3>
-  <div id="three-bugs"></div>
-  <p>This is one feature, built once in each way, by the same kind of AI. A second run could come out differently. <a href="https://github.com/radumarias/machined/blob/main/experiments/three-ways/README.md">The whole report</a> has the limits.</p>
 </section>
 
 <section id="cost" aria-labelledby="h-cost">
@@ -184,10 +177,10 @@
   <ul>
     <li><strong>It is a small project.</strong> A large, old code base may behave differently.</li>
     <li><strong>It is one run.</strong> A second run could find other bugs, in another order, at another cost.</li>
-    <li><strong>The same kind of AI had every role.</strong> It wrote the code, attacked it, reviewed it and played the person. Agents of the same kind can miss the same things.</li>
-    <li><strong>The planted bugs are small.</strong> Each one is a few lines. One agent planted them, and an agent of the same kind reviewed them.</li>
+    <li><strong>One and the same model did the work of all sessions.</strong> At high effort it wrote code, reviewed it and played the person. It can miss the same things everywhere. For the helpers, the attackers among them, neither the model nor the effort is recorded.</li>
+    <li><strong>The planted bugs are small.</strong> Each one is a few lines. One agent planted them, and another one from the same leading session reviewed them.</li>
     <li><strong>The hidden tests are hidden by a promise.</strong> They are on another branch, and the coding agent is told not to open it. It could.</li>
-    <li><strong>Three features are examples.</strong> The comparison with plain building is one run, and it began with a program that already had very good tests. It could come out differently elsewhere.</li>
+    <li><strong>The four ways were built once each.</strong> A small difference between two of them says nothing. A second run could put them in another order.</li>
     <li><strong>No bugs left is not a result here.</strong> The checks and the reviews found what is on this page. There can be more.</li>
   </ul>
 </section>

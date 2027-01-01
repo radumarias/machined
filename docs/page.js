@@ -24,8 +24,12 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 const hidden = text => h('span', { class: 'sr' }, text);
-/** `code` in the data's own notes. */
-const rich = text => String(text).split('`').map((t, i) => (i % 2 ? h('code', {}, t) : t));
+/** `code` and [links](to/a/file) in the data's own notes. A path without https:// is a file of the repo. */
+const links = text => text.split(/(\[[^\]]+\]\([^)\s]+\))/).map(t => {
+  const [, name, to] = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(t) ?? [];
+  return to ? h('a', { href: to.startsWith('https://') ? to : `${REPO}/blob/main/${to}` }, name) : t;
+});
+const rich = text => String(text).split('`').map((t, i) => (i % 2 ? h('code', {}, t) : links(t)));
 const sentence = t => (/[.?!]$/.test(t) ? t : `${t}.`);
 const upper = t => t.charAt(0).toUpperCase() + t.slice(1);
 const count = n => Number(n).toLocaleString('en-US');
@@ -67,12 +71,12 @@ function findingItem(f) {
   const fix = !f.fix ? null : /^[0-9a-f]{7,40}$/.test(f.fix)
     ? h('a', { href: `${REPO}/commit/${f.fix}` }, 'the change') : h('a', { href: `${REPO}/blob/main/${encodeURI(f.fix)}` }, 'the page with the decision');
   return h('li', { class: 'finding', id: f.id, 'data-kind': f.mistake_in, tabindex: '-1' },
-    h('h4', {}, h('span', { class: 'fid' }, f.id), ' ', f.title),
-    h('p', {}, h('span', { class: 'tag' }, `Wrong was ${WRONG[f.mistake_in] ?? f.mistake_in}`), ' ', sentence(f.case)),
+    h('h4', {}, h('span', { class: 'fid' }, f.id), ' ', rich(f.title)),
+    h('p', {}, h('span', { class: 'tag' }, `Wrong was ${WRONG[f.mistake_in] ?? f.mistake_in}`), ' ', rich(sentence(f.case))),
     h('dl', { class: 'facts' },
-      fact('Found by', sentence(upper(who(f.found_by)))),
-      f.missed_by.length > 0 && fact('Missed by', sentence(upper(f.missed_by.join(', ')))),
-      fact('Result', sentence(f.outcome)),
+      fact('Found by', rich(sentence(upper(who(f.found_by))))),
+      f.missed_by.length > 0 && fact('Missed by', rich(sentence(upper(f.missed_by.join(', '))))),
+      fact('Result', rich(sentence(f.outcome))),
       f.rules.length > 0 && fact(f.rules.length > 1 ? 'Rules' : 'Rule', f.rules.join(', ')),
       (f.pr || fix) && fact('See', f.pr ? ['Pull request ', pull(f.pr)] : [], f.pr && fix ? ', ' : '', fix ?? '')));
 }
@@ -94,12 +98,13 @@ function timeline() {
           h('span', { class: 'who' }, role.name), ' ',
           h('span', { class: 'marks' }, caught ? `caught ${caught}` : 'no findings', p.missed && ' · missed something', p.person && ' · person involved')),
         h('div', { class: 'body' },
-          h('p', {}, sentence(p.what)),
+          h('p', {}, rich(sentence(p.what))),
+          h('p', {}, h('strong', {}, 'Model and effort: '), sentence(D.setup.phases[p.id] ?? D.setup.phase)),
           caught > 0 && h('ul', { class: 'findings' }, p.findings.map(id => findingItem(byId.get(id)))),
           h('dl', { class: 'after' },
-            p.missed && fact('What got past it', p.missed),
-            p.better && fact('Better after it', p.better),
-            p.person && fact('What the AI that played the person did', p.person)))));
+            p.missed && fact('What got past it', rich(p.missed)),
+            p.better && fact('Better after it', rich(p.better)),
+            p.person && fact('What the AI that played the person did', rich(p.person))))));
   }));
 
   const phases = [...$('phases').children];
@@ -219,7 +224,7 @@ function planted() {
     const found = D.findings.filter(f => f.found_by.split(',')[0] === 'review').map(f => f.id);
     const missed = D.findings.filter(f => f.missed_by.some(m => m.split(',')[0] === 'review')).map(f => f.id);
     $('blind').append(`The agent that only read the changes caught ${reader} of ${real.length} and gave ${plural(alarms.get('blind review'), 'false alarm')}, in ${duration(D.planted.clean['blind review'].seconds)}. `
-      + 'This says less than it seems. Each change was a few lines in a file of its own, the agent knew that some were bugs, and it is the same kind of AI that planted them. In the real work, a review was the first to find ',
+      + 'This says less than it seems. Each change was a few lines in a file of its own, the agent knew that some were bugs, and an agent from the same leading session planted them. In the real work, a review was the first to find ',
       ...joined(found.map(findingLink)), ', and missed ', ...joined(missed.map(findingLink)), '.');
   }
   const m = D.mutation;
@@ -261,89 +266,51 @@ function pulls() {
   else $('open-pulls').remove();
 }
 
-// ---------------------------------------------------------------- each feature twice
+// ---------------------------------------------------------------- four ways of building
 
 const dollars = n => `$${n.toFixed(2)}`;
+const hours = m => (m < 90 ? `${Math.round(m)} min` : `${Math.floor(Math.round(m) / 60)} h ${Math.round(m) % 60} min`);
 
-function twice() {
-  const { cases, estimates } = D.both_ways;
-  const both = ['plain', 'method'];
-  const all = (side, value) => sum(cases.map(c => value(c[side])));
-  const ai = { plain: all('plain', s => s.dollars), method: all('method', s => s.dollars) };
-  const through = side => all(side, s => s.blind.length);
-  $('twice-result').textContent = `The method cost ${(ai.method / ai.plain).toFixed(1)} times as much AI, ${dollars(ai.method)} against ${dollars(ai.plain)}. ${plural(through('method'), 'bug')} got through with it, and ${count(through('plain'))} without it.`;
-  const row = (name, value) => [name, ...cases.flatMap(c => both.map(side => value(c[side])))];
-  $('twice-table').append(table(['', ...cases.flatMap(c => [{ name: `${c.title}, plain`, num: true }, { name: 'With the method', num: true }])], [
-    row('AI, at list price', s => dollars(s.dollars)),
-    row('Time the AI worked', s => duration(s.ai_seconds)),
-    row('CI, minutes', s => count(s.ci_minutes)),
-    row('Changed lines of the product', s => count(s.changed_lines.product)),
-    row('Most complex function', s => count(s.highest_complexity)),
-    row('Final checks passed', s => `${s.final_checks[0]} of ${s.final_checks[1]}`),
-    row('Bugs that got through', s => count(s.blind.length)),
-    row('Pull request', s => pull(s.pr)),
-  ]));
-  const bugs = side => cases.flatMap(c => c[side].blind.map(b => h('li', {}, h('strong', {}, `${c.title}, ${b.severity}: `), rich(sentence(b.what)))));
-  $('twice-bugs').append(h('h4', {}, 'Plain'), h('ul', {}, bugs('plain')), h('h4', {}, 'With the method'), h('ul', {}, bugs('method')));
-  calculator(estimates, {
-    extra: ai.method - ai.plain,
-    lines: all('plain', s => s.changed_lines.product + s.changed_lines.tests),
-    words: all('method', s => s.words_to_read), answers: all('method', s => s.asked_before),
-    bugs: { plain: through('plain'), method: through('method') },
-  });
-}
-
-// ---------------------------------------------------------------- one feature three ways
-
-function threeWays() {
-  const { builds } = D.three_ways;
-  const [plain, light, full] = ['plain', 'light', 'full'].map(id => builds.find(b => b.id === id));
-  const serious = b => b.blind.filter(x => x.severity === 'data loss').length;
-  $('three-result').textContent = `The light way cost ${(light.dollars / plain.dollars).toFixed(1)} times as much AI as plain, and the full method ${(full.dollars / plain.dollars).toFixed(1)} times: ${[plain, light, full].map(b => dollars(b.dollars)).join(', ')}. `
-    + `Bugs with data loss that got through: ${[plain, light, full].map(b => `${b.title.toLowerCase()} ${serious(b)}`).join(', ')}.`;
-  const row = (name, value) => [name, ...builds.map(value)];
-  $('three-table').append(table(['', ...builds.map(b => ({ name: b.title, num: true }))], [
-    row('AI, at list price', b => dollars(b.dollars)),
-    row('Time the AI worked', b => duration(b.ai_seconds)),
-    row('CI, minutes', b => count(b.ci_minutes)),
-    row('Changed lines of the product', b => count(b.changed_lines.product)),
-    row('Most complex function', b => count(b.highest_complexity)),
-    row('Questions answered before the code', b => count(b.asked_before)),
-    row('Changed because of its review', b => count(b.fixed_after_review)),
-    row('Final checks passed', b => `${b.final_checks[0]} of ${b.final_checks[1]}`),
-    row('Bugs that got through', b => count(b.blind.length)),
-    row('Of these with data loss', b => count(serious(b))),
-    row('Pull request', b => pull(b.pr)),
-  ]));
-  $('three-bugs').append(...builds.flatMap(b => [h('h4', {}, b.title), h('ul', {}, b.blind.map(x => h('li', {}, h('strong', {}, `${upper(x.severity)}: `), rich(sentence(x.what)))))]));
-}
-
-/** The guesses that a reader can change, and what they do to the total. */
-function calculator(guess, known) {
-  const fields = {
-    person_per_hour: 'Dollars for an hour of a person', review_lines_per_hour: 'Lines of plain code read in an hour',
-    reading_words_per_minute: 'Words read in a minute', minutes_per_answer: 'Minutes for each answer', hours_per_escaped_bug: 'Hours to repair a bug that got through',
-  };
-  const read = h('input', { type: 'checkbox', id: 'g-read', checked: true });
-  const input = id => h('input', { type: 'number', id: `g-${id}`, min: '0', step: 'any', inputmode: 'decimal', value: guess[id] });
-  $('guesses').append(h('label', { class: 'wide', for: 'g-read' }, read, ' A person reads all of the plain code'),
-    ...Object.entries(fields).map(([id, name]) => h('label', { for: `g-${id}` }, h('span', {}, name), input(id))));
-  const value = id => Math.max(0, Number($(`g-${id}`).value) || 0);
-  const per = (amount, id) => (value(id) ? amount / value(id) : 0);
-  const show = () => {
-    const reading = read.checked ? per(known.lines, 'review_lines_per_hour') : 0;
-    const asking = (per(known.words, 'reading_words_per_minute') + known.answers * value('minutes_per_answer')) / 60;
-    const repair = value('hours_per_escaped_bug');
-    const hours = { plain: reading + known.bugs.plain * repair, method: asking + known.bugs.method * repair };
-    const more = known.extra + (hours.method - hours.plain) * value('person_per_hour');
-    $('guess-result').textContent = `With these guesses a person spends ${hours.plain.toFixed(1)} hours on the plain builds and ${hours.method.toFixed(1)} on those with the method. `
-      + `Together with the measured AI cost, the method is ${dollars(Math.abs(more))} ${more > 0 ? 'more expensive' : 'cheaper'} for the three features.`;
-  };
-  $('guesses').addEventListener('input', show);
-  show();
+function fourWays() {
+  const { ways, steps, result, weak, found, when, limits } = D.four_ways;
+  const total = key => ways.map((_, i) => sum(steps.map(s => s[key][i])));
+  const last = key => ways.map((_, i) => steps.at(-1)[key][i]);
+  $('four-ways').append(...ways.map(w => h('div', {}, h('dt', {}, w.title), h('dd', {}, w.how))));
+  $('four-result').textContent = result;
+  const head = ['', ...ways.map(w => ({ name: w.title, num: true }))];
+  // A bar under the number, as long as its share of the largest one in the row.
+  const bars = (values, text) => values.map(v => [text(v), h('span', { class: 'bar role-coder', style: `width:${(100 * v / Math.max(...values)).toFixed(1)}%`, 'aria-hidden': 'true' })]);
+  $('four-table').append(table(head, [
+    ['Model and effort', ...ways.map(() => D.setup.build)],
+    ['AI, at list price', ...bars(total('dollars'), dollars)],
+    ['From the request to the finished version, without waiting for answers', ...bars(total('whole_minutes'), hours)],
+    ['Weak spots, in points', ...bars(total('weighted'), count)],
+    ['Weak spots, counted', ...total('causes').map(count)],
+    ['Clean code, 1 to 5', ...total('clean').map(x => (x / steps.length).toFixed(2))],
+    ['Time the AI worked', ...total('ai_minutes').map(hours)],
+    ['Time for tests and checks', ...total('check_minutes').map(hours)],
+    ['Lines of the program', ...last('product').map(count)],
+    ['Lines of its tests', ...last('tests').map(count)],
+    ['Most complex function', ...last('complexity').map(count)],
+  ], 'four'));
+  $('four-steps').append(table(head, steps.map(s => [
+    [h('strong', {}, s.title), h('br'), s.what],
+    ...ways.map((_, i) => [dollars(s.dollars[i]), h('br'), hours(s.whole_minutes[i]), h('br'), `${count(s.weighted[i])} points`]),
+  ]), 'four'));
+  $('four-weak').append(...ways.flatMap(w => [h('h4', {}, w.title), h('ul', {}, weak[w.id].map(x => h('li', {}, rich(x))))]));
+  const points = a => a.map(([name, text]) => h('li', {}, h('strong', {}, `${name} `), rich(text)));
+  $('four-found').append(...points(found));
+  $('four-when').append(...points(when));
+  $('four-limits').textContent = limits;
 }
 
 // ---------------------------------------------------------------- costs
+
+function setup() {
+  $('setup').append(table(D.setup.head, D.setup.rows));
+  $('setup-basis').textContent = D.setup.basis;
+  $('setup-helpers').textContent = `${D.setup.helpers} ${D.setup.not_recorded}`;
+}
 
 function costs() {
   const took = new Map();
@@ -717,10 +684,10 @@ theme.onchange = () => {
 
 release();
 timeline();
+setup();
 planted();
 pulls();
-twice();
-threeWays();
+fourWays();
 costs();
 diagrams();
 document.documentElement.dataset.ready = 'yes';
