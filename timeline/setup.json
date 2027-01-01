@@ -1,13 +1,50 @@
 {
  "basis": "This comes from the record of each session, read on December 31, 2026. All of them were started with one and the same model and are still set to it, and all are set to high effort. The single messages don't say which effort they had. The name of the model isn't given here.",
- "helpers": "Helpers are agents that the leading session started inside itself. Their own records name neither a model nor an effort, so it says \"not recorded\".",
- "head": ["Who", "What it did", "Sessions", "Model", "Effort"],
+ "helpers": "Helpers are agents that the leading session started inside itself.",
+ "not_recorded": "Their own records name neither a model nor an effort, so it says \"not recorded\".",
+ "head": [
+  "Who",
+  "What it did",
+  "Sessions",
+  "Model",
+  "Effort"
+ ],
  "rows": [
-  ["Leading session", "led the project from the first contract on, wrote the checks and the pages, sorted the mistakes, and played the person where no helper did", "1", "the same in all sessions", "high"],
-  ["Its helpers", "wrote, reviewed, attacked and tested code, planted bugs, wrote and checked contracts, played the person, judged the code", "started inside the leading session", "not recorded", "not recorded"],
-  ["Each feature twice", "the plain side: one coding agent for each of the three features. The method's side: one coding agent and one independent agent for each", "9", "the same in all sessions", "high"],
-  ["One feature three ways", "plain: a coding agent. Light: a coding agent and a reviewer. Full: a coding agent and an independent agent", "5", "the same in all sessions", "high"],
-  ["Four ways of building", "coding agents in all four ways, reviewers in both light ways, checking agents in the full one, and the played person", "40", "the same in all sessions", "high"]
+  [
+   "Leading session",
+   "led the project from the first contract on, wrote the checks and the pages, sorted the mistakes, and played the person where no helper did",
+   "1",
+   "the same in all sessions",
+   "high"
+  ],
+  [
+   "Its helpers",
+   "wrote, reviewed, attacked and tested code, planted bugs, wrote and checked contracts, played the person, judged the code",
+   "started inside the leading session",
+   "not recorded",
+   "not recorded"
+  ],
+  [
+   "Each feature twice",
+   "the plain side: one coding agent for each of the three features. The method's side: one coding agent and one independent agent for each",
+   "9",
+   "the same in all sessions",
+   "high"
+  ],
+  [
+   "One feature three ways",
+   "plain: a coding agent. Light: a coding agent and a reviewer. Full: a coding agent and an independent agent",
+   "5",
+   "the same in all sessions",
+   "high"
+  ],
+  [
+   "Four ways of building",
+   "coding agents in all four ways, reviewers in both light ways, checking agents in the full one, and the played person",
+   "40",
+   "the same in all sessions",
+   "high"
+  ]
  ],
  "phase": "the leading session at high effort. Its helpers: not recorded",
  "phases": {

@@ -344,7 +344,7 @@
       ]
     }
   ],
-  "result": "Asking first, one review and lasting tests left the fewest mistakes: 19.5 points of weak spots, against 31.5 for light, 35.5 for the full method and 44 for plain. The full method cost the most, 183.38 dollars, and plain the least, 31.45.",
+  "result": "Asking first, one review and lasting tests gave the fewest mistakes: 19.5 points of weak spots, added up over the five steps, against 31.5 for light, 35.5 for the full method and 44 for plain. The full method cost the most, 183.38 dollars, and plain the least, 31.45.",
   "weak": {
     "plain": [
       "`repair` said `ok 500` when all 1,202 writes were still whole in the file. The damaged file is kept.",

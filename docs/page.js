@@ -24,8 +24,12 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 const hidden = text => h('span', { class: 'sr' }, text);
-/** `code` in the data's own notes. */
-const rich = text => String(text).split('`').map((t, i) => (i % 2 ? h('code', {}, t) : t));
+/** `code` and [links](to/a/file) in the data's own notes. A path without https:// is a file of the repo. */
+const links = text => text.split(/(\[[^\]]+\]\([^)\s]+\))/).map(t => {
+  const [, name, to] = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(t) ?? [];
+  return to ? h('a', { href: to.startsWith('https://') ? to : `${REPO}/blob/main/${to}` }, name) : t;
+});
+const rich = text => String(text).split('`').map((t, i) => (i % 2 ? h('code', {}, t) : links(t)));
 const sentence = t => (/[.?!]$/.test(t) ? t : `${t}.`);
 const upper = t => t.charAt(0).toUpperCase() + t.slice(1);
 const count = n => Number(n).toLocaleString('en-US');
@@ -94,7 +98,7 @@ function timeline() {
           h('span', { class: 'who' }, role.name), ' ',
           h('span', { class: 'marks' }, caught ? `caught ${caught}` : 'no findings', p.missed && ' · missed something', p.person && ' · person involved')),
         h('div', { class: 'body' },
-          h('p', {}, sentence(p.what)),
+          h('p', {}, rich(sentence(p.what))),
           h('p', {}, h('strong', {}, 'Model and effort: '), sentence(D.setup.phases[p.id] ?? D.setup.phase)),
           caught > 0 && h('ul', { class: 'findings' }, p.findings.map(id => findingItem(byId.get(id)))),
           h('dl', { class: 'after' },
@@ -305,7 +309,7 @@ function fourWays() {
 function setup() {
   $('setup').append(table(D.setup.head, D.setup.rows));
   $('setup-basis').textContent = D.setup.basis;
-  $('setup-helpers').textContent = D.setup.helpers;
+  $('setup-helpers').textContent = `${D.setup.helpers} ${D.setup.not_recorded}`;
 }
 
 function costs() {

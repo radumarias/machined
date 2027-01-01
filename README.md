@@ -61,10 +61,10 @@ flowchart TB
 
 ## Is it worth it?
 
-**For fewer mistakes alone, no.** We built [another small program four times](experiments/four-ways/README.md), from nothing and with ten changes, each time in another way of working. The full method cost 183.38 dollars of AI and left 35.5 points of weak spots. A light way cost 62.85 and left 31.5. Light means: ask first,
+**For fewer mistakes alone, no.** We built [another small program four times](experiments/four-ways/README.md), from nothing and with ten changes, each time in another way of working. The full method cost 183.38 dollars of AI and came to 35.5 points of weak spots, added up after each of the five steps. A light way cost 62.85 and came to 31.5. Light means: ask first,
 build with own tests, then one review by another agent with the person's words beside it.
 
-**The best result came from light with lasting tests:** random tests, fuzzing and simulated power cuts that stay in the project. It cost 103.31 dollars and left 19.5 points. Building without any method cost 31.45, had the cleanest code and left 44.
+**The best result came from light with lasting tests:** random tests, fuzzing and simulated power cuts that stay in the project. It cost 103.31 dollars and came to 19.5 points. Building without any method cost 31.45, had the cleanest code and came to 44.
 
 So take the light way for everyday changes, add lasting tests where data or money is kept, and use the full method where somebody has to be able to check what was promised, by whom and why. Each way was built once, so small differences say nothing.
 

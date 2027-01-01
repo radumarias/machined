@@ -76,6 +76,19 @@ def three_ways(three, runs):
     return three
 
 
+def four_ways_table(four):
+    steps, ways = four["steps"], range(len(four["ways"]))
+    total = lambda key: [sum(s[key][i] for s in steps) for i in ways]
+    hours = lambda m: f"{round(m) // 60} h {round(m) % 60} min"
+    row = lambda name, cells: f"| {name} | " + " | ".join(cells) + " |"
+    return "\n".join(["", row("All five steps together", [w["title"] for w in four["ways"]]), "|---|" + "---:|" * len(ways),
+                      row("Model and effort", [SETUP["build"] for _ in ways]),
+                      row("AI, at list price", [f"${x:.2f}" for x in total("dollars")]),
+                      row("From the requests to the finished versions", [hours(x) for x in total("whole_minutes")]),
+                      row("Weak spots found after each step, in points", [f"{x:g}" for x in total("weighted")]),
+                      row("Clean code, 1 to 5", [f"{x / len(steps):.2f}" for x in total("clean")]), ""]) + "\n"
+
+
 def measured(build, price, runs):
     build["dollars"] = sum(s[what] * price[what] for s in build["sessions"] for what in ("input", "output", "cache_read", "cache_write")) / 1e6
     build["ai_seconds"] = sum(s["ai_seconds"] for s in build["sessions"])
@@ -117,7 +130,7 @@ def three_ways_table(three):
 
 def setup_table():
     row = lambda cells: "| " + " | ".join(cells) + " |"
-    return [row(SETUP["head"]), "|---|---|---|---|---|"] + [row(r) for r in SETUP["rows"]] + ["", SETUP["basis"], "", SETUP["helpers"]]
+    return [row(SETUP["head"]), "|---|---|---|---|---|"] + [row(r) for r in SETUP["rows"]] + ["", SETUP["basis"], "", f"{SETUP['helpers']} {SETUP['not_recorded']}"]
 
 
 def timeline(d, runs):
@@ -143,8 +156,7 @@ def timeline(d, runs):
         for key, label in (("better", "Better after it"), ("missed", "What got past it"), ("person", "The person")):
             if p[key]:
                 out += [f"**{label}:** {p[key]}", ""]
-        if out[-1] == "":
-            out.pop()
+        out.pop()
     out += ["", "## The pull requests", "", "| | What | Failed attempts | Risk | Criticality | Who looked | CI |", "|---|---|---:|---|---|---|---|"]
     for p in d["pull_requests"]:
         its = [r for r in runs if p["branch"] and r["branch"] == p["branch"]]
@@ -200,7 +212,7 @@ def results(d, runs, planted, key):
     out += ["", "## What it costs", "", "### CI", "", "| Check | Good runs | Middle time |", "|---|---:|---:|"]
     out += [f"| {n} | {len(s)} | {sorted(s)[len(s) // 2]} s |" for n, s in took.items()]
     out += ["", f"{len(runs)} runs so far, {minutes} minutes as GitHub counts them, about ${minutes * PRICE_PER_MINUTE:.2f} at list price.", "", "### Agents", "",
-            d["note"], "", "These are the helpers of the leading session. " + SETUP["helpers"].split(". ", 1)[1] + " The sessions of the comparisons are in [the timeline](../TIMELINE.md#which-model-and-effort).", "", "| Role | What | Tokens | Time |", "|---|---|---:|---:|"]
+            d["note"], "", "These are the helpers of the leading session. " + SETUP["not_recorded"] + " The sessions of the comparisons are in [the timeline](../TIMELINE.md#which-model-and-effort).", "", "| Role | What | Tokens | Time |", "|---|---|---:|---:|"]
     out += [f"| {a['role']} | {a['what']} | {a['total_tokens']:,} | {a['seconds'] / 60:.1f} min |" for a in d["agent_runs"]]
     out += [f"| **all** | | **{sum(a['total_tokens'] for a in d['agent_runs']):,}** | |", "",
             "A large part of each run is the same every time: the instructions of the tool that runs the agents. The agent that led the project isn't in this table.", ""]
@@ -249,11 +261,12 @@ def main():
     files["docs/RELEASE.md"] = page.split(start)[0] + start + "\n| Release | Can the new program open old stores? | Can the old program open new stores? |\n|---|---|---|\n" + rows + "\n" + end + page.split(end)[1]
     both = both_ways(load("experiments/both-ways/results.json"), runs)
     three = three_ways(load("experiments/three-ways/results.json"), runs)
-    for name, table in (("both-ways", both_ways_table(both)), ("three-ways", three_ways_table(three))):
+    four = load("experiments/four-ways/results.json")
+    for name, table in (("both-ways", both_ways_table(both)), ("three-ways", three_ways_table(three)), ("four-ways", four_ways_table(four))):
         page = (ROOT / f"experiments/{name}/README.md").read_text()
         start, end = f"<!-- {name}:start -->\n", f"<!-- {name}:end -->"
         files[f"experiments/{name}/README.md"] = page.split(start)[0] + start + table + end + page.split(end)[1]
-    everything.update(four_ways=load("experiments/four-ways/results.json"))
+    everything.update(four_ways=four)
     files["docs/data.js"] = "// Made by scripts/timeline.py write.\nwindow.MACHINED = " + json.dumps(everything, ensure_ascii=False, separators=(",", ":")) + ";\n"
     old = []
     for name, text in files.items():

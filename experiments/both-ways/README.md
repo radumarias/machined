@@ -59,7 +59,7 @@ The first of the three is the one to learn from. The contract said that a snapsh
 
 ## Estimated, not measured
 
-No person did this work, so their time is a guess. The page has a small calculator in which each guess can be changed.
+No person did this work, so their time is a guess.
 
 | | Plain | With the method |
 |---|---|---|
